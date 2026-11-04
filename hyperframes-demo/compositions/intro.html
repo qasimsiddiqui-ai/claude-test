@@ -1,0 +1,157 @@
+<template id="intro-template">
+  <div
+    data-composition-id="intro"
+    data-width="1920"
+    data-height="1080"
+    data-duration="4"
+  >
+    <div class="intro-wrap">
+      <div class="kicker" id="intro-kicker">HEYGEN · HYPERFRAMES</div>
+
+      <h1 class="wordmark" id="intro-wordmark" aria-label="HyperFrames">
+        <span class="w1"
+          ><span class="ltr">H</span><span class="ltr">y</span
+          ><span class="ltr">p</span><span class="ltr">e</span
+          ><span class="ltr">r</span></span
+        ><span class="w2"
+          ><span class="ltr">F</span><span class="ltr">r</span
+          ><span class="ltr">a</span><span class="ltr">m</span
+          ><span class="ltr">e</span><span class="ltr">s</span></span
+        >
+      </h1>
+
+      <div class="rule" id="intro-rule"></div>
+
+      <p class="tagline" id="intro-tagline">
+        <span class="tg">Write</span> <span class="tg accent-teal">HTML.</span>
+        <span class="tg">Render</span>
+        <span class="tg accent-violet">Video.</span>
+      </p>
+    </div>
+
+    <style>
+      [data-composition-id="intro"] {
+        background: radial-gradient(
+            120% 90% at 50% 38%,
+            #16203a 0%,
+            #0a0e16 62%
+          )
+          var(--ground, #0a0e16);
+      }
+      [data-composition-id="intro"] .intro-wrap {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 34px;
+        text-align: center;
+      }
+      [data-composition-id="intro"] .kicker {
+        font-family: var(--font-mono, monospace);
+        font-size: 30px;
+        font-weight: 500;
+        letter-spacing: 0.42em;
+        color: var(--teal, #2dd4bf);
+        padding-left: 0.42em;
+      }
+      [data-composition-id="intro"] .wordmark {
+        font-family: var(--font-display, sans-serif);
+        font-weight: 900;
+        font-size: 176px;
+        line-height: 0.98;
+        letter-spacing: -0.04em;
+        color: var(--ink, #f8fafc);
+        white-space: nowrap;
+      }
+      /* Per-letter solid colours interpolate teal -> violet. A gradient
+         clipped to text does not paint through per-letter child spans, so
+         each glyph carries its own colour instead. */
+      [data-composition-id="intro"] .wordmark .w2 .ltr:nth-child(1) { color: #2dd4bf; }
+      [data-composition-id="intro"] .wordmark .w2 .ltr:nth-child(2) { color: #45c5cb; }
+      [data-composition-id="intro"] .wordmark .w2 .ltr:nth-child(3) { color: #5eb7d7; }
+      [data-composition-id="intro"] .wordmark .w2 .ltr:nth-child(4) { color: #76a8e2; }
+      [data-composition-id="intro"] .wordmark .w2 .ltr:nth-child(5) { color: #8f9aee; }
+      [data-composition-id="intro"] .wordmark .w2 .ltr:nth-child(6) { color: #a78bfa; }
+      [data-composition-id="intro"] .ltr {
+        display: inline-block;
+        will-change: transform;
+      }
+      [data-composition-id="intro"] .rule {
+        width: 520px;
+        height: 3px;
+        border-radius: 3px;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          var(--violet, #a78bfa),
+          transparent
+        );
+        transform: scaleX(0);
+      }
+      [data-composition-id="intro"] .tagline {
+        font-family: var(--font-display, sans-serif);
+        font-weight: 600;
+        font-size: 58px;
+        letter-spacing: 0.01em;
+        color: var(--ink, #f8fafc);
+      }
+      [data-composition-id="intro"] .tagline .tg {
+        display: inline-block;
+        will-change: transform;
+      }
+      [data-composition-id="intro"] .accent-teal {
+        color: var(--teal, #2dd4bf);
+      }
+      [data-composition-id="intro"] .accent-violet {
+        color: var(--violet, #a78bfa);
+      }
+    </style>
+
+    <script src="assets/vendor/gsap.min.js"></script>
+    <script>
+      (function () {
+        const q = (s) => '[data-composition-id="intro"] ' + s;
+        const tl = gsap.timeline({ paused: true });
+
+        // Kicker is on screen at frame 0 so the thumbnail is never empty.
+        gsap.set(q(".kicker"), { opacity: 0.6, scale: 0.985, transformOrigin: "50% 50%" });
+        gsap.set(q(".ltr"), { opacity: 0, yPercent: 115 });
+        gsap.set(q(".tg"), { opacity: 0, y: 26 });
+        gsap.set(q(".rule"), { scaleX: 0, transformOrigin: "50% 50%" });
+
+        tl.to(q(".kicker"), { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }, 0.0);
+        tl.to(
+          q(".ltr"),
+          {
+            opacity: 1,
+            yPercent: 0,
+            duration: 0.72,
+            ease: "power4.out",
+            stagger: 0.045,
+          },
+          0.32
+        );
+        tl.to(q(".rule"), { scaleX: 1, duration: 0.7, ease: "power3.inOut" }, 1.0);
+        tl.to(
+          q(".tg"),
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.6,
+            ease: "power3.out",
+            stagger: 0.09,
+          },
+          1.2
+        );
+
+        // Hold, then settle out just before the scene ends.
+        tl.to(q(".intro-wrap"), { opacity: 0, y: -40, duration: 0.5, ease: "power2.in" }, 3.5);
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["intro"] = tl;
+      })();
+    </script>
+  </div>
+</template>

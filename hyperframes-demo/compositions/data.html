@@ -1,0 +1,248 @@
+<template id="data-template">
+  <div
+    data-composition-id="data"
+    data-width="1920"
+    data-height="1080"
+    data-duration="4"
+  >
+    <div class="data-wrap">
+      <div class="data-head">
+        <div class="kicker" id="data-kicker">BY THE NUMBERS</div>
+        <h2 class="heading" id="data-heading">Deterministic output, at scale.</h2>
+        <div class="subhead" id="data-sub">Frames rendered per month — millions</div>
+      </div>
+
+      <div class="chart" id="data-chart">
+        <div class="grid">
+          <span class="gline"></span><span class="gline"></span>
+          <span class="gline"></span><span class="gline"></span>
+        </div>
+        <div class="bars">
+          <div class="col">
+            <div class="val" data-target="18">0</div>
+            <div class="bar" style="height: 97px"></div>
+            <div class="xlabel">Mar</div>
+          </div>
+          <div class="col">
+            <div class="val" data-target="27">0</div>
+            <div class="bar" style="height: 146px"></div>
+            <div class="xlabel">Apr</div>
+          </div>
+          <div class="col">
+            <div class="val" data-target="34">0</div>
+            <div class="bar" style="height: 184px"></div>
+            <div class="xlabel">May</div>
+          </div>
+          <div class="col">
+            <div class="val" data-target="52">0</div>
+            <div class="bar" style="height: 282px"></div>
+            <div class="xlabel">Jun</div>
+          </div>
+          <div class="col">
+            <div class="val" data-target="71">0</div>
+            <div class="bar" style="height: 385px"></div>
+            <div class="xlabel">Jul</div>
+          </div>
+          <div class="col">
+            <div class="val hot" data-target="96">0</div>
+            <div class="bar hot" style="height: 520px"></div>
+            <div class="xlabel">Aug</div>
+          </div>
+        </div>
+        <div class="axis"></div>
+      </div>
+
+      <div class="callout" id="data-callout">
+        <span class="co-num">+433%</span>
+        <span class="co-txt">since March</span>
+      </div>
+    </div>
+
+    <style>
+      [data-composition-id="data"] {
+        background: var(--ground, #0a0e16);
+      }
+      [data-composition-id="data"] .data-wrap {
+        position: absolute;
+        inset: 0;
+        padding: 96px 160px 90px;
+        display: flex;
+        flex-direction: column;
+      }
+      [data-composition-id="data"] .kicker {
+        font-family: var(--font-mono, monospace);
+        font-size: 30px;
+        letter-spacing: 0.4em;
+        color: var(--teal, #2dd4bf);
+        margin-bottom: 14px;
+      }
+      [data-composition-id="data"] .heading {
+        font-family: var(--font-display, sans-serif);
+        font-weight: 800;
+        font-size: 74px;
+        letter-spacing: -0.03em;
+        color: var(--ink, #f8fafc);
+      }
+      [data-composition-id="data"] .subhead {
+        font-family: var(--font-display, sans-serif);
+        font-size: 28px;
+        color: var(--muted, #94a3b8);
+        margin-top: 10px;
+      }
+      [data-composition-id="data"] .chart {
+        position: relative;
+        flex: 1;
+        margin-top: 34px;
+      }
+      [data-composition-id="data"] .grid {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 46px;
+        height: 520px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      [data-composition-id="data"] .gline {
+        display: block;
+        height: 1px;
+        width: 100%;
+        background: var(--line, #273244);
+      }
+      [data-composition-id="data"] .bars {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 46px;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        gap: 72px;
+      }
+      [data-composition-id="data"] .col {
+        width: 150px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+      }
+      [data-composition-id="data"] .val {
+        font-family: var(--font-mono, monospace);
+        font-size: 36px;
+        font-weight: 700;
+        color: var(--ink, #f8fafc);
+        margin-bottom: 14px;
+      }
+      [data-composition-id="data"] .val.hot {
+        color: var(--amber, #fbbf24);
+      }
+      [data-composition-id="data"] .bar {
+        width: 100%;
+        border-radius: 14px 14px 4px 4px;
+        background: linear-gradient(
+          180deg,
+          var(--teal, #2dd4bf),
+          #1f8f84
+        );
+        transform: scaleY(0);
+        transform-origin: 50% 100%;
+      }
+      [data-composition-id="data"] .bar.hot {
+        background: linear-gradient(180deg, var(--amber, #fbbf24), #c8860a);
+        box-shadow: 0 0 46px rgba(251, 191, 36, 0.4);
+      }
+      [data-composition-id="data"] .xlabel {
+        position: absolute;
+        bottom: -46px;
+        font-family: var(--font-mono, monospace);
+        font-size: 30px;
+        color: var(--muted, #94a3b8);
+      }
+      [data-composition-id="data"] .axis {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 46px;
+        height: 2px;
+        background: var(--line, #273244);
+        transform: scaleX(0);
+        transform-origin: 0 50%;
+      }
+      [data-composition-id="data"] .callout {
+        position: absolute;
+        top: 150px;
+        right: 170px;
+        text-align: right;
+      }
+      [data-composition-id="data"] .co-num {
+        display: block;
+        font-family: var(--font-display, sans-serif);
+        font-weight: 900;
+        font-size: 96px;
+        letter-spacing: -0.03em;
+        color: var(--amber, #fbbf24);
+        line-height: 1;
+      }
+      [data-composition-id="data"] .co-txt {
+        display: block;
+        font-family: var(--font-mono, monospace);
+        font-size: 28px;
+        color: var(--muted, #94a3b8);
+        margin-top: 8px;
+        letter-spacing: 0.1em;
+      }
+    </style>
+
+    <script src="assets/vendor/gsap.min.js"></script>
+    <script>
+      (function () {
+        const root = document.querySelector('[data-composition-id="data"]');
+        const q = (s) => '[data-composition-id="data"] ' + s;
+        const tl = gsap.timeline({ paused: true });
+
+        gsap.set(q(".kicker"), { opacity: 0, y: 14 });
+        gsap.set(q(".heading"), { opacity: 0, y: 24 });
+        gsap.set(q(".subhead"), { opacity: 0, y: 16 });
+        gsap.set(q(".axis"), { scaleX: 0 });
+        gsap.set(q(".bar"), { scaleY: 0 });
+        gsap.set(q(".callout"), { opacity: 0, y: 20 });
+
+        tl.to(q(".kicker"), { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.1);
+        tl.to(q(".heading"), { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.22);
+        tl.to(q(".subhead"), { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.34);
+        tl.to(q(".axis"), { scaleX: 1, duration: 0.6, ease: "power2.out" }, 0.5);
+
+        const cols = root.querySelectorAll(".col");
+        cols.forEach((col, i) => {
+          const bar = col.querySelector(".bar");
+          const val = col.querySelector(".val");
+          const target = parseInt(val.getAttribute("data-target"), 10);
+          const at = 0.7 + i * 0.16;
+          tl.to(bar, { scaleY: 1, duration: 0.66, ease: "power3.out" }, at);
+          const counter = { n: 0 };
+          tl.to(
+            counter,
+            {
+              n: target,
+              duration: 0.66,
+              ease: "power2.out",
+              onUpdate: () => {
+                val.textContent = Math.round(counter.n);
+              },
+            },
+            at
+          );
+        });
+
+        tl.to(q(".callout"), { opacity: 1, y: 0, duration: 0.5, ease: "back.out(1.4)" }, 1.9);
+
+        // Settle out.
+        tl.to(q(".data-wrap"), { opacity: 0, duration: 0.4, ease: "power2.in" }, 3.55);
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["data"] = tl;
+      })();
+    </script>
+  </div>
+</template>

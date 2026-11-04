@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="assets/vendor/gsap.min.js"></script>
+    <style>
+      /* ---- HyperFrames Capabilities Reel · palette ---- */
+      :root {
+        --ground: #0a0e16;
+        --panel: #111827;
+        --ink: #f8fafc;
+        --muted: #94a3b8;
+        --line: #273244;
+        --teal: #2dd4bf;
+        --violet: #a78bfa;
+        --amber: #fbbf24;
+        --pink: #f472b6;
+        --font-display: "Inter", sans-serif;
+        --font-mono: "JetBrains Mono", "Space Mono", monospace;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+        font-family: var(--font-display);
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--ground);
+      }
+      /* Each scene host fills the frame and stacks; the runtime windows it. */
+      .scene {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="reel"
+      data-start="0"
+      data-duration="20"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div
+        id="intro-host"
+        class="clip scene"
+        data-track-kind="graphics"
+        data-composition-id="intro"
+        data-composition-src="compositions/intro.html"
+        data-start="0"
+        data-duration="4"
+        data-track-index="0"
+      ></div>
+
+      <div
+        id="features-host"
+        class="clip scene"
+        data-track-kind="graphics"
+        data-composition-id="features"
+        data-composition-src="compositions/features.html"
+        data-start="4"
+        data-duration="6"
+        data-track-index="1"
+      ></div>
+
+      <div
+        id="data-host"
+        class="clip scene"
+        data-track-kind="graphics"
+        data-composition-id="data"
+        data-composition-src="compositions/data.html"
+        data-start="10"
+        data-duration="4"
+        data-track-index="2"
+      ></div>
+
+      <div
+        id="treatment-host"
+        class="clip scene"
+        data-track-kind="graphics"
+        data-composition-id="treatment"
+        data-composition-src="compositions/treatment.html"
+        data-start="14"
+        data-duration="3"
+        data-track-index="3"
+      ></div>
+
+      <div
+        id="outro-host"
+        class="clip scene"
+        data-track-kind="graphics"
+        data-composition-id="outro"
+        data-composition-src="compositions/outro.html"
+        data-start="17"
+        data-duration="3"
+        data-track-index="4"
+      ></div>
+    </div>
+
+    <script>
+      // Root composition owns no tweens of its own; each scene registers its
+      // paused timeline. Register an empty paused root so the runtime has it.
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      window.__timelines["reel"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
