@@ -1,0 +1,132 @@
+{
+  "kind": "news",
+  "id": "jensen-huang-reinstated",
+  "title": "Jensen Huang reinstated as Nvidia CEO",
+  "output": "out/jensen-huang-reinstated.mp4",
+  "assets": "assets",
+  "format": { "width": 1080, "height": 1920, "fps": 30 },
+
+  "pace": { "wordsPerSecond": 2.85, "linePause": 0.16, "minLine": 1.2, "lead": 0.25, "tail": 0.12, "hold": 1.8 },
+
+  "render": { "crf": 22, "maxBitrate": "2.5M", "workers": 3, "lowMemory": false },
+
+  "theme": {
+    "bg": "#050806",
+    "panel": "#0D1410",
+    "chip": "#121B14",
+    "ink": "#F1F5EF",
+    "muted": "#98A79C",
+    "accent": "#76B900",
+    "accentDeep": "#1F3D06",
+    "warm": "#F2B544",
+    "glow": "#14280A",
+    "subtitleHighlight": "#A4E24A",
+    "earth": null,
+    "texture": "grid"
+  },
+
+  "keepTogether": ["Jensen Huang", "12 November", "17 November", "23 November", "11 days", "national security", "right call", "foreign intelligence effort", "no national security risk", "Colette Kress", "Harvey C. Jones"],
+
+  "header": { "logo": "nvidia-logo-white.svg", "label": "Leadership" },
+
+  "scenes": [
+    {
+      "type": "headline",
+      "kicker": "23 Nov 2026 · Nvidia announcement",
+      "title": ["Nvidia's CEO", "is *back*"],
+      "image": { "src": "jensen-huang-2026.jpg", "tag": "Photo", "caption": "Jensen Huang, April 2026", "focus": "50% 28%" },
+      "badge": "nvidia-logo-white.svg",
+      "lines": ["Nvidia's CEO resigned. *11 days* later, he's back."]
+    },
+    {
+      "type": "timeline",
+      "eyebrow": "11 days in November",
+      "source": "CNBC · Nvidia",
+      "backdrop": { "src": "nvidia-headquarters-tint.jpg", "opacity": 0.6, "focus": "50% 40%", "treated": true },
+      "events": [
+        { "time": "12 Nov", "title": "Huang resigns", "sub": "After reports of an affair", "icon": "exit", "at": 0.25 },
+        { "time": "17 Nov", "title": "Chair: no plan to reinstate", "sub": "Huang says he's open to return", "icon": "bubble", "at": 1.1 },
+        { "time": "23 Nov", "title": "Reinstated as CEO", "sub": "Back on the board too", "icon": "ticket", "at": 1.9, "highlight": { "line": 3, "delay": 0.3 } }
+      ],
+      "lines": [
+        "CNBC says Jensen Huang resigned on *12 November*",
+        "after reports of an affair.",
+        "*17 November*: the chair says no reinstatement planned.",
+        "*23 November*: Nvidia reinstates him."
+      ]
+    },
+    {
+      "type": "stat",
+      "eyebrow": "The stock",
+      "source": "Source: CNBC",
+      "accent": "#FF5A4F",
+      "value": "25%+",
+      "label": "Share fall",
+      "sub": "In the week before his return",
+      "chart": { "points": [1, 0], "caption": "Direction only, not to scale", "from": "Week before return" },
+      "lines": ["CNBC: the week before, shares fell over *25%*."]
+    },
+    {
+      "type": "stat",
+      "eyebrow": "The stock",
+      "source": "Source: CNN",
+      "value": "30%+",
+      "label": "Share rise",
+      "sub": "On the day of the announcement",
+      "chart": { "points": [0, 1], "caption": "Direction only, not to scale", "from": "Announcement day" },
+      "lines": ["CNN: on announcement day, they rose over *30%*."]
+    },
+    {
+      "type": "quote",
+      "eyebrow": "The White House",
+      "source": "Source: CNBC",
+      "image": { "src": "donald-trump-official.jpg", "tag": "Official portrait", "caption": "2025", "focus": "50% 22%" },
+      "who": "Donald Trump",
+      "role": "US President, speaking to CNBC",
+      "quote": "“I made the *deal*.”",
+      "facts": [
+        { "k": "CNBC, citing three people", "v": "Trump's *assurance* sealed it", "icon": "person", "at": 1.0 },
+        { "k": "The assurance, as reported", "v": "That Huang broke no security laws", "icon": "bubble", "line": 1, "delay": 0.3 }
+      ],
+      "lines": ["Trump told CNBC: “I made the *deal*.”", "CNBC's sources say his *assurance* sealed it."]
+    },
+    {
+      "type": "photo",
+      "eyebrow": "The board",
+      "source": "Source: Nvidia",
+      "image": { "src": "nvidia-headquarters.jpg", "tag": "Photo", "caption": "Nvidia HQ, Santa Clara", "focus": "50% 55%" },
+      "facts": [
+        { "k": "Board vote", "v": "*Unanimous*", "icon": "ticket", "at": 0.5 },
+        { "k": "Board statement", "v": "“No national security risk”", "icon": "bubble", "at": 1.1 },
+        { "k": "Colette Kress, interim CEO", "v": "Continues as CFO", "icon": "person", "line": 1, "delay": 0.2 },
+        { "k": "Harvey C. Jones", "v": "Remains board chair", "icon": "person", "line": 1, "delay": 0.8 }
+      ],
+      "lines": ["The board's vote was *unanimous*.", "It says his return poses no *national security* risk."]
+    },
+    {
+      "type": "timeline",
+      "eyebrow": "Still open",
+      "source": "Nvidia · CNN",
+      "events": [
+        { "time": "Ongoing", "title": "Independent directors' inquiry", "sub": "Huang supports it, Nvidia says", "icon": "search", "at": 0.25 },
+        { "time": "Both parties", "title": "Lawmakers question the decision", "sub": "House committee chairs, per CNN", "icon": "capitol", "at": 0.9 },
+        { "time": "December", "title": "Testimony to Congress", "sub": "House and Senate", "icon": "calendar", "at": 1.6, "highlight": { "line": 2, "delay": 0.4 } }
+      ],
+      "lines": [
+        "Independent directors are still investigating reports",
+        "he was targeted by a foreign intelligence effort.",
+        "CNN says he testifies to Congress in *December*."
+      ]
+    },
+    {
+      "type": "closing",
+      "image": { "src": "jensen-huang-2018.jpg", "tag": "Archive", "caption": "Huang on stage, 2018", "focus": "78% 30%" },
+      "orbit": false,
+      "facts": [{ "k": "Huang, 23 Nov", "v": "“I can't wait to get back to work.”", "at": 0.3 }],
+      "question": "Was it the *right call*?",
+      "questionAt": { "at": 0.5 },
+      "credits": "Images: Anderseidesvik; Coolcaesar (CC BY-SA 4.0), via Wikimedia Commons. Raysonho (CC0). Daniel Torok (public domain). Logo: Nvidia.",
+      "lines": ["Was it the *right call*? Tell us below."]
+    }
+  ]
+}

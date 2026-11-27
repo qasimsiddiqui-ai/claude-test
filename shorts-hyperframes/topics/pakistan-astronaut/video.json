@@ -1,0 +1,114 @@
+{
+  "kind": "news",
+  "id": "pakistan-astronaut",
+  "title": "Pakistan's first astronaut",
+  "output": "out/pakistan-astronaut.mp4",
+  "assets": "assets",
+  "format": { "width": 1080, "height": 1920, "fps": 30 },
+
+  "pace": { "wordsPerSecond": 2.85, "linePause": 0.16, "minLine": 1.2, "lead": 0.25, "tail": 0.12, "hold": 2.0 },
+
+  "theme": {
+    "accent": "#2FD27F",
+    "accentDeep": "#0B4F30",
+    "warm": "#F4C152",
+    "subtitleHighlight": "#6BE8A6",
+    "earth": "#1F6FD1"
+  },
+
+  "keepTogether": ["Muhammad Zeeshan Ali", "Zeeshan Ali", "Shehbaz Sharif", "Long March-2F", "3 hours 38 minutes", "240 million", "25 November", "China's Shenzhou-24", "about a week", "first foreign astronaut"],
+
+  "header": { "flag": "flag-pakistan.svg", "label": "Pakistan in space" },
+
+  "scenes": [
+    {
+      "type": "headline",
+      "kicker": "25 Nov 2026 · Shenzhou-24",
+      "title": ["Pakistan's", "*first*", "astronaut"],
+      "image": { "src": "tiangong-station-render.jpg", "tag": "Render", "caption": "Tiangong space station", "focus": "50% 45%" },
+      "badge": "flag-pakistan.svg",
+      "lines": ["Pakistan's first *astronaut* is in orbit right now."]
+    },
+    {
+      "type": "profile",
+      "eyebrow": "Who is he",
+      "illustration": "astronaut",
+      "note": "Illustration",
+      "badge": "flag-pakistan.svg",
+      "name": ["Muhammad", "Zeeshan *Ali*"],
+      "tags": [
+        { "k": "Age", "v": "40" },
+        { "k": "Job", "v": "Pilot" },
+        { "k": "On board", "v": "Payload specialist" },
+        { "k": "Training", "v": "7 months, Beijing" }
+      ],
+      "lines": ["Muhammad Zeeshan Ali, 40, is a *pilot*."]
+    },
+    {
+      "type": "photo",
+      "eyebrow": "The launch",
+      "image": { "src": "shenzhou-13-launch-archive.jpg", "tag": "Archive", "caption": "Shenzhou-13 launch, 2021", "focus": "62% 40%" },
+      "cutout": { "src": "long-march-2f-cutout.png", "tag": "Render", "caption": "Long March-2F", "width": 236 },
+      "facts": [
+        { "k": "Spacecraft", "v": "Shenzhou-24", "flag": "flag-china.svg", "line": 0, "delay": 0.4 },
+        { "k": "Rocket", "v": "Long March-2F", "icon": "rocket", "line": 0, "delay": 1.0 },
+        { "k": "Launch site", "v": "Jiuquan, NW China", "icon": "pin", "line": 0, "delay": 1.6 }
+      ],
+      "lines": ["He launched on *25 November* aboard China's Shenzhou-24,", "on a *Long March-2F* rocket from Jiuquan."]
+    },
+    {
+      "type": "timeline",
+      "eyebrow": "Launch day · Beijing time",
+      "backdrop": { "src": "tiangong-station-render.jpg", "opacity": 0.5, "focus": "50% 40%" },
+      "events": [
+        { "time": "8:18 am", "title": "Lift-off", "sub": "5:18 am in Pakistan", "icon": "rocket", "at": 0.25 },
+        { "time": "+3 h 38 min", "title": "Docked with Tiangong", "sub": "China Manned Space Agency", "icon": "dock", "line": 0, "delay": 0.5 },
+        { "time": "2:35 pm", "title": "Crew enters the station", "sub": "First foreign astronaut aboard", "icon": "hatch", "line": 0, "delay": 1.6, "highlight": { "line": 1 } }
+      ],
+      "lines": ["It docked with Tiangong *3 hours 38 minutes* later.", "He's the first *foreign* astronaut to board Tiangong."]
+    },
+    {
+      "type": "photo",
+      "eyebrow": "The science",
+      "source": "Source: SUPARCO",
+      "image": { "src": "wentian-lab-interior.jpg", "tag": "Archive", "caption": "Wentian lab, earlier Chinese crew", "focus": "50% 35%" },
+      "cards": [
+        { "art": "microalgae", "title": "Microalgae", "text": "A possible food and oxygen source", "at": 0.4 },
+        { "art": "seeds", "title": "Quinoa seeds", "text": "How spaceflight affects them", "at": 0.75 }
+      ],
+      "lines": ["According to SUPARCO, he'll grow *microalgae*", "as a possible food and *oxygen* source,", "and test how spaceflight affects *quinoa* seeds."]
+    },
+    {
+      "type": "stat",
+      "eyebrow": "On the menu",
+      "source": "Source: CGTN",
+      "value": "100+",
+      "label": "Halal dishes",
+      "sub": "Including beef nihari and lamb korma",
+      "art": "bowl",
+      "lines": ["CGTN reports a *halal* menu of 100-plus dishes."]
+    },
+    {
+      "type": "quote",
+      "eyebrow": "Prime Minister",
+      "badge": "flag-pakistan.svg",
+      "who": "Shehbaz Sharif",
+      "role": "Prime Minister of Pakistan, on the journey",
+      "quote": "…not just that of one astronaut but of *240 million Pakistanis*",
+      "dots": { "count": 240, "cols": 24, "label": "One dot = one million people", "line": 1 },
+      "lines": ["PM *Shehbaz Sharif* called it a journey", "of *240 million* Pakistanis, not just one astronaut."]
+    },
+    {
+      "type": "closing",
+      "image": { "src": "tiangong-station-render.jpg", "tag": "Render", "caption": "Tiangong space station", "focus": "50% 42%" },
+      "facts": [
+        { "k": "Expected stay", "v": "About a week", "line": 0 },
+        { "k": "As of 27 Nov", "v": "Still aboard", "line": 0, "delay": 0.3 }
+      ],
+      "question": "Would you take the next seat to *orbit*?",
+      "questionAt": { "at": 0.7 },
+      "credits": "Images: Shujianyang; ForrestXYC, edited by Ib (CC BY-SA 4.0). China Manned Space Engineering Office (CC BY 4.0). Via Wikimedia Commons. Flags: public domain.",
+      "lines": ["He's expected to stay *about a week*.", "Would you take the next seat to *orbit*?"]
+    }
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "files": [
+    {
+      "file": "1dd116e7162c5f47-s.woff2",
+      "family": "Onest",
+      "rawFamily": "Onest",
+      "subfamily": "Regular",
+      "postscript": "Onest-Regular",
+      "weight": 400,
+      "style": "normal",
+      "variationAxes": [
+        "wght"
+      ],
+      "identified": true,
+      "isIcon": false
+    },
+    {
+      "file": "25408a68d73c6c69-s.woff2",
+      "family": "Onest",
+      "rawFamily": "Onest",
+      "subfamily": "Regular",
+      "postscript": "Onest-Regular",
+      "weight": 400,
+      "style": "normal",
+      "variationAxes": [
+        "wght"
+      ],
+      "identified": true,
+      "isIcon": false
+    },
+    {
+      "file": "6961d055d00ff7ec-s.woff2",
+      "family": "Onest",
+      "rawFamily": "Onest",
+      "subfamily": "Regular",
+      "postscript": "Onest-Regular",
+      "weight": 400,
+      "style": "normal",
+      "variationAxes": [
+        "wght"
+      ],
+      "identified": true,
+      "isIcon": false
+    },
+    {
+      "file": "93a6e477e1480c92-s.woff2",
+      "family": "Bricolage Grotesque 96pt",
+      "rawFamily": "Bricolage Grotesque 96pt ExtraBold",
+      "subfamily": "Regular",
+      "postscript": "BricolageGrotesque96ptExtraBold-Regular",
+      "weight": 800,
+      "style": "normal",
+      "variationAxes": [
+        "wght"
+      ],
+      "identified": true,
+      "isIcon": false
+    },
+    {
+      "file": "9d5a263311222317-s.p.woff2",
+      "family": "Bricolage Grotesque 96pt",
+      "rawFamily": "Bricolage Grotesque 96pt ExtraBold",
+      "subfamily": "Regular",
+      "postscript": "BricolageGrotesque96ptExtraBold-Regular",
+      "weight": 800,
+      "style": "normal",
+      "variationAxes": [
+        "wght"
+      ],
+      "identified": true,
+      "isIcon": false
+    },
+    {
+      "file": "a2a4a14ada96f862-s.woff2",
+      "family": "Onest",
+      "rawFamily": "Onest",
+      "subfamily": "Regular",
+      "postscript": "Onest-Regular",
+      "weight": 400,
+      "style": "normal",
+      "variationAxes": [
+        "wght"
+      ],
+      "identified": true,
+      "isIcon": false
+    },
+    {
+      "file": "be4f912c06e1e110-s.woff2",
+      "family": "Onest",
+      "rawFamily": "Onest",
+      "subfamily": "Regular",
+      "postscript": "Onest-Regular",
+      "weight": 400,
+      "style": "normal",
+      "variationAxes": [
+        "wght"
+      ],
+      "identified": true,
+      "isIcon": false
+    },
+    {
+      "file": "c1b02c1a57568c67-s.woff2",
+      "family": "Onest",
+      "rawFamily": "Onest",
+      "subfamily": "Regular",
+      "postscript": "Onest-Regular",
+      "weight": 400,
+      "style": "normal",
+      "variationAxes": [
+        "wght"
+      ],
+      "identified": true,
+      "isIcon": false
+    },
+    {
+      "file": "c7e0cf6c760983e7-s.woff2",
+      "family": "Bricolage Grotesque 96pt",
+      "rawFamily": "Bricolage Grotesque 96pt ExtraBold",
+      "subfamily": "Regular",
+      "postscript": "BricolageGrotesque96ptExtraBold-Regular",
+      "weight": 800,
+      "style": "normal",
+      "variationAxes": [
+        "wght"
+      ],
+      "identified": true,
+      "isIcon": false
+    }
+  ],
+  "families": [
+    {
+      "family": "Bricolage Grotesque 96pt",
+      "weights": [
+        800
+      ],
+      "variable": true,
+      "fileCount": 3,
+      "files": [
+        "93a6e477e1480c92-s.woff2",
+        "9d5a263311222317-s.p.woff2",
+        "c7e0cf6c760983e7-s.woff2"
+      ]
+    },
+    {
+      "family": "Onest",
+      "weights": [
+        400
+      ],
+      "variable": true,
+      "fileCount": 6,
+      "files": [
+        "1dd116e7162c5f47-s.woff2",
+        "25408a68d73c6c69-s.woff2",
+        "6961d055d00ff7ec-s.woff2",
+        "a2a4a14ada96f862-s.woff2",
+        "be4f912c06e1e110-s.woff2",
+        "c1b02c1a57568c67-s.woff2"
+      ]
+    }
+  ],
+  "unidentified": [],
+  "meta": {
+    "generatedAt": "2026-11-24T12:29:23.661Z",
+    "tool": "fontkit"
+  }
+}

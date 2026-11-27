@@ -1,0 +1,142 @@
+{
+  "kind": "news",
+  "id": "anthropic-ipo",
+  "title": "Anthropic's first day on the Nasdaq",
+  "output": "out/anthropic-ipo.mp4",
+  "assets": "assets",
+  "format": { "width": 1080, "height": 1920, "fps": 30 },
+
+  "pace": { "wordsPerSecond": 2.85, "linePause": 0.16, "minLine": 1.2, "lead": 0.25, "tail": 0.12, "hold": 1.8 },
+
+  "render": { "crf": 22, "maxBitrate": "2.5M", "workers": 3, "lowMemory": false },
+
+  "theme": {
+    "bg": "#110E0C",
+    "panel": "#1C1714",
+    "chip": "#241D19",
+    "ink": "#F4F1EA",
+    "muted": "#A89D92",
+    "accent": "#D97757",
+    "accentDeep": "#4A2618",
+    "warm": "#F2C48D",
+    "glow": "#2B1810",
+    "subtitleHighlight": "#F29B78",
+    "earth": null,
+    "texture": "grid"
+  },
+
+  "keepTogether": ["maker of Claude", "high $115.10", "of their equity", "this debut", "19 November", "$83 a share", "$1.76 trillion", "largest IPO", "Dario and Daniela Amodei", "17% on the day", "34% above $83", "CNN reported"],
+
+  "header": { "logo": "anthropic-logo-light.svg", "label": "Markets" },
+
+  "scenes": [
+    {
+      "type": "headline",
+      "kicker": "19 Nov 2026 · Nasdaq: ANT",
+      "title": ["Anthropic", "goes *public*"],
+      "image": { "src": "anthropic-keyart.svg", "focus": "50% 50%" },
+      "badge": { "src": "nasdaq-logo-light.svg", "logo": true },
+      "lines": ["Anthropic, the maker of Claude, is now *public*."]
+    },
+    {
+      "type": "photo",
+      "eyebrow": "First day of trading",
+      "source": "Source: CNN",
+      "image": { "src": "nasdaq-tower-2026.jpg", "tag": "Archive", "caption": "Nasdaq tower, May 2026", "focus": "50% 20%", "tagAt": "br" },
+      "facts": [
+        { "k": "Exchange", "v": "Nasdaq", "icon": "building", "at": 0.05 },
+        { "k": "Ticker", "v": "*ANT*", "icon": "ticket", "at": 0.12 },
+        { "k": "First trade", "v": "Thursday, 19 November 2026", "icon": "calendar", "at": 0.19 },
+        { "k": "IPO price", "v": "*$83* a share", "icon": "chart", "at": 0.26 }
+      ],
+      "lines": ["Ticker *ANT* debuted on the Nasdaq on 19 November.", "The IPO price was *$83 a share*."]
+    },
+    {
+      "type": "stat",
+      "eyebrow": "First day, share price",
+      "source": "Source: CNN",
+      "value": "+17%",
+      "valueSize": 230,
+      "label": "Day-one gain",
+      "sub": "From the $83 IPO price to a $97.17 close",
+      "chart": {
+        "caption": "ANT, 19 Nov · in order, not to time scale",
+        "axis": { "min": 80, "max": 120, "step": 10, "prefix": "$" },
+        "points": [
+          { "v": 83, "label": "IPO price", "value": "$83", "ref": true, "pos": "below" },
+          { "v": 111.5, "label": "Open", "value": "$111.50", "pos": "above", "at": 0.3 },
+          { "v": 115.1, "label": "High", "value": "$115.10", "pos": "above", "line": 1, "delay": 0.25 },
+          { "v": 92.72, "label": "Low", "value": "$92.72", "pos": "below", "line": 1, "delay": 1.2 },
+          { "v": 97.17, "label": "Close", "value": "$97.17", "pos": "above", "line": 2, "delay": 0.3 }
+        ]
+      },
+      "lines": [
+        "It opened at *$111.50*, about 34% above $83.",
+        "The day's high: *$115.10*. The low: $92.72.",
+        "It closed at *$97.17*, up 17% on the day."
+      ]
+    },
+    {
+      "type": "stat",
+      "eyebrow": "Valuation at the close",
+      "source": "Source: CNN",
+      "value": "$1.76T",
+      "label": "Fully diluted",
+      "sub": "It touched $2 trillion at its debut",
+      "image": "claude-symbol.svg",
+      "lines": ["At the close: a *$1.76 trillion* valuation.", "CNN called it the *largest IPO* in history."]
+    },
+    {
+      "type": "photo",
+      "eyebrow": "The same day",
+      "source": "Source: CNN",
+      "accent": "#FF5B52",
+      "image": { "src": "nasdaq-marketsite-2015-red.jpg", "tag": "Archive", "caption": "Nasdaq MarketSite, 2015", "focus": "50% 45%", "tagAt": "br" },
+      "facts": [
+        { "k": "S&P 500", "v": "Down *2%*", "at": 0.05 },
+        { "k": "Nasdaq Composite", "v": "Down *2.25%*", "at": 0.12 },
+        { "k": "Dow", "v": "Down *1,101* points", "at": 0.19 }
+      ],
+      "lines": ["The wider market *fell* the same day."]
+    },
+    {
+      "type": "profile",
+      "eyebrow": "Chief executive",
+      "name": ["Dario", "Amodei"],
+      "image": { "src": "dario-amodei-2023.jpg", "focus": "50% 30%" },
+      "note": "Archive photo, 2023",
+      "badge": { "src": "anthropic-logo-light.svg", "logo": true },
+      "tags": [
+        { "k": "Role", "v": "CEO", "at": 0.08 },
+        { "k": "President", "v": "Daniela Amodei", "at": 0.14 },
+        { "k": "Founded", "v": "2021", "at": 0.2 },
+        { "k": "Employees", "v": "About *5,300*", "at": 0.26 }
+      ],
+      "lines": ["*Dario and Daniela Amodei* spoke at the Nasdaq.", "Most Anthropic staff are now *millionaires*, CNN reported."]
+    },
+    {
+      "type": "stat",
+      "eyebrow": "The founders' pledge",
+      "source": "Source: CNN",
+      "value": "80%",
+      "valueSize": 260,
+      "label": "Of their equity",
+      "sub": "Pledged to philanthropic causes by the seven co-founders",
+      "dots": { "count": 100, "cols": 10, "on": 80, "label": "1 dot = 1% of the co-founders' equity", "at": 0.12 },
+      "lines": ["Seven co-founders pledged *80%* of their equity to philanthropy."]
+    },
+    {
+      "type": "closing",
+      "image": { "src": "anthropic-card.svg", "focus": "50% 50%", "shade": false },
+      "orbit": false,
+      "facts": [
+        { "k": "First-day close", "v": "$97.17", "at": 0.05 },
+        { "k": "Valuation at close", "v": "$1.76T", "at": 0.12 }
+      ],
+      "question": "What do you make of this *debut*?",
+      "questionAt": { "at": 0.15 },
+      "credits": "Images: TechCrunch (CC BY 2.0); Nielsoncaetanosalmeron (CC BY 4.0); Luca Marfè (CC BY 2.0), via Wikimedia Commons. Logos: Anthropic, Claude, Nasdaq.",
+      "lines": ["What do you make of this *debut*? Comment below."]
+    }
+  ]
+}

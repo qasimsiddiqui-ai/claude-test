@@ -1,0 +1,8 @@
+# Dependencies
+node_modules/
+
+# HyperFrames local/derived state: cache, render artifacts, check reports, Studio state.
+.hyperframes/
+
+# OS cruft
+.DS_Store

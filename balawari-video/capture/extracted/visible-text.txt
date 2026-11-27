@@ -1,0 +1,163 @@
+[a] Skip to content
+[span] Balawari
+[button] Products
+[button] Solutions
+[a] WhatsApp API
+[button] Support
+[p] Built on official Meta APIs
+[h1] Business automation
+[span] for
+[span] Instagram, WhatsApp, Messenger, Email
+[p] AI replies in seconds, books the appointment and brings every customer back.
+[a] Get started
+[span] Instagram
+[span] WhatsApp
+[span] Messenger
+[span] Email
+[div] Bright Smile Dental
+[div] AI agent online
+[p] Hi, how much is teeth whitening? Are you open tomorrow evening?
+[p] Hi! Professional whitening is $120 and takes about an hour. Tomorrow we have 5:30 PM and 7:00 PM free.
+[p] 5:30 works, book it please
+[p] Done ✅ You are booked for tomorrow at 5:30 PM with Dr. Ayesha. See you then!
+[span] Type a message
+[span] Booking confirmed
+[span] Tomorrow, 5:30 PM
+[span] Offer sent
+[span] To all customers
+[li] WhatsApp Business Platform
+[li] Instagram DMs
+[li] Facebook Messenger
+[li] WhatsApp & email campaigns
+[li] Online booking
+[li] Advance payments
+[li] Social publishing
+[li] Customer lists
+[li] WhatsApp Business Platform
+[li] Instagram DMs
+[li] Facebook Messenger
+[li] WhatsApp & email campaigns
+[li] Online booking
+[li] Advance payments
+[li] Social publishing
+[li] Customer lists
+[p] One platform
+[h2] Automations that do the busywork
+[h3] AI agent
+[p] Replies on WhatsApp, Instagram and Messenger in seconds.
+[span] Price for a facial?
+[span] Do you deliver to Dubai?
+[span] Hall free on 12 Dec?
+[li] AI agent is replying
+[h3] Bookings
+[p] Customers pick a free slot and pay the advance in the chat.
+[h3] WhatsApp & email campaigns
+[p] Everyone in one list. Send official, opt-in offers by WhatsApp or email.
+[span] Send offer
+[h3] Social publishing
+[p] Create once, post to every channel together.
+[li] Instagram
+[li] Facebook
+[li] LinkedIn
+[p] WhatsApp & email marketing campaigns
+[h2] All your customers in one place. Bring them back with one campaign.
+[p] Send offers as official WhatsApp marketing messages or branded email campaigns — to opted-in customers only, with unsubscribe handled for you.
+[li] Every WhatsApp, Instagram and Messenger contact saved automatically
+[li] Tag customers by service, visit or interest
+[li] Send WhatsApp marketing messages and email campaigns to the right group
+[li] Official WhatsApp Business API, Meta-approved templates, opt-in only
+[li] One-click unsubscribe, STOP opt-out and SPF/DKIM/DMARC email built in
+[a] Explore WhatsApp & email campaigns
+[span] Customers
+[span] Auto-saved from chats
+[span] Sana Malik
+[span] Instagram
+[span] Facial
+[span] Daniel Reyes
+[span] WhatsApp
+[span] Returning
+[span] Emma Clarke
+[span] Messenger
+[span] New
+[span] Bilal Ahmed
+[span] WhatsApp
+[span] Hair colour
+[div] Weekend offer
+[p] 20% off every facial this weekend. Reply to book your slot.
+[span] WhatsApp
+[span] Email
+[p] Sending to all customers
+[p] Industries
+[h2] Made for how you work
+[a] All industries
+[span] Clinics & Healthcare
+[span] Book appointments and answer patients 24/7 on WhatsApp, Instagram & Messenger.
+[span] Salons, Spas & Fitness
+[span] Turn DMs into bookings for your salon, spa or gym — automatically.
+[span] Real Estate
+[span] Qualify buyers and renters and book viewings — straight from your ads.
+[span] E-commerce & Retail
+[span] Answer product, price and order questions — and recover lost sales.
+[span] Schools & Colleges
+[span] Handle admissions, parent questions and school announcements automatically.
+[span] Academies & Coaching
+[span] Answer admissions questions and capture student leads automatically.
+[span] Travel, Hotels & Restaurants
+[span] Answer availability and take bookings for hotels, tours and restaurants.
+[span] Banquet Halls & Event Venues
+[span] Answer date enquiries, book halls by shift and collect the advance on WhatsApp.
+[span] Automotive & Home Services
+[span] Quote and book jobs for dealerships, workshops and home-service providers.
+[h2] Live in three steps
+[h3] Message us
+[p] Reach us on WhatsApp or email and we open your account with you.
+[h3] Connect & teach
+[p] Link your Meta channels and add your services, prices and FAQs.
+[h3] Go on autopilot
+[p] Replies, bookings and follow-ups run on their own. You step in when it matters.
+[h2] Questions people ask before they start
+[p] Something else on your mind?
+[a] Ask us directly
+[h3] What is Balawari?
+[p] Balawari is a business automation platform built on the official Meta platforms: an AI agent for WhatsApp, Instagram and Messenger, booking software for appointments and reservations, a social media publisher, and one customer list you can send marketing messages and emails to.
+[h3] Can I send marketing messages and emails to my customers?
+[p] Yes. Everyone who messages you on WhatsApp, Instagram or Messenger is saved in one customer list. With Balawari Campaigns you tag them and send offers, reminders and updates as official WhatsApp template messages or email campaigns — opt-in only, with one-click unsubscribe — and see who opened and clicked.
+[h3] How do I get started?
+[p] Message us on WhatsApp or send us an email. We open your account, connect your channels with you and help you go live.
+[h3] Does Balawari use the official WhatsApp Business API?
+[p] Yes. Balawari connects through the official WhatsApp Business Platform (Cloud API) and Meta’s Graph APIs for Instagram and Messenger — no unofficial tools that put your number at risk.
+[h3] Can the AI chatbot book appointments on WhatsApp?
+[p] Yes. When Balawari AI Agent is connected to Balawari Booking, it checks live availability, confirms the booking and can send a payment link for the advance — all inside the chat.
+[h3] Will the AI make up prices or availability?
+[p] No. The agent answers only from the services, prices, availability and documents you provide. If it is unsure, it hands the chat to your team instead of guessing.
+[h3] Can I use only one product?
+[p] Yes. Each product works on its own, and they work better together because they share one account and one business profile.
+[h3] Which businesses use Balawari?
+[p] Clinics, salons, schools and colleges, academies, real estate, online stores, hotels, restaurants, banquet halls, rent-a-car and home services — any business that talks to customers on Meta channels.
+[h3] Is my data secure?
+[p] Every business is isolated, access tokens are encrypted at rest, traffic is encrypted in transit, and staff only see the branches and data their role allows.
+[h2] Ready to put your business on autopilot?
+[p] Pick the plan that fits your business and let Balawari answer, book and follow up for you.
+[a] Get started
+[span] Follow Balawari
+[span] Balawari
+[p] Business automation on WhatsApp, Instagram and Messenger — AI replies, bookings, social publishing and customer retention in one place.
+[h2] Products
+[a] AI Agent
+[a] Campaigns
+[a] Social Publisher
+[h2] Solutions
+[a] Clinics & Healthcare
+[a] Salons, Spas & Fitness
+[a] Real Estate
+[a] E-commerce & Retail
+[a] Schools & Colleges
+[a] Academies & Coaching
+[a] WhatsApp Business API
+[a] Terms & Conditions
+[a] Terms of Use
+[a] Privacy Policy
+[a] Data Deletion
+[span] Balawari
+[span] . All rights reserved.
+[span] Made for businesses that grow through conversations

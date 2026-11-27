@@ -1,0 +1,27 @@
+{
+  "id": "pipeline-proof",
+  "title": "Vinyl vs Streaming",
+  "output": "out/pipeline-proof.mp4",
+  "format": { "width": 1080, "height": 1920, "fps": 30 },
+  "pace": { "wordsPerSecond": 2.9, "linePause": 0.18, "minLine": 1.0, "captionWordsPerGroup": 3, "lead": { "round": 0.45 } },
+  "sides": {
+    "a": { "name": "Vinyl", "short": "Vinyl", "lines": ["Vinyl"], "meta": "Needle, sleeve, ritual", "color": "#C2481B", "deep": "#6B2208", "text": "#FBF0E2" },
+    "b": { "name": "Streaming", "short": "Streaming", "lines": ["Streaming"], "meta": "Any song, any time", "color": "#1F5B3C", "deep": "#0C2B1B", "text": "#E5F1EA" }
+  },
+  "hook": {
+    "kicker": "2 rounds · your call",
+    "lines": [{ "text": "Vinyl or streaming?" }, { "text": "Two rounds.", "beat": "rounds" }]
+  },
+  "rounds": [
+    { "title": "Feel", "icon": "disc", "winner": "a", "boards": { "a": "Warm ritual", "b": "Tap and go" },
+      "lines": [{ "text": "The ritual wins. Point, vinyl.", "beat": "point" }] },
+    { "title": "Convenience", "icon": "bolt", "winner": "b", "boards": { "a": "Flip the side", "b": "Every song, now" },
+      "lines": [{ "text": "Every song, now. Point, streaming.", "beat": "point" }] }
+  ],
+  "verdict": {
+    "tieLabel": "Dead heat",
+    "question": "Your pick?",
+    "lines": [{ "text": "One all.", "beat": "score" }, { "text": "Your pick?", "beat": "question" }],
+    "hold": 1.2
+  }
+}

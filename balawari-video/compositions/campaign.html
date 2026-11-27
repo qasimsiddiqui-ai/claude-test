@@ -1,0 +1,514 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Bricolage Grotesque";
+      src: url("assets/fonts/BricolageGrotesque-Variable-latin.woff2") format("woff2");
+      font-weight: 200 800;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "Onest";
+      src: url("assets/fonts/Onest-Variable-latin.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    .cp-ground {
+      position: absolute;
+      inset: 0;
+      background-color: #fafafa;
+      background-image: radial-gradient(circle, rgba(10, 10, 10, 0.06) 2px, transparent 2.6px);
+      background-size: 36px 36px;
+    }
+    .cp-stage {
+      position: absolute;
+      inset: 0;
+      font-family: "Onest", sans-serif;
+      color: #0a0a0a;
+    }
+    .cp-card {
+      position: absolute;
+      background: #ffffff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 36px;
+      box-shadow: 0 30px 80px -20px rgba(10, 10, 10, 0.18);
+    }
+    /* Customers list, from the homepage campaigns section */
+    .cp-list {
+      left: 110px;
+      top: 214px;
+      width: 860px;
+      overflow: hidden;
+    }
+    .cp-list-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 108px;
+      padding: 0 36px;
+      font-size: 36px;
+      font-weight: 600;
+    }
+    .cp-pill {
+      font-size: 30px;
+      font-weight: 500;
+      color: #b45309;
+      background: #fffbeb;
+      border: 1.5px solid #fcd34d;
+      border-radius: 999px;
+      padding: 10px 22px;
+      line-height: 1;
+    }
+    .cp-row {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      height: 132px;
+      padding: 0 36px;
+      border-top: 1.5px solid #f0f0f0;
+    }
+    .cp-avatar {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: #fde68a;
+      color: #92400e;
+      font-size: 30px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+    .cp-name {
+      font-size: 34px;
+      font-weight: 500;
+      line-height: 1.15;
+    }
+    .cp-via {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 30px;
+      color: #525252;
+      line-height: 1.2;
+      margin-top: 4px;
+    }
+    .cp-via svg {
+      width: 28px;
+      height: 28px;
+    }
+    .cp-tag {
+      margin-left: auto;
+      font-size: 30px;
+      background: #f5f5f5;
+      border-radius: 12px;
+      padding: 10px 18px;
+      line-height: 1;
+      color: #262626;
+    }
+    /* right column */
+    .cp-title {
+      position: absolute;
+      left: 1040px;
+      top: 190px;
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-weight: 700;
+      font-size: 78px;
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+    }
+    .cp-title .cp-accent {
+      color: var(--color-accent, #b45309);
+    }
+    .cp-w {
+      display: inline-block;
+    }
+    .cp-offer {
+      left: 1040px;
+      top: 414px;
+      width: 760px;
+      padding: 40px;
+    }
+    .cp-offer-head {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 38px;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .cp-offer-head svg {
+      width: 44px;
+      height: 44px;
+      color: #d97706;
+    }
+    .cp-offer p {
+      font-size: 32px;
+      line-height: 1.4;
+      color: #404040;
+      margin: 22px 0 28px;
+    }
+    .cp-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .cp-chan {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 30px;
+      font-weight: 500;
+      border-radius: 999px;
+      padding: 13px 22px;
+      line-height: 1;
+    }
+    .cp-chan svg {
+      width: 30px;
+      height: 30px;
+    }
+    .cp-chan-wa {
+      background: #d1fae5;
+      color: #047857;
+    }
+    .cp-chan-em {
+      background: #f5f5f5;
+      color: #262626;
+    }
+    .cp-send {
+      margin-left: auto;
+      background: #0a0a0a;
+      color: #ffffff;
+      font-size: 30px;
+      font-weight: 600;
+      border-radius: 999px;
+      padding: 19px 32px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .cp-bar {
+      height: 12px;
+      border-radius: 6px;
+      background: #e5e7eb;
+      margin-top: 34px;
+      overflow: hidden;
+    }
+    .cp-bar-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 6px;
+      background: linear-gradient(90deg, #f59e0b, #b45309);
+    }
+    .cp-sending {
+      font-size: 30px;
+      color: #525252;
+      margin-top: 16px;
+      line-height: 1.2;
+    }
+    .cp-chip {
+      position: absolute;
+      left: 1396px;
+      top: 842px;
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      background: #ffffff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 28px;
+      padding: 20px 34px 20px 20px;
+      box-shadow: 0 24px 50px -16px rgba(10, 10, 10, 0.28);
+      white-space: nowrap;
+    }
+    .cp-chip-icon {
+      width: 78px;
+      height: 78px;
+      border-radius: 20px;
+      background: #0a0a0a;
+      color: #fde68a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cp-chip-icon svg {
+      width: 42px;
+      height: 42px;
+    }
+    .cp-chip b {
+      display: block;
+      font-size: 34px;
+      font-weight: 600;
+      line-height: 1.15;
+    }
+    .cp-chip span {
+      display: block;
+      font-size: 30px;
+      color: #525252;
+      line-height: 1.25;
+    }
+    .cp-cursor {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 66px;
+      height: 84px;
+    }
+    .cp-flood {
+      position: absolute;
+      inset: 0;
+      background-color: var(--color-yellow, #fef08a);
+      background-image: radial-gradient(circle, rgba(10, 10, 10, 0.08) 2px, transparent 2.6px);
+      background-size: 36px 36px;
+    }
+  </style>
+
+  <div id="root" data-composition-id="campaign" data-width="1920" data-height="1080">
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="cp-i-wa" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M12 2a10 10 0 0 0-8.6 15.06L2 22l5.06-1.33A10 10 0 1 0 12 2zm0 18.18c-1.5 0-2.97-.4-4.25-1.16l-.3-.18-3 .79.8-2.93-.2-.31A8.18 8.18 0 1 1 12 20.18zm4.47-6.12c-.25-.13-1.47-.72-1.7-.8-.23-.09-.4-.13-.56.12-.17.25-.64.8-.79.97-.14.16-.29.18-.54.06-.25-.13-1.06-.39-2.01-1.24-.74-.66-1.24-1.48-1.39-1.73-.14-.25-.01-.38.11-.51.11-.11.25-.29.37-.43.12-.14.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.13-.56-1.35-.77-1.85-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.29z"
+        />
+      </symbol>
+      <symbol
+        id="cp-i-ig"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+        <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+      </symbol>
+      <symbol
+        id="cp-i-fb"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+      </symbol>
+      <symbol
+        id="cp-i-mail"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <rect width="20" height="16" x="2" y="4" rx="2" />
+        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+      </symbol>
+      <symbol
+        id="cp-i-mega"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="m3 11 18-5v12L3 14v-3z" />
+        <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+      </symbol>
+    </svg>
+
+    <div class="cp-ground"></div>
+
+    <div id="cp-stage" class="cp-stage">
+      <div id="cp-list" class="cp-card cp-list">
+        <div class="cp-list-head">
+          <span>Customers</span><span class="cp-pill">Auto-saved from chats</span>
+        </div>
+        <div id="cp-row1" class="cp-row">
+          <div class="cp-avatar">SM</div>
+          <div>
+            <div class="cp-name">Sana Malik</div>
+            <div class="cp-via">
+              <svg><use href="#cp-i-ig" /></svg>Instagram
+            </div>
+          </div>
+          <div class="cp-tag">Facial</div>
+        </div>
+        <div id="cp-row2" class="cp-row">
+          <div class="cp-avatar">DR</div>
+          <div>
+            <div class="cp-name">Daniel Reyes</div>
+            <div class="cp-via">
+              <svg><use href="#cp-i-wa" /></svg>WhatsApp
+            </div>
+          </div>
+          <div class="cp-tag">Returning</div>
+        </div>
+        <div id="cp-row3" class="cp-row">
+          <div class="cp-avatar">EC</div>
+          <div>
+            <div class="cp-name">Emma Clarke</div>
+            <div class="cp-via">
+              <svg><use href="#cp-i-fb" /></svg>Messenger
+            </div>
+          </div>
+          <div class="cp-tag">New</div>
+        </div>
+        <div id="cp-row4" class="cp-row">
+          <div class="cp-avatar">BA</div>
+          <div>
+            <div class="cp-name">Bilal Ahmed</div>
+            <div class="cp-via">
+              <svg><use href="#cp-i-wa" /></svg>WhatsApp
+            </div>
+          </div>
+          <div class="cp-tag">Hair colour</div>
+        </div>
+      </div>
+
+      <div id="cp-t1" class="cp-title">
+        <span class="cp-w cp-t1w">All</span> <span class="cp-w cp-t1w">your</span>
+        <span class="cp-w cp-t1w">customers</span><br />
+        <span class="cp-w cp-t1w">in</span> <span class="cp-w cp-t1w">one</span>
+        <span class="cp-w cp-t1w">place</span>
+      </div>
+      <div id="cp-t2" class="cp-title" data-layout-allow-overlap>
+        Bring them back<br />with <span class="cp-accent">one campaign</span>
+      </div>
+
+      <div id="cp-offer" class="cp-card cp-offer">
+        <div class="cp-offer-head">
+          <svg><use href="#cp-i-mega" /></svg>Weekend offer
+        </div>
+        <p>20% off every facial this weekend. Reply to book your slot.</p>
+        <div class="cp-actions">
+          <span class="cp-chan cp-chan-wa"
+            ><svg><use href="#cp-i-wa" /></svg>WhatsApp</span
+          >
+          <span class="cp-chan cp-chan-em"
+            ><svg><use href="#cp-i-mail" /></svg>Email</span
+          >
+          <span id="cp-send" class="cp-send">Send offer</span>
+        </div>
+        <div class="cp-bar"><div id="cp-fill" class="cp-bar-fill"></div></div>
+        <div id="cp-sending" class="cp-sending">Sending to all customers</div>
+      </div>
+
+      <div id="cp-chip" class="cp-chip" data-layout-allow-overlap>
+        <div class="cp-chip-icon">
+          <svg><use href="#cp-i-mail" /></svg>
+        </div>
+        <div><b>Offer sent</b><span>To all customers</span></div>
+      </div>
+
+      <svg id="cp-cursor" class="cp-cursor" viewBox="0 0 22 28" data-layout-ignore>
+        <path
+          d="M2 2v20.5l5.6-5.2 3.7 8.5 3.5-1.5-3.7-8.4H19z"
+          fill="#0a0a0a"
+          stroke="#ffffff"
+          stroke-width="1.8"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </div>
+
+    <div id="cp-flood" class="cp-flood" data-layout-ignore></div>
+  </div>
+
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+
+      // 0.0  Whip in from the right, matching the last scene's exit.
+      tl.fromTo(
+        "#cp-stage",
+        { x: 2150, filter: "blur(22px)" },
+        { x: 0, filter: "blur(0px)", duration: 0.6, ease: "expo.out" },
+        0,
+      );
+
+      // 0.45  Everyone who messaged is saved, row by row.
+      ["#cp-row1", "#cp-row2", "#cp-row3", "#cp-row4"].forEach((sel, i) => {
+        tl.fromTo(
+          sel,
+          { clipPath: "inset(0% 100% 0% 0%)" },
+          { clipPath: "inset(0% 0% 0% 0%)", duration: 0.4, ease: "power3.out" },
+          0.45 + i * 0.25,
+        );
+      });
+      tl.fromTo(
+        ".cp-t1w",
+        { opacity: 0.18 },
+        { opacity: 1, duration: 0.14, stagger: 0.09, ease: "none" },
+        0.55,
+      );
+      tl.to("#cp-t1", { opacity: 0, filter: "blur(10px)", duration: 0.2, ease: "power2.in" }, 2.75);
+
+      // 1.75  One campaign for all of them.
+      tl.fromTo(
+        "#cp-offer",
+        { opacity: 0, scale: 0.9, transformOrigin: "0% 0%" },
+        { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(1.3)" },
+        1.75,
+      );
+      tl.fromTo(
+        "#cp-t2",
+        { opacity: 0, filter: "blur(12px)" },
+        { opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "power2.out" },
+        3.0,
+      );
+
+      // 3.7  The cursor comes in and sends it.
+      tl.fromTo(
+        "#cp-cursor",
+        { x: 2000, y: 1160, scale: 1, transformOrigin: "10% 8%" },
+        { x: 1700, y: 690, duration: 0.75, ease: "power3.out" },
+        3.7,
+      );
+      tl.to("#cp-cursor", { scale: 0.82, duration: 0.08, ease: "power2.in" }, 4.5);
+      tl.to("#cp-cursor", { scale: 1, duration: 0.16, ease: "power2.out" }, 4.58);
+      tl.fromTo(
+        "#cp-send",
+        { scale: 1, transformOrigin: "50% 50%" },
+        { scale: 0.93, duration: 0.08, ease: "power2.in" },
+        4.5,
+      );
+      tl.to("#cp-send", { scale: 1, duration: 0.2, ease: "back.out(2)" }, 4.58);
+
+      tl.fromTo("#cp-sending", { opacity: 0 }, { opacity: 1, duration: 0.15, ease: "none" }, 4.6);
+      tl.fromTo(
+        "#cp-fill",
+        { scaleX: 0, transformOrigin: "0% 50%" },
+        { scaleX: 1, duration: 1.1, ease: "power1.inOut" },
+        4.6,
+      );
+      tl.to("#cp-cursor", { x: 2040, y: 1060, duration: 0.5, ease: "power2.in" }, 5.0);
+
+      // 5.75  Sent.
+      tl.fromTo(
+        "#cp-chip",
+        { opacity: 0, scale: 0.55, transformOrigin: "80% 0%" },
+        { opacity: 1, scale: 1, duration: 0.42, ease: "back.out(1.8)" },
+        5.75,
+      );
+
+      // 6.8  The brand yellow floods out of the chip into the claim.
+      tl.fromTo(
+        "#cp-flood",
+        { clipPath: "circle(0px at 1455px 900px)" },
+        { clipPath: "circle(2300px at 1455px 900px)", duration: 0.68, ease: "power3.in" },
+        6.8,
+      );
+
+      window.__timelines["campaign"] = tl;
+    })();
+  </script>
+</template>

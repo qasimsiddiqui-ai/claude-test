@@ -1,0 +1,292 @@
+{
+  "typography": [
+    {
+      "role": "display",
+      "fontFamily": "__Bricolage_Grotesque_bd2806",
+      "fontSize": "96px",
+      "fontWeight": "700",
+      "lineHeight": "96px",
+      "letterSpacing": "-3.36px",
+      "color": "#0A0A0A",
+      "sampleText": "Business automationfor Instagram, WhatsApp, Messenger, Email"
+    },
+    {
+      "role": "heading",
+      "fontFamily": "__Bricolage_Grotesque_bd2806",
+      "fontSize": "58px",
+      "fontWeight": "600",
+      "lineHeight": "63.8px",
+      "letterSpacing": "-1.16px",
+      "color": "#0A0A0A",
+      "sampleText": "Automations that do the busywork"
+    },
+    {
+      "role": "heading-2",
+      "fontFamily": "__Bricolage_Grotesque_bd2806",
+      "fontSize": "46px",
+      "fontWeight": "600",
+      "lineHeight": "52.9px",
+      "letterSpacing": "-0.69px",
+      "color": "#0A0A0A",
+      "sampleText": "Live in three steps"
+    },
+    {
+      "role": "heading-3",
+      "fontFamily": "__Bricolage_Grotesque_bd2806",
+      "fontSize": "24px",
+      "fontWeight": "600",
+      "lineHeight": "32px",
+      "letterSpacing": "-0.24px",
+      "color": "#0A0A0A",
+      "sampleText": "AI agent"
+    },
+    {
+      "role": "heading-3",
+      "fontFamily": "__Onest_b501c5",
+      "fontSize": "20px",
+      "fontWeight": "500",
+      "lineHeight": "27.5px",
+      "letterSpacing": "normal",
+      "color": "#0A0A0A",
+      "sampleText": "Message us"
+    },
+    {
+      "role": "body",
+      "fontFamily": "__Onest_b501c5",
+      "fontSize": "20px",
+      "fontWeight": "400",
+      "lineHeight": "36px",
+      "letterSpacing": "normal",
+      "color": "#525252",
+      "sampleText": "AI replies in seconds, books the appointment and brings ever"
+    },
+    {
+      "role": "label",
+      "fontFamily": "__Onest_b501c5",
+      "fontSize": "17px",
+      "fontWeight": "400",
+      "lineHeight": "29.75px",
+      "letterSpacing": "normal",
+      "color": "#FFFFFF",
+      "sampleText": ""
+    }
+  ],
+  "spacing": {
+    "observed": [
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      20,
+      24,
+      32,
+      48,
+      64,
+      80,
+      112
+    ],
+    "baseUnit": 8
+  },
+  "radius": [
+    "8px",
+    "10px",
+    "12px",
+    "16px",
+    "28px",
+    "9999px"
+  ],
+  "shadows": [
+    {
+      "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(10, 10, 10, 0.22) 0px 10px 30px -12px",
+      "count": 3
+    },
+    {
+      "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(10, 10, 10, 0.04) 0px 1px 0px 0px, rgba(120, 53, 15, 0.28) 0px 30px 60px -30px, rgba(10, 10, 10, 0.12) 0px 12px 24px -12px",
+      "count": 2
+    },
+    {
+      "value": "rgb(255, 255, 255) 0px 0px 0px 0px inset, rgb(253, 230, 138) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+      "count": 1
+    }
+  ],
+  "buttons": [
+    {
+      "label": "Support",
+      "background": "#0A0A0A",
+      "backgroundImage": "",
+      "backdropFilter": "",
+      "color": "#FFFFFF",
+      "padding": "10px 16px",
+      "borderRadius": "10px",
+      "border": "0px solid rgb(229, 231, 235)",
+      "boxShadow": "none",
+      "fontSize": "15px",
+      "fontWeight": "500",
+      "height": "36px"
+    },
+    {
+      "label": "Get started",
+      "background": "#0A0A0A",
+      "backgroundImage": "",
+      "backdropFilter": "",
+      "color": "#FFFFFF",
+      "padding": "16px 24px",
+      "borderRadius": "12px",
+      "border": "0px solid rgb(229, 231, 235)",
+      "boxShadow": "none",
+      "fontSize": "16px",
+      "fontWeight": "500",
+      "height": "56px"
+    },
+    {
+      "label": "Explore WhatsApp & email campaigns",
+      "background": "#FFFFFF",
+      "backgroundImage": "",
+      "backdropFilter": "",
+      "color": "#0A0A0A",
+      "padding": "12px 20px",
+      "borderRadius": "10px",
+      "border": "1px solid rgb(229, 229, 229)",
+      "boxShadow": "none",
+      "fontSize": "15px",
+      "fontWeight": "500",
+      "height": "41px"
+    }
+  ],
+  "cards": [
+    {
+      "label": "card",
+      "background": "#FAFAFA",
+      "backgroundImage": "",
+      "backdropFilter": "",
+      "color": "#171717",
+      "padding": "32px",
+      "borderRadius": "28px",
+      "border": "1px solid rgb(229, 229, 229)",
+      "boxShadow": "none",
+      "fontSize": "17px",
+      "fontWeight": "400",
+      "height": "450px"
+    },
+    {
+      "label": "card",
+      "background": "#FFFFFF",
+      "backgroundImage": "",
+      "backdropFilter": "",
+      "color": "#171717",
+      "padding": "20px",
+      "borderRadius": "16px",
+      "border": "1px solid rgb(229, 229, 229)",
+      "boxShadow": "none",
+      "fontSize": "17px",
+      "fontWeight": "400",
+      "height": "112px"
+    }
+  ],
+  "nav": {
+    "label": "navigation",
+    "background": "#FFFFFF",
+    "backgroundImage": "",
+    "backdropFilter": "blur(12px)",
+    "color": "#171717",
+    "padding": "0px",
+    "borderRadius": "0px",
+    "border": "",
+    "boxShadow": "none",
+    "fontSize": "17px",
+    "fontWeight": "400",
+    "height": "73px"
+  },
+  "chips": [
+    {
+      "label": "Instagram",
+      "background": "#FDF4FF",
+      "color": "#A21CAF",
+      "padding": "6px 12px",
+      "borderRadius": "9999px",
+      "border": "0px solid rgb(229, 231, 235)",
+      "boxShadow": "none",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "height": "32px"
+    },
+    {
+      "label": "WhatsApp",
+      "background": "#128C7E",
+      "color": "#128C7E",
+      "padding": "6px 12px",
+      "borderRadius": "9999px",
+      "border": "0px solid rgb(229, 231, 235)",
+      "boxShadow": "none",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "height": "32px"
+    },
+    {
+      "label": "Messenger",
+      "background": "#EFF6FF",
+      "color": "#1D4ED8",
+      "padding": "6px 12px",
+      "borderRadius": "9999px",
+      "border": "0px solid rgb(229, 231, 235)",
+      "boxShadow": "none",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "height": "32px"
+    },
+    {
+      "label": "Email",
+      "background": "#F5F5F5",
+      "color": "#262626",
+      "padding": "6px 12px",
+      "borderRadius": "9999px",
+      "border": "0px solid rgb(229, 231, 235)",
+      "boxShadow": "none",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "height": "32px"
+    }
+  ],
+  "statCells": [],
+  "tabs": [],
+  "backgrounds": [
+    {
+      "value": "radial-gradient(rgba(10, 10, 10, 0.09) 1px, rgba(0, 0, 0, 0) 0px)",
+      "area": 2274932
+    },
+    {
+      "value": "linear-gradient(to right, rgb(217, 119, 6), rgb(146, 64, 14))",
+      "area": 283226
+    }
+  ],
+  "glass": [
+    {
+      "backdropFilter": "blur(12px)",
+      "background": "rgba(255, 255, 255, 0.9)",
+      "border": "",
+      "borderRadius": "0px",
+      "boxShadow": "",
+      "area": 140160
+    },
+    {
+      "backdropFilter": "blur(8px)",
+      "background": "rgba(255, 255, 255, 0.7)",
+      "border": "",
+      "borderRadius": "0px",
+      "boxShadow": "",
+      "area": 126720
+    },
+    {
+      "backdropFilter": "blur(8px)",
+      "background": "rgba(255, 255, 255, 0.95)",
+      "border": "1px solid rgb(229, 229, 229)",
+      "borderRadius": "16px",
+      "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(10, 10, 10, 0.22) 0px 10px 30px -12px",
+      "area": 25024
+    }
+  ]
+}

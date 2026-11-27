@@ -8,3 +8,6 @@ node_modules/
 
 # OS cruft
 .DS_Store
+
+# Installed agent skills are third-party copies; skills-lock.json records them.
+.claude/skills/

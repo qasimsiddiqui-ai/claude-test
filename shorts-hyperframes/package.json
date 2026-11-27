@@ -1,0 +1,13 @@
+{
+  "name": "shorts-hyperframes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "make": "node src/make.mjs",
+    "video": "node src/make.mjs content.json",
+    "proof": "node src/make.mjs examples/pipeline-proof.json",
+    "pakistan-astronaut": "node src/make.mjs topics/pakistan-astronaut/video.json",
+    "jensen-huang-reinstated": "node src/make.mjs topics/jensen-huang-reinstated/video.json",
+    "anthropic-ipo": "node src/make.mjs topics/anthropic-ipo/video.json"
+  }
+}

@@ -1,0 +1,419 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Bricolage Grotesque";
+      src: url("assets/fonts/BricolageGrotesque-Variable-latin.woff2") format("woff2");
+      font-weight: 200 800;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "Onest";
+      src: url("assets/fonts/Onest-Variable-latin.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    .en-ground {
+      position: absolute;
+      inset: 0;
+      background-color: var(--color-yellow, #fef08a);
+      background-image: radial-gradient(circle, rgba(10, 10, 10, 0.08) 2px, transparent 2.6px);
+      background-size: 36px 36px;
+    }
+    .en-white {
+      position: absolute;
+      inset: 0;
+      background-color: #ffffff;
+      background-image:
+        radial-gradient(circle, rgba(10, 10, 10, 0.07) 2px, transparent 2.6px),
+        radial-gradient(640px 560px at 0% 30%, rgba(254, 240, 138, 0.95), rgba(254, 240, 138, 0) 72%),
+        radial-gradient(720px 620px at 100% 88%, rgba(253, 230, 138, 0.9), rgba(253, 230, 138, 0) 72%);
+      background-size:
+        36px 36px,
+        100% 100%,
+        100% 100%;
+    }
+    /* the claim: the homepage H1, with its rolling channel word */
+    .en-claim {
+      position: absolute;
+      left: 150px;
+      top: 280px;
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-weight: 700;
+      font-size: 156px;
+      line-height: 180px;
+      letter-spacing: -0.03em;
+      color: var(--color-ink, #0a0a0a);
+      white-space: nowrap;
+    }
+    .en-w {
+      display: inline-block;
+    }
+    .en-line2 {
+      display: flex;
+      gap: 44px;
+    }
+    .en-roll {
+      height: 180px;
+      overflow: hidden;
+    }
+    .en-roll-stack {
+      color: var(--color-accent, #b45309);
+    }
+    .en-roll-stack div {
+      height: 180px;
+    }
+    .en-chips {
+      position: absolute;
+      left: 150px;
+      top: 716px;
+      display: flex;
+      gap: 20px;
+      font-family: "Onest", sans-serif;
+    }
+    .en-chip {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: #ffffff;
+      border-radius: 999px;
+      padding: 20px 34px 20px 28px;
+      font-size: 42px;
+      font-weight: 500;
+      line-height: 1;
+    }
+    .en-chip svg {
+      width: 42px;
+      height: 42px;
+    }
+    /* the end card */
+    .en-card {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-family: "Onest", sans-serif;
+      color: #0a0a0a;
+    }
+    .en-lockup {
+      display: flex;
+      align-items: center;
+      gap: 36px;
+      margin-top: 268px;
+    }
+    .en-mark {
+      width: 156px;
+      height: 156px;
+      flex: none;
+    }
+    .en-mark svg {
+      display: block;
+      width: 156px;
+      height: 156px;
+    }
+    .en-word {
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-weight: 700;
+      font-size: 124px;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      padding-right: 6px;
+    }
+    .en-q {
+      margin-top: 62px;
+      font-size: 54px;
+      font-weight: 500;
+      line-height: 1.2;
+      color: #262626;
+      white-space: nowrap;
+    }
+    .en-btn {
+      margin-top: 60px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      background: #0a0a0a;
+      color: #ffffff;
+      font-size: 40px;
+      font-weight: 600;
+      line-height: 1;
+      border-radius: 22px;
+      padding: 30px 44px;
+    }
+    .en-btn svg {
+      width: 40px;
+      height: 40px;
+    }
+    .en-foot {
+      margin-top: 64px;
+      display: flex;
+      align-items: center;
+      gap: 34px;
+    }
+    .en-url {
+      font-size: 38px;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .en-badge {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #ffffff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 999px;
+      padding: 14px 26px 14px 20px;
+      font-size: 32px;
+      line-height: 1;
+      color: #262626;
+    }
+    .en-badge svg {
+      width: 34px;
+      height: 34px;
+      color: #b45309;
+    }
+  </style>
+
+  <div id="root" data-composition-id="end" data-width="1920" data-height="1080">
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="en-i-wa" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M12 2a10 10 0 0 0-8.6 15.06L2 22l5.06-1.33A10 10 0 1 0 12 2zm0 18.18c-1.5 0-2.97-.4-4.25-1.16l-.3-.18-3 .79.8-2.93-.2-.31A8.18 8.18 0 1 1 12 20.18zm4.47-6.12c-.25-.13-1.47-.72-1.7-.8-.23-.09-.4-.13-.56.12-.17.25-.64.8-.79.97-.14.16-.29.18-.54.06-.25-.13-1.06-.39-2.01-1.24-.74-.66-1.24-1.48-1.39-1.73-.14-.25-.01-.38.11-.51.11-.11.25-.29.37-.43.12-.14.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.13-.56-1.35-.77-1.85-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.29z"
+        />
+      </symbol>
+      <symbol
+        id="en-i-ig"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+        <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+      </symbol>
+      <symbol
+        id="en-i-fb"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+      </symbol>
+      <symbol
+        id="en-i-mail"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <rect width="20" height="16" x="2" y="4" rx="2" />
+        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+      </symbol>
+      <symbol
+        id="en-i-arrow"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M5 12h14" />
+        <path d="m12 5 7 7-7 7" />
+      </symbol>
+      <symbol
+        id="en-i-shield"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path
+          d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+        />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+    </svg>
+
+    <div class="en-ground"></div>
+    <div id="en-white" class="en-white" data-layout-ignore></div>
+
+    <!-- Claim -->
+    <div id="en-claim" class="en-claim">
+      <div>
+        <span class="en-w en-cw">Business</span> <span class="en-w en-cw">automation</span>
+      </div>
+      <div class="en-line2">
+        <span class="en-w en-cw">for</span>
+        <div class="en-roll" data-layout-allow-overflow>
+          <div id="en-stack" class="en-roll-stack">
+            <div>Instagram</div>
+            <div>WhatsApp</div>
+            <div>Messenger</div>
+            <div>Email</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="en-chips" class="en-chips">
+      <span id="en-c1" class="en-chip" style="color: #a21caf"
+        ><svg><use href="#en-i-ig" /></svg>Instagram</span
+      >
+      <span id="en-c2" class="en-chip" style="color: #0f766e"
+        ><svg><use href="#en-i-wa" /></svg>WhatsApp</span
+      >
+      <span id="en-c3" class="en-chip" style="color: #1d4ed8"
+        ><svg><use href="#en-i-fb" /></svg>Messenger</span
+      >
+      <span id="en-c4" class="en-chip" style="color: #262626"
+        ><svg><use href="#en-i-mail" /></svg>Email</span
+      >
+    </div>
+
+    <!-- End card -->
+    <div class="en-card" data-layout-allow-overlap>
+      <div class="en-lockup">
+        <div id="en-mark" class="en-mark">
+          <!-- Balawari's own mark, from balawari.com/brand/balawari-icon.svg -->
+          <svg viewBox="0 0 512 512" role="img" aria-label="Balawari">
+            <rect id="en-tile" width="512" height="512" rx="115" fill="#fef08a" />
+            <g transform="translate(256,256) scale(2.048)">
+              <path class="en-glyph" d="M -80,-60 H -45 V 60 H -80 Z" fill="#d97706" opacity="0.95" />
+              <path
+                class="en-glyph"
+                d="M -45,-60 L 20,0 L 20,-30 L -15,-60 Z"
+                fill="#d97706"
+                opacity="0.8"
+              />
+              <path
+                class="en-glyph"
+                d="M -45,60 L 20,0 L 20,30 L -15,60 Z"
+                fill="#d97706"
+                opacity="0.95"
+              />
+              <path
+                class="en-glyph"
+                d="M 20,-60 H 80 V -35 H 45 V -12 H 75 V 12 H 45 V 35 H 80 V 60 H 20 Z"
+                fill="#92400e"
+              />
+            </g>
+          </svg>
+        </div>
+        <div id="en-word" class="en-word">Balawari</div>
+      </div>
+      <div id="en-q" class="en-q">Ready to put your business on autopilot?</div>
+      <div id="en-btn" class="en-btn">
+        Get started<svg><use href="#en-i-arrow" /></svg>
+      </div>
+      <div id="en-foot" class="en-foot">
+        <span class="en-url">balawari.com</span>
+        <span class="en-badge"
+          ><svg><use href="#en-i-shield" /></svg>Built on official Meta APIs</span
+        >
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      const STEP = 180;
+
+      // 0.1  The claim lands on the yellow that flooded in.
+      tl.fromTo(
+        ".en-cw",
+        { opacity: 0, filter: "blur(10px)" },
+        { opacity: 1, filter: "blur(0px)", duration: 0.16, stagger: 0.08, ease: "power2.out" },
+        0.1,
+      );
+      // The channel word rolls like the homepage hero: Instagram, WhatsApp, Messenger, Email.
+      tl.fromTo("#en-stack", { y: STEP }, { y: 0, duration: 0.22, ease: "power3.out" }, 0.42);
+      [1, 2, 3].forEach((i) => {
+        tl.to(
+          "#en-stack",
+          { y: -STEP * i, duration: 0.16, ease: "power3.inOut" },
+          0.5 + i * 0.75,
+        );
+      });
+      ["#en-c1", "#en-c2", "#en-c3", "#en-c4"].forEach((sel, i) => {
+        tl.fromTo(
+          sel,
+          { opacity: 0, scale: 0.5, transformOrigin: "50% 50%" },
+          { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.8)" },
+          0.55 + i * 0.75,
+        );
+      });
+
+      // 3.55  Claim leaves; the ground floods to the site's white.
+      tl.to(
+        ["#en-claim", "#en-chips"],
+        { opacity: 0, filter: "blur(12px)", duration: 0.22, ease: "power2.in" },
+        3.55,
+      );
+      tl.fromTo("#en-white", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.inOut" }, 3.6);
+
+      // 3.95  The mark: the tile fills from below, then its four pieces snap in.
+      tl.fromTo(
+        "#en-mark",
+        { opacity: 0, scale: 0.55, transformOrigin: "50% 50%" },
+        { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.6)" },
+        3.78,
+      );
+      tl.fromTo(
+        "#en-tile",
+        { clipPath: "inset(100% 0% 0% 0%)" },
+        { clipPath: "inset(0% 0% 0% 0%)", duration: 0.4, ease: "power2.out" },
+        3.82,
+      );
+      tl.fromTo(
+        ".en-glyph",
+        { scale: 0, transformOrigin: "50% 50%" },
+        { scale: 1, duration: 0.34, stagger: 0.07, ease: "back.out(1.7)" },
+        4.05,
+      );
+      // 4.6  The wordmark wipes in beside it.
+      tl.fromTo(
+        "#en-word",
+        { clipPath: "inset(0% 100% 0% 0%)" },
+        { clipPath: "inset(0% 0% 0% 0%)", duration: 0.45, ease: "power3.out" },
+        4.45,
+      );
+      tl.fromTo(
+        "#en-q",
+        { opacity: 0, filter: "blur(10px)" },
+        { opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "power2.out" },
+        5.0,
+      );
+      tl.fromTo(
+        "#en-btn",
+        { opacity: 0, scale: 0.8, transformOrigin: "50% 50%" },
+        { opacity: 1, scale: 1, duration: 0.36, ease: "back.out(1.7)" },
+        5.35,
+      );
+      tl.fromTo(
+        "#en-foot",
+        { opacity: 0 },
+        { opacity: 1, duration: 0.3, ease: "power1.out" },
+        5.65,
+      );
+
+      window.__timelines["end"] = tl;
+    })();
+  </script>
+</template>

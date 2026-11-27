@@ -1,0 +1,103 @@
+{
+  "id": "rdr2-vs-witcher3",
+  "title": "Red Dead Redemption 2 vs The Witcher 3",
+  "output": "out/rdr2-vs-witcher3.mp4",
+  "format": { "width": 1080, "height": 1920, "fps": 30 },
+
+  "pace": {
+    "wordsPerSecond": 2.9,
+    "linePause": 0.18,
+    "minLine": 1.2,
+    "captionWordsPerGroup": 4,
+    "captionMaxChars": 22,
+    "keepTogether": ["Red Dead", "Red Dead's", "Dead Eye", "Witcher 3", "side quests"]
+  },
+
+  "theme": {
+    "ground": "#ECE2CD",
+    "ink": "#16120E",
+    "highlight": "#9A6510"
+  },
+
+  "sides": {
+    "a": {
+      "name": "Red Dead Redemption 2",
+      "short": "Red Dead 2",
+      "lines": ["Red Dead", "Redemption 2"],
+      "meta": "Rockstar Games · 2018",
+      "color": "#B3261C",
+      "deep": "#5E120C",
+      "text": "#F6EBD9"
+    },
+    "b": {
+      "name": "The Witcher 3: Wild Hunt",
+      "short": "Witcher 3",
+      "lines": ["The Witcher 3", "Wild Hunt"],
+      "meta": "CD Projekt Red · 2015",
+      "color": "#23474B",
+      "deep": "#0F2427",
+      "text": "#E4EEEC"
+    }
+  },
+
+  "hook": {
+    "kicker": "4 rounds · 1 winner",
+    "lines": [
+      { "text": "Red Dead 2 or Witcher 3?" },
+      { "text": "Four rounds. One winner.", "beat": "rounds" }
+    ]
+  },
+
+  "rounds": [
+    {
+      "title": "Story",
+      "icon": "book",
+      "winner": "a",
+      "lines": [
+        { "text": "Arthur watches his gang fall apart.", "side": "a", "board": "The gang falls apart" },
+        { "text": "Geralt hunts for Ciri, his adopted daughter.", "side": "b", "board": "The hunt for Ciri" },
+        { "text": "Arthur's fall hits harder. Point, Red Dead.", "beat": "point" }
+      ]
+    },
+    {
+      "title": "Open world",
+      "icon": "mountain",
+      "winner": "a",
+      "lines": [
+        { "text": "Red Dead's frontier reacts to almost everything.", "side": "a", "board": "Reacts to everything" },
+        { "text": "Witcher's world is gorgeous, but stiller.", "side": "b", "board": "Gorgeous, but stiller" },
+        { "text": "Point, Red Dead.", "beat": "point" }
+      ]
+    },
+    {
+      "title": "Combat",
+      "icon": "swords",
+      "winner": "a",
+      "lines": [
+        { "text": "Witcher fights are deep, but floaty.", "side": "b", "board": "Deep, but floaty" },
+        { "text": "Dead Eye makes every shootout a scene.", "side": "a", "board": "Dead Eye shootouts" },
+        { "text": "Point, Red Dead.", "beat": "point" }
+      ]
+    },
+    {
+      "title": "Side quests",
+      "icon": "scroll",
+      "winner": "b",
+      "lines": [
+        { "text": "Witcher contracts play like main quests.", "side": "b", "board": "Contracts = main quests" },
+        { "text": "Red Dead's strangers are good, just shorter.", "side": "a", "board": "Good, just shorter" },
+        { "text": "Point, Witcher.", "beat": "point" }
+      ]
+    }
+  ],
+
+  "verdict": {
+    "lines": [
+      { "text": "Three to one. Red Dead 2 wins.", "beat": "score" },
+      { "text": "But nobody beats Witcher side quests.", "beat": "nod", "side": "b", "board": "Best side quests" },
+      { "text": "Which round did we get wrong?", "beat": "question" }
+    ],
+    "question": "Which round did we get wrong?",
+    "hold": 2.6
+  }
+}
