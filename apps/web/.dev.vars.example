@@ -1,0 +1,7 @@
+# Copy to .dev.vars for local development (next dev and wrangler read it).
+BETTER_AUTH_SECRET=dev-secret-change-me-dev-secret-change-me
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+APP_URL=http://localhost:3000
+OWNER_EMAILS=you@example.com
+ENABLE_DEV_LOGIN=1

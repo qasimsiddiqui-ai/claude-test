@@ -1,0 +1,10 @@
+{
+  "name": "@studio/video-spec",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Format-independent video description: envelope schema, line timing, subtitle rules, renderer and voice interfaces",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": { "zod": "4.6.7" }
+}

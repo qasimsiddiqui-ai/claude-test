@@ -1,0 +1,180 @@
+// The format-independent part of every video. A format (see @studio/formats)
+// adds its own scene types and fields on top of this envelope; everything that
+// works across formats (timing, subtitles, voice, checks, the board, MCP) only
+// relies on what is declared here.
+
+import { z } from "zod";
+
+export const SPEC_VERSION = 1 as const;
+
+/** Images, audio and other files are referenced as "asset:<assetId>". */
+export const ASSET_PREFIX = "asset:";
+
+export const LineSchema = z.object({
+  /** Stable id. Audio clips attach to it, so it survives edits and reordering. */
+  id: z.string().min(1),
+  /**
+   * What is said and shown as one subtitle. Markup: wrap ONE word in *asterisks*
+   * to colour it; a non-breaking space (U+00A0) keeps words on one subtitle
+   * line; "\n" forces a break.
+   */
+  text: z.string().min(1),
+  /** Moves a visual beat of the scene to this line. Values depend on the scene type. */
+  cue: z.string().optional(),
+});
+export type Line = z.infer<typeof LineSchema>;
+
+export const SceneBaseSchema = z.object({
+  id: z.string().min(1),
+  type: z.string().min(1),
+  lines: z.array(LineSchema).min(1),
+  /** Extra seconds held after the last line of the scene. */
+  holdSeconds: z.number().min(0).max(10).optional(),
+});
+export type SceneBase = z.infer<typeof SceneBaseSchema>;
+
+export const TimingSchema = z.object({
+  /** Reading pace used when a line has no audio clip yet. */
+  wordsPerSecond: z.number().min(0.5).max(8).default(2.8),
+  minLineSeconds: z.number().min(0.3).max(10).default(1.2),
+  linePauseSeconds: z.number().min(0).max(3).default(0.15),
+  endHoldSeconds: z.number().min(0).max(10).default(1.5),
+});
+export type Timing = z.infer<typeof TimingSchema>;
+
+export const VoiceSchema = z.object({
+  provider: z.string().min(1), // "chatterbox" | "kokoro" | "fake" | ...
+  voiceId: z.string().min(1),
+  settings: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+});
+export type Voice = z.infer<typeof VoiceSchema>;
+
+export const MetaBaseSchema = z.object({
+  title: z.string().min(1),
+  fps: z.number().int().min(12).max(60).default(30),
+  width: z.number().int().min(320).max(4096).default(1080),
+  height: z.number().int().min(320).max(4096).default(1920),
+  timing: TimingSchema.default({
+    wordsPerSecond: 2.8,
+    minLineSeconds: 1.2,
+    linePauseSeconds: 0.15,
+    endHoldSeconds: 1.5,
+  }),
+  voice: VoiceSchema.optional(),
+});
+
+export const FormatRefSchema = z.object({
+  id: z.string().min(1),
+  version: z.number().int().min(1),
+});
+
+/** Envelope every spec satisfies. Format schemas extend meta and scenes. */
+export const EnvelopeSchema = z.object({
+  specVersion: z.literal(SPEC_VERSION),
+  format: FormatRefSchema,
+  meta: MetaBaseSchema.loose(),
+  scenes: z.array(SceneBaseSchema.loose()).min(1),
+});
+
+export type VideoSpec = z.infer<typeof EnvelopeSchema>;
+
+export type IssueSeverity = "error" | "warning";
+export type Issue = {
+  severity: IssueSeverity;
+  /** Stable machine code, e.g. "subtitle.line_too_long", "length.too_short". */
+  code: string;
+  message: string;
+  /** Path into the spec, e.g. ["scenes", 2, "lines", 0, "text"]. */
+  path?: (string | number)[];
+  sceneId?: string;
+  lineId?: string;
+};
+
+// ---------------------------------------------------------------------------
+// Timing
+
+export type LineTiming = {
+  lineId: string;
+  sceneId: string;
+  text: string;
+  startFrame: number;
+  endFrame: number; // exclusive
+  /** True when the duration came from an audio clip, false when from reading pace. */
+  fromAudio: boolean;
+};
+
+export type SceneTiming = {
+  sceneId: string;
+  type: string;
+  startFrame: number;
+  endFrame: number; // exclusive
+  lines: LineTiming[];
+};
+
+export type Timeline = {
+  fps: number;
+  totalFrames: number;
+  scenes: SceneTiming[];
+};
+
+export type TimelineOptions = {
+  /** Measured clip lengths. Lines present here use them instead of reading pace. */
+  lineDurationsMs?: Record<string, number>;
+};
+
+// ---------------------------------------------------------------------------
+// Renderer: implemented by @studio/renderer-remotion (and any future renderer).
+// The pipeline only ever talks to this interface.
+
+export type RenderQuality = "draft" | "final";
+
+export type RenderInput = {
+  spec: VideoSpec;
+  /** assetId -> URL the renderer's browser can load. */
+  assets: Record<string, string>;
+  /** lineId -> clip URL and measured length. Lines without an entry are silent. */
+  audio: Record<string, { url: string; durationMs: number }>;
+  /** Directory the renderer writes into. */
+  outDir: string;
+  quality: RenderQuality;
+  signal?: AbortSignal;
+};
+
+export type RenderOutput = {
+  file: string;
+  durationSec: number;
+  width: number;
+  height: number;
+  fps: number;
+  sizeBytes: number;
+  hasAudio: boolean;
+};
+
+export type StillOutput = { frame: number; file: string };
+
+export type RendererFormatSupport = { id: string; versions: number[] };
+
+export interface Renderer {
+  id: string;
+  version: string;
+  formats(): RendererFormatSupport[];
+  /** Layout problems specific to this renderer (text that will not fit, etc). */
+  check(spec: VideoSpec): Issue[];
+  /** Representative frames when `frames` is omitted (one per scene). */
+  stills(input: RenderInput, frames?: number[]): Promise<StillOutput[]>;
+  render(input: RenderInput, onProgress: (progress: number) => void): Promise<RenderOutput>;
+  /** Release browsers, bundles, servers. */
+  close?(): Promise<void>;
+}
+
+// ---------------------------------------------------------------------------
+// Voice: implemented by the worker's providers.
+
+export type TtsRequest = { lineId: string; text: string; voice: Voice };
+export type TtsResult = { file: string; durationMs: number; contentType: string };
+
+export interface TtsProvider {
+  id: string;
+  voices(): Promise<{ id: string; name: string; language?: string }[]>;
+  synthesize(req: TtsRequest, outFile: string, signal?: AbortSignal): Promise<TtsResult>;
+}

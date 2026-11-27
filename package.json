@@ -1,0 +1,33 @@
+{
+  "name": "shorts-studio",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Kanban-driven production pipeline for short videos: Next.js on Cloudflare, MCP for Claude, a GPU PC worker for voice and rendering",
+  "workspaces": [
+    "apps/web",
+    "apps/worker",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w web",
+    "build": "npm run build -w web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "lint": "npm run lint --workspaces --if-present",
+    "worker": "npm run start -w worker",
+    "db:generate": "npm run db:generate -w @studio/db",
+    "db:migrate:local": "npm run db:migrate:local -w web",
+    "db:migrate:remote": "npm run db:migrate:remote -w web",
+    "deploy": "npm run deploy -w web"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "tsx": "4.23.15",
+    "@types/node": "22.20.7"
+  },
+  "type": "module"
+}

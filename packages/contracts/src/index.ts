@@ -1,0 +1,232 @@
+// Wire types between the web app and the PC worker. Both sides validate with
+// these schemas, so a change here is a protocol change: bump PROTOCOL_VERSION.
+//
+// Worker API (all under /api/worker, header `Authorization: Bearer <api key>`,
+// plus `X-Worker-Name: <name>`):
+//
+//   POST /api/worker/heartbeat           HeartbeatRequest   -> HeartbeatResponse
+//   POST /api/worker/jobs/claim          ClaimRequest       -> ClaimResponse
+//   POST /api/worker/jobs/:id/progress   ProgressRequest    -> ProgressResponse
+//   POST /api/worker/jobs/:id/assets     CreateAssetRequest -> CreateAssetResponse
+//        then PUT the bytes to `uploadUrl` (Content-Type must match)
+//   POST /api/worker/jobs/:id/complete   CompleteRequest    -> { ok: true }
+//   POST /api/worker/jobs/:id/fail       FailRequest        -> { ok: true }
+//
+// Download URLs inside payloads are signed and expire after JOB_URL_TTL_SECONDS.
+
+import { z } from "zod";
+import { EnvelopeSchema, VoiceSchema } from "@studio/video-spec";
+
+export const PROTOCOL_VERSION = 1;
+export const JOB_URL_TTL_SECONDS = 6 * 60 * 60;
+/** A running job without progress or heartbeat for this long goes back to the queue. */
+export const JOB_LEASE_SECONDS = 120;
+export const HEARTBEAT_INTERVAL_SECONDS = 20;
+export const CLAIM_POLL_SECONDS = 5;
+
+export const JobTypeSchema = z.enum(["tts", "stills", "render"]);
+export type JobType = z.infer<typeof JobTypeSchema>;
+
+export const JobStatusSchema = z.enum(["queued", "running", "done", "failed", "cancelled"]);
+export type JobStatus = z.infer<typeof JobStatusSchema>;
+
+export const AssetKindSchema = z.enum(["image", "audio", "still", "render", "file"]);
+export type AssetKind = z.infer<typeof AssetKindSchema>;
+
+const SignedUrl = z.string().url();
+
+// ---------------------------------------------------------------------------
+// Payloads (what a claimed job carries)
+
+export const TtsLineSchema = z.object({
+  lineId: z.string(),
+  /** Plain text to speak: markup already removed. */
+  text: z.string(),
+  /** Hash of text + voice; the result clip records it so staleness can be detected. */
+  inputHash: z.string(),
+});
+
+export const TtsPayloadSchema = z.object({
+  type: z.literal("tts"),
+  videoId: z.string(),
+  voice: VoiceSchema,
+  lines: z.array(TtsLineSchema).min(1),
+  /** Regenerate when the transcript similarity is below this (0..1). */
+  minTranscriptScore: z.number().min(0).max(1).default(0.85),
+});
+export type TtsPayload = z.infer<typeof TtsPayloadSchema>;
+
+const RenderBase = z.object({
+  videoId: z.string(),
+  renderer: z.string().default("remotion"),
+  spec: EnvelopeSchema,
+  /** assetId -> signed download URL. */
+  assets: z.record(z.string(), SignedUrl),
+  /** lineId -> clip download URL and measured length. */
+  audio: z.record(z.string(), z.object({ url: SignedUrl, durationMs: z.number() })),
+  /** Hash of spec + assets + audio; recorded on outputs for staleness checks. */
+  inputHash: z.string(),
+});
+
+export const StillsPayloadSchema = RenderBase.extend({
+  type: z.literal("stills"),
+  /** Omit for one representative frame per scene. */
+  frames: z.array(z.number().int().min(0)).optional(),
+});
+export type StillsPayload = z.infer<typeof StillsPayloadSchema>;
+
+export const RenderPayloadSchema = RenderBase.extend({
+  type: z.literal("render"),
+  quality: z.enum(["draft", "final"]),
+});
+export type RenderPayload = z.infer<typeof RenderPayloadSchema>;
+
+export const JobPayloadSchema = z.discriminatedUnion("type", [
+  TtsPayloadSchema,
+  StillsPayloadSchema,
+  RenderPayloadSchema,
+]);
+export type JobPayload = z.infer<typeof JobPayloadSchema>;
+
+export const ClaimedJobSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  attempt: z.number().int(),
+  payload: JobPayloadSchema,
+});
+export type ClaimedJob = z.infer<typeof ClaimedJobSchema>;
+
+// ---------------------------------------------------------------------------
+// Results (what the worker reports on completion)
+
+export const TtsClipResultSchema = z.object({
+  lineId: z.string(),
+  assetId: z.string(),
+  durationMs: z.number(),
+  inputHash: z.string(),
+  transcript: z.string().optional(),
+  /** 0..1 similarity between transcript and line text. */
+  transcriptScore: z.number().min(0).max(1).optional(),
+});
+
+export const TtsResultSchema = z.object({
+  type: z.literal("tts"),
+  clips: z.array(TtsClipResultSchema),
+});
+
+export const StillsResultSchema = z.object({
+  type: z.literal("stills"),
+  stills: z.array(z.object({ frame: z.number().int(), assetId: z.string() })),
+});
+
+export const RenderResultSchema = z.object({
+  type: z.literal("render"),
+  assetId: z.string(),
+  quality: z.enum(["draft", "final"]),
+  durationSec: z.number(),
+  width: z.number().int(),
+  height: z.number().int(),
+  fps: z.number(),
+  sizeBytes: z.number().int(),
+  hasAudio: z.boolean(),
+});
+
+export const JobResultSchema = z.discriminatedUnion("type", [
+  TtsResultSchema,
+  StillsResultSchema,
+  RenderResultSchema,
+]);
+export type JobResult = z.infer<typeof JobResultSchema>;
+
+// ---------------------------------------------------------------------------
+// Requests / responses
+
+export const WorkerCapabilitiesSchema = z.object({
+  protocol: z.number().int(),
+  jobTypes: z.array(JobTypeSchema),
+  renderers: z.array(
+    z.object({
+      id: z.string(),
+      version: z.string(),
+      formats: z.array(z.object({ id: z.string(), versions: z.array(z.number().int()) })),
+    }),
+  ),
+  voices: z.array(
+    z.object({ provider: z.string(), id: z.string(), name: z.string(), language: z.string().optional() }),
+  ),
+  /** Free text shown in Settings, e.g. "RTX 4070, 12 GB". */
+  host: z.string().optional(),
+});
+export type WorkerCapabilities = z.infer<typeof WorkerCapabilitiesSchema>;
+
+export const HeartbeatRequestSchema = z.object({
+  capabilities: WorkerCapabilitiesSchema,
+  runningJobIds: z.array(z.string()),
+});
+export const HeartbeatResponseSchema = z.object({
+  workerId: z.string(),
+  serverTime: z.string(),
+  /** Jobs the worker should stop (cancelled by a user or reassigned). */
+  cancelJobIds: z.array(z.string()),
+});
+
+export const ClaimRequestSchema = z.object({ types: z.array(JobTypeSchema).min(1) });
+export const ClaimResponseSchema = z.object({ job: ClaimedJobSchema.nullable() });
+
+export const ProgressRequestSchema = z.object({
+  progress: z.number().min(0).max(1),
+  message: z.string().max(500).optional(),
+});
+export const ProgressResponseSchema = z.object({ ok: z.literal(true), cancelled: z.boolean() });
+
+export const CreateAssetRequestSchema = z.object({
+  kind: AssetKindSchema,
+  contentType: z.string(),
+  sizeBytes: z.number().int().min(1),
+  filename: z.string(),
+  lineId: z.string().optional(),
+  frame: z.number().int().optional(),
+  durationMs: z.number().optional(),
+  width: z.number().int().optional(),
+  height: z.number().int().optional(),
+  inputHash: z.string().optional(),
+});
+export const CreateAssetResponseSchema = z.object({ assetId: z.string(), uploadUrl: SignedUrl });
+
+export const CompleteRequestSchema = z.object({ result: JobResultSchema });
+export const FailRequestSchema = z.object({
+  error: z.string().max(4000),
+  /** False for errors a retry cannot fix (invalid spec, unsupported format). */
+  retryable: z.boolean(),
+});
+
+export type HeartbeatRequest = z.infer<typeof HeartbeatRequestSchema>;
+export type HeartbeatResponse = z.infer<typeof HeartbeatResponseSchema>;
+export type ClaimRequest = z.infer<typeof ClaimRequestSchema>;
+export type ClaimResponse = z.infer<typeof ClaimResponseSchema>;
+export type ProgressRequest = z.infer<typeof ProgressRequestSchema>;
+export type ProgressResponse = z.infer<typeof ProgressResponseSchema>;
+export type CreateAssetRequest = z.infer<typeof CreateAssetRequestSchema>;
+export type CreateAssetResponse = z.infer<typeof CreateAssetResponseSchema>;
+export type CompleteRequest = z.infer<typeof CompleteRequestSchema>;
+export type FailRequest = z.infer<typeof FailRequestSchema>;
+
+// ---------------------------------------------------------------------------
+// Pipeline vocabulary shared by UI, MCP and API
+
+export const STAGES = ["idea", "research", "script", "images", "audio", "video", "final"] as const;
+export const StageSchema = z.enum(STAGES);
+export type Stage = z.infer<typeof StageSchema>;
+
+export const STAGE_LABELS: Record<Stage, string> = {
+  idea: "Idea",
+  research: "Research",
+  script: "Script",
+  images: "Images",
+  audio: "Audio",
+  video: "Video",
+  final: "Final",
+};
+
+export const StageStatusSchema = z.enum(["todo", "queued", "running", "needs_review", "done", "failed"]);
+export type StageStatus = z.infer<typeof StageStatusSchema>;

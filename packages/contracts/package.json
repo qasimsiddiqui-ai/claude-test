@@ -1,0 +1,10 @@
+{
+  "name": "@studio/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Wire types shared by the web app and the PC worker: jobs, payloads, results, worker API",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": { "zod": "4.6.7", "@studio/video-spec": "*" }
+}
