@@ -2,9 +2,9 @@ import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { clamp, pop, ramp } from "../../anim";
 import type { NewsQuoteScene } from "../../types";
-import { DotGrid, LineIcon, Stars } from "../drawn";
+import { DotGrid, LineIcon, Backdrop } from "../drawn";
 import type { SceneProps } from "../NewsShort";
-import { bodyStyle, Flag, ImageLabel, Kicker, Photo, Rich, SIDE, STAGE_TOP, useTheme } from "../ui";
+import { bodyStyle, Flag, ImageLabel, Logo, Kicker, Photo, Rich, SIDE, STAGE_TOP, useTheme } from "../ui";
 
 // A pull quote with attribution. Optional dot grid under it (one dot per unit
 // of a number in the quote).
@@ -22,7 +22,7 @@ export const Quote: React.FC<SceneProps<NewsQuoteScene>> = ({ scene, duration, l
 
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
-      {scene.background ? <Photo image={scene.background} duration={duration} style={{ inset: 0 }} /> : <Stars t={frame} seed="quote" />}
+      {scene.background ? <Photo image={scene.background} duration={duration} style={{ inset: 0 }} /> : <Backdrop t={frame} seed="quote" />}
       <AbsoluteFill style={{ background: `linear-gradient(180deg, ${t.bg}e6 0%, ${t.bg}d0 50%, ${t.bg}b0 80%, ${t.bg}d0 100%)` }} />
 
       {scene.kicker ? <Kicker text={scene.kicker} progress={ramp(frame, 0, 14)} style={{ position: "absolute", top: STAGE_TOP + 20, left: SIDE }} /> : null}
@@ -42,6 +42,7 @@ export const Quote: React.FC<SceneProps<NewsQuoteScene>> = ({ scene, duration, l
       <div style={{ position: "absolute", left: SIDE, right: SIDE, top: 930, display: "flex", alignItems: "center", gap: 20, opacity: ramp(frame, 10, 12) }}>
         <div style={{ width: 8, height: 78, borderRadius: 4, background: t.accent }} />
         {scene.flag ? <Flag path={scene.flag} height={44} /> : null}
+        {scene.logo ? <Logo path={scene.logo} height={40} /> : null}
         <div>
           <div style={{ ...bodyStyle(38, 800) }}>{scene.who}</div>
           {scene.whoRole ? <div style={{ ...bodyStyle(28, 600), color: t.light, opacity: 0.85 }}>{scene.whoRole}</div> : null}

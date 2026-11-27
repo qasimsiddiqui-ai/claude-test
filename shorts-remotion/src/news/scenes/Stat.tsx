@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { clamp, easeOut, pop, ramp } from "../../anim";
 import type { NewsStatScene } from "../../types";
-import { Earth, LineIcon, Orbit, Sparkline, Stars } from "../drawn";
+import { Earth, LineIcon, Orbit, Sparkline, Backdrop } from "../drawn";
 import type { SceneProps } from "../NewsShort";
 import { bodyStyle, DISPLAY_CHAR_EM, displayStyle, Flag, ImageLabel, Kicker, panelStyle, Photo, SIDE, STAGE_BOTTOM, STAGE_TOP, useTheme } from "../ui";
 
@@ -11,6 +11,7 @@ export const Stat: React.FC<SceneProps<NewsStatScene>> = ({ scene, duration, lin
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = useTheme();
+  const tone = scene.tone === "accent2" ? t.accent2 : t.accent;
   const big = pop(frame, fps, 2, 12, 0.8);
   const lowerAt = lines.length > 1 ? lines[1].start : Math.round(lines[0].start + (lines[0].end - lines[0].start) * 0.4);
 
@@ -23,11 +24,15 @@ export const Stat: React.FC<SceneProps<NewsStatScene>> = ({ scene, duration, lin
     const v = interpolate(frame, [2, 34], [0, target], { ...clamp, easing: easeOut });
     shown = `${m[1]}${v.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${m[3]}`;
   }
-  const valueSize = Math.min(400, Math.floor((scene.icon ? 700 : 940) / (scene.value.length * DISPLAY_CHAR_EM * 1.05)));
+  // Fit the number to the width. Anton's %, + and digits are wider than its
+  // average letter, so estimate per glyph (em widths measured on renders).
+  const glyphEm = (ch: string) => (ch === "%" ? 0.86 : ch === "+" ? 0.62 : ch === "-" ? 0.42 : /\d/.test(ch) ? 0.56 : DISPLAY_CHAR_EM * 1.05);
+  const valueEm = [...scene.value].reduce((sum, ch) => sum + glyphEm(ch), 0);
+  const valueSize = Math.min(400, Math.floor((scene.icon ? 700 : 940) / Math.max(0.5, valueEm)));
 
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
-      {scene.background ? <Photo image={scene.background} duration={duration} style={{ inset: 0 }} /> : <Stars t={frame} seed={`stat${scene.value}`} />}
+      {scene.background ? <Photo image={scene.background} duration={duration} style={{ inset: 0 }} /> : <Backdrop t={frame} seed={`stat${scene.value}`} />}
       {scene.illustration === "earth" ? <Earth t={frame} top={1030} /> : null}
       {scene.illustration === "orbit" ? <Orbit t={frame} progress={ramp(frame, 4, 40)} cy={700} /> : null}
       <AbsoluteFill style={{ background: `linear-gradient(180deg, ${t.bg}cc 0%, ${t.bg}66 50%, ${t.bg}b3 100%)` }} />
@@ -39,7 +44,7 @@ export const Stat: React.FC<SceneProps<NewsStatScene>> = ({ scene, duration, lin
           style={{
             ...displayStyle(valueSize),
             lineHeight: 0.9,
-            color: t.accent,
+            color: tone,
             scale: String(interpolate(big, [0, 1], [1.25, 1])),
             opacity: interpolate(big, [0, 0.2], [0, 1], clamp),
             transformOrigin: "left center",
@@ -50,8 +55,8 @@ export const Stat: React.FC<SceneProps<NewsStatScene>> = ({ scene, duration, lin
           {shown}
         </div>
         {scene.icon ? (
-          <div style={{ width: 230, height: 230, borderRadius: 115, background: `${t.accent}1f`, border: `3px solid ${t.accent}55`, display: "flex", alignItems: "center", justifyContent: "center", opacity: ramp(frame, 6, 10) }}>
-            <LineIcon kind={scene.icon} size={150} color={t.accent} progress={ramp(frame, 8, 30)} strokeWidth={5} />
+          <div style={{ width: 230, height: 230, borderRadius: 115, background: `${tone}1f`, border: `3px solid ${tone}55`, display: "flex", alignItems: "center", justifyContent: "center", opacity: ramp(frame, 6, 10) }}>
+            <LineIcon kind={scene.icon} size={150} color={tone} progress={ramp(frame, 8, 30)} strokeWidth={5} />
           </div>
         ) : null}
       </div>
@@ -123,7 +128,7 @@ export const Stat: React.FC<SceneProps<NewsStatScene>> = ({ scene, duration, lin
         {scene.chart ? (
           <div style={{ ...panelStyle(t), padding: "26px 30px", opacity: Math.max(0.3 * ramp(frame, 6, 12), ramp(frame, lowerAt, 10)) }}>
             {scene.chart.caption ? <div style={{ ...bodyStyle(26, 700), color: t.light, marginBottom: 14 }}>{scene.chart.caption}</div> : null}
-            <Sparkline points={scene.chart.points} width={876} height={220} progress={ramp(frame, lowerAt, 40)} color={t.accent} />
+            <Sparkline points={scene.chart.points} width={876} height={220} progress={ramp(frame, lowerAt, 40)} color={tone} />
             {scene.chart.labels ? (
               <div style={{ display: "flex", justifyContent: "space-between", marginTop: 10, ...bodyStyle(24, 700), color: t.light, opacity: 0.8 }}>
                 <span>{scene.chart.labels[0]}</span>

@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { clamp, pop, ramp } from "../../anim";
 import type { NewsClosingScene } from "../../types";
-import { LineIcon, Stars } from "../drawn";
+import { LineIcon, Backdrop } from "../drawn";
 import type { SceneProps } from "../NewsShort";
 import { bodyStyle, displayStyle, fitDisplay, ImageLabel, Kicker, panelStyle, Photo, Rich, SIDE, STAGE_BOTTOM, STAGE_TOP, useTheme } from "../ui";
 
@@ -18,7 +18,7 @@ export const Closing: React.FC<SceneProps<NewsClosingScene>> = ({ scene, duratio
 
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
-      {scene.background ? <Photo image={scene.background} duration={duration} style={{ inset: 0 }} /> : <Stars t={frame} seed="closing" />}
+      {scene.background ? <Photo image={scene.background} duration={duration} style={{ inset: 0 }} /> : <Backdrop t={frame} seed="closing" />}
       <AbsoluteFill style={{ background: `linear-gradient(90deg, ${t.bg}f0 0%, ${t.bg}b0 55%, ${t.bg}40 100%)` }} />
 
       {scene.kicker ? <Kicker text={scene.kicker} progress={ramp(frame, 0, 14)} style={{ position: "absolute", top: STAGE_TOP + 20, left: SIDE }} /> : null}

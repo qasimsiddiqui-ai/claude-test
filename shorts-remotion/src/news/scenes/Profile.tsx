@@ -2,9 +2,9 @@ import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { clamp, pop, ramp } from "../../anim";
 import type { NewsProfileScene } from "../../types";
-import { Astronaut, Stars } from "../drawn";
+import { Astronaut, Backdrop } from "../drawn";
 import type { SceneProps } from "../NewsShort";
-import { bodyStyle, displayStyle, fitDisplay, Flag, ImageLabel, Kicker, panelStyle, Photo, Rich, SIDE, STAGE_TOP, useTheme } from "../ui";
+import { bodyStyle, displayStyle, fitDisplay, Flag, ImageLabel, Logo, Kicker, panelStyle, Photo, Rich, SIDE, STAGE_TOP, useTheme } from "../ui";
 
 // Who: a portrait or logo (or a drawn figure when there is no photo), the name
 // in big type, and fact chips.
@@ -24,7 +24,7 @@ export const Profile: React.FC<SceneProps<NewsProfileScene>> = ({ scene, duratio
       ) : (
         <AbsoluteFill style={{ background: `radial-gradient(90% 60% at 50% 30%, ${t.deep} 0%, ${t.bg} 75%)` }} />
       )}
-      <Stars t={frame} count={110} seed="profile" opacity={0.7} />
+      <Backdrop t={frame} count={110} seed="profile" opacity={0.7} />
       {/* Ring behind the figure */}
       <svg width={1080} height={1920} style={{ position: "absolute", inset: 0 }}>
         <circle cx={540} cy={620} r={300} fill="none" stroke={t.accent} strokeOpacity={0.35} strokeWidth={3} pathLength={1} strokeDasharray={1} strokeDashoffset={1 - ramp(frame, 0, 30)} />
@@ -80,6 +80,7 @@ export const Profile: React.FC<SceneProps<NewsProfileScene>> = ({ scene, duratio
         {scene.role ? (
           <div style={{ ...bodyStyle(34, 700), marginTop: 14, color: t.light, opacity: ramp(frame, 14, 10), display: "flex", justifyContent: "center", alignItems: "center", gap: 14 }}>
             {scene.flag && scene.image ? <Flag path={scene.flag} height={30} /> : null}
+            {scene.logo ? <Logo path={scene.logo} height={30} /> : null}
             {scene.role}
           </div>
         ) : null}

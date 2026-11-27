@@ -4,7 +4,8 @@ Vertical shorts (1080x1920, 30 fps, H.264, silent, burned-in subtitles)
 rendered with Remotion. One JSON file (plus its images in `public/`) defines
 one video. Two formats:
 
-- **news explainer** (`"format": "news"`), e.g. `content/pakistan-astronaut.json`
+- **news explainer** (`"format": "news"`), e.g. `content/pakistan-astronaut.json`,
+  `content/jensen-huang-reinstated.json`
 - **versus rounds** (no `format` key), e.g. `content/rdr2-vs-witcher3.json`
 
 ## Render
@@ -36,8 +37,14 @@ libatk and friends. `CONCURRENCY=` changes render threads (default 4).
    then the full render.
 
 `meta`: timing (`wordsPerSecond`, `minLineSeconds`, `linePauseSeconds`,
-`endHoldSeconds`), `topicTag` / `topicFlag` / `dateline` for the top bar,
-`theme` colours (`bg`, `deep`, `accent`, `accent2`, `light`), optional `crf`.
+`endHoldSeconds`), `topicTag` / `topicFlag` / `topicLogo` / `dateline` for the
+top bar, `theme` colours (`bg`, `deep`, `accent`, `accent2`, `light`) and
+`theme.backdrop` (`stars`, the default, or `circuit` for tech and business),
+optional `crf`.
+
+Flags and logos: `flag` fields crop to a 3:2 frame; `logo` fields (`topicLogo`,
+and `logo` on `headline`, `profile`, `quote`) show the file whole at its own
+aspect ratio, no crop, no recolour. Use the white version of a logo on dark.
 
 Every scene has `lines` (the script; one subtitle each) and optional `kicker`,
 `background` (image), `illustration` (`astronaut`, `orbit`, `earth`, `stars`).
@@ -52,7 +59,8 @@ Scene types (see `src/types.ts` for every field):
 - `profile`: `name`, `role`, `image` (portrait or logo; omit to draw the
   astronaut figure), `facts` chips, `note`.
 - `photo`: photo card `image` with caption, `title`, `source`, icon `items`.
-- `stat`: big `value` (`countUp` animates it), `label`, `source`, `icon`, and
+- `stat`: big `value` (`countUp` animates it), `tone` (`accent`, or `accent2`
+  e.g. for a fall), `label`, `source`, `icon`, and
   one of `people` (chips with flags), `tags`, or `chart` (`points`, `labels`).
 - `timeline`: `title`, `subtitle`, dated `items`, optional side `image`.
 - `quote`: `quote`, `who`, `whoRole`, `flag`, optional `dots` grid.

@@ -122,7 +122,8 @@ type NewsSceneBase = {
 export type NewsHeadlineScene = NewsSceneBase & {
   type: "headline";
   title: string; // use *word* to colour a word, "\n" to force a break
-  flag?: string; // image path of a flag/logo shown with the kicker
+  flag?: string; // image path of a flag shown with the kicker (cropped 3:2)
+  logo?: string; // image path of a logo shown with the kicker (whole, own aspect)
 };
 
 // A person or organisation: name in big type, a portrait/logo (or drawn
@@ -133,6 +134,7 @@ export type NewsProfileScene = NewsSceneBase & {
   role?: string;
   image?: NewsImage; // portrait or logo; omit to use `illustration`
   flag?: string;
+  logo?: string; // shown whole beside the role
   facts?: { label: string; value: string }[];
   note?: string; // e.g. "Illustration: no photo available"
 };
@@ -155,6 +157,7 @@ export type NewsStatScene = NewsSceneBase & {
   label: string;
   icon?: NewsIconKey; // drawn icon beside the number
   source?: string;
+  tone?: "accent" | "accent2"; // colour of the number and chart (e.g. accent2 for a fall)
   tags?: string[];
   people?: { name: string; role?: string; flag?: string; highlight?: boolean }[];
   peopleIcon?: NewsIconKey; // icon on each person chip (default "person")
@@ -177,6 +180,7 @@ export type NewsQuoteScene = NewsSceneBase & {
   who: string;
   whoRole?: string;
   flag?: string;
+  logo?: string; // shown whole beside the speaker
   dots?: { count: number; label: string }; // e.g. 240 dots = 240 million
 };
 
@@ -201,7 +205,8 @@ export type NewsContent = {
   format: "news";
   meta: Content["meta"] & {
     topicTag: string; // persistent tag at the top, e.g. "PAKISTAN IN SPACE"
-    topicFlag?: string; // small flag/logo shown with the tag
+    topicFlag?: string; // small flag shown with the tag (cropped 3:2)
+    topicLogo?: string; // small logo shown with the tag (whole, own aspect)
     dateline?: string; // e.g. "NOV 2026"
     crf?: number; // render quality override (read by render.sh)
     theme: {
@@ -210,6 +215,9 @@ export type NewsContent = {
       accent: string; // highlight colour (subtitle key word, numbers)
       accent2: string; // secondary highlight
       light: string; // duotone highlights, light text
+      // Drawn backdrop behind scenes without a photo: "stars" (space) or
+      // "circuit" (circuit-board traces and grid, for tech and business).
+      backdrop?: "stars" | "circuit";
     };
   };
   scenes: NewsScene[];

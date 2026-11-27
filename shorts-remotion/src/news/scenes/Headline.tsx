@@ -2,9 +2,9 @@ import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { clamp, pop, ramp } from "../../anim";
 import type { NewsHeadlineScene } from "../../types";
-import { Astronaut, Earth, Orbit, Stars } from "../drawn";
+import { Astronaut, Earth, Orbit, Backdrop } from "../drawn";
 import type { SceneProps } from "../NewsShort";
-import { displayStyle, fitDisplay, Flag, ImageLabel, Kicker, Photo, Rich, SIDE, STAGE_BOTTOM, STAGE_TOP, useTheme } from "../ui";
+import { displayStyle, fitDisplay, Flag, ImageLabel, Logo, Kicker, Photo, Rich, SIDE, STAGE_BOTTOM, STAGE_TOP, useTheme } from "../ui";
 
 // Hook: a big stacked headline over a full-bleed image, with an optional drawn
 // figure in the lower right. Everything is moving by frame 3.
@@ -16,15 +16,16 @@ export const Headline: React.FC<SceneProps<NewsHeadlineScene>> = ({ scene, durat
   const fig = pop(frame, fps, 8, 16);
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
-      {scene.background ? <Photo image={scene.background} duration={duration} style={{ inset: 0 }} /> : <Stars t={frame} />}
+      {scene.background ? <Photo image={scene.background} duration={duration} style={{ inset: 0 }} /> : <Backdrop t={frame} seed="headline" />}
       {scene.illustration === "orbit" ? <Orbit t={frame} progress={ramp(frame, 4, 40)} /> : null}
       {scene.illustration === "earth" ? <Earth t={frame} /> : null}
       {/* Darken the top half under the headline. */}
       <AbsoluteFill style={{ background: `linear-gradient(180deg, ${t.bg}d9 0%, ${t.bg}80 38%, transparent 60%)` }} />
 
       <div style={{ position: "absolute", top: STAGE_TOP + 20, left: SIDE, right: SIDE }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          {scene.flag ? <Flag path={scene.flag} height={44}  /> : null}
+        <div style={{ display: "flex", alignItems: "center", gap: 26 }}>
+          {scene.logo ? <Logo path={scene.logo} height={50} /> : null}
+          {scene.flag ? <Flag path={scene.flag} height={44} /> : null}
           {scene.kicker ? <Kicker text={scene.kicker} progress={ramp(frame + 8, 0, 14)} /> : null}
         </div>
         <div style={{ marginTop: 26 }}>

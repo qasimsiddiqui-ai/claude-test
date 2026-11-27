@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { clamp, easeInOut, pop, ramp } from "../../anim";
 import type { NewsTimelineScene } from "../../types";
-import { Earth, Orbit, Stars } from "../drawn";
+import { Earth, Orbit, Backdrop } from "../drawn";
 import type { SceneProps } from "../NewsShort";
 import { bodyStyle, displayStyle, fitDisplay, ImageLabel, Kicker, Photo, Rich, SIDE, STAGE_BOTTOM, STAGE_TOP, useTheme } from "../ui";
 
@@ -31,7 +31,7 @@ export const TimelineScene: React.FC<SceneProps<NewsTimelineScene>> = ({ scene, 
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
       {scene.background ? <Photo image={scene.background} duration={duration} style={{ inset: 0 }} /> : <AbsoluteFill style={{ background: `linear-gradient(180deg, ${t.bg} 0%, ${t.deep} 100%)` }} />}
-      <Stars t={frame} seed="timeline" opacity={0.8} />
+      <Backdrop t={frame} seed="timeline" opacity={0.8} />
       {scene.illustration === "orbit" ? <Orbit t={frame} progress={ramp(frame, 4, 40)} cx={640} cy={560} rx={420} ry={120} /> : null}
       {scene.illustration === "earth" ? <Earth t={frame} top={1300} /> : null}
 

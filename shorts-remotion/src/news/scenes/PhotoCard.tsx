@@ -81,7 +81,8 @@ export const PhotoCard: React.FC<SceneProps<NewsPhotoScene>> = ({ scene, duratio
                 padding: "16px 26px",
                 height: 132,
                 boxSizing: "border-box",
-                opacity: interpolate(p, [0, 0.3], [0, 1], clamp),
+                // Faint placeholder until its line, so the slot is never empty.
+                opacity: Math.max(0.22 * ramp(frame, 6, 12), interpolate(p, [0, 0.3], [0, 1], clamp)),
                 translate: `${interpolate(p, [0, 1], [i % 2 ? 80 : -80, 0])}px 0px`,
               }}
             >

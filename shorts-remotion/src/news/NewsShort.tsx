@@ -12,7 +12,7 @@ import { Quote } from "./scenes/Quote";
 import { Stat } from "./scenes/Stat";
 import { TimelineScene } from "./scenes/TimelineScene";
 import { breakSubtitle, parseRuns } from "./text";
-import { Flag, SIDE, SUB_CENTER, TAG_Y, ThemeCtx, useTheme } from "./ui";
+import { Flag, Logo, SIDE, SUB_CENTER, TAG_Y, ThemeCtx, useTheme } from "./ui";
 
 export type SceneProps<S extends NewsScene> = { scene: S; lines: TimedLine[]; duration: number; content: NewsContent };
 
@@ -63,13 +63,14 @@ export const NewsShort: React.FC<NewsContent> = (content) => {
 const TopBar: React.FC<{ content: NewsContent; timeline: Timeline<NewsScene> }> = ({ content, timeline }) => {
   const frame = useCurrentFrame();
   const t = useTheme();
-  const { topicTag, topicFlag, dateline } = content.meta;
+  const { topicTag, topicFlag, topicLogo, dateline } = content.meta;
   const enter = 1;
   return (
     <div style={{ position: "absolute", top: TAG_Y, left: SIDE, right: SIDE, opacity: enter }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           {topicFlag ? <Flag path={topicFlag} height={28} /> : null}
+          {topicLogo ? <Logo path={topicLogo} height={26} /> : null}
           <div style={{ fontFamily: BODY, fontWeight: 800, fontSize: 26, letterSpacing: "0.14em", color: "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.6)" }}>
             {topicTag}
           </div>

@@ -149,6 +149,22 @@ export const Flag: React.FC<{ path: string; height: number; style?: React.CSSPro
   />
 );
 
+// A logo drawn whole at its own aspect ratio (no crop, no frame, no recolour):
+// fixed height, width follows the file.
+export const Logo: React.FC<{ path: string; height: number; style?: React.CSSProperties }> = ({ path, height, style }) => (
+  <Img
+    src={src(path)}
+    style={{
+      height,
+      width: "auto",
+      objectFit: "contain",
+      flexShrink: 0,
+      filter: "drop-shadow(0 4px 12px rgba(0,0,0,0.45))",
+      ...style,
+    }}
+  />
+);
+
 // Display type: Anton, uppercase. Size is fitted to width per line.
 export const DISPLAY_CHAR_EM = 0.47;
 export const fitDisplay = (line: string, width: number, max: number) =>

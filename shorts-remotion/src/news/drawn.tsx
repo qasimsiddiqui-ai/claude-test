@@ -277,3 +277,85 @@ export const DotGrid: React.FC<{ count: number; cols: number; size: number; gap:
     </svg>
   );
 };
+
+// Circuit-board backdrop: a faint grid, traces with 45-degree bends ending in
+// pads, and pulses of the accent colour running along them. For tech and
+// business stories in place of the starfield.
+type Trace = { d: string; end: [number, number]; speed: number; phase: number; w: number };
+export const Circuit: React.FC<{ t: number; seed?: string; opacity?: number }> = ({ t, seed = "circuit", opacity = 1 }) => {
+  const th = useTheme();
+  const traces = useMemo(() => {
+    const out: Trace[] = [];
+    const n = 22;
+    for (let i = 0; i < n; i++) {
+      const r = (k: string) => random(`${seed}${k}${i}`);
+      const fromLeft = i % 2 === 0;
+      const dir = fromLeft ? 1 : -1;
+      let x = fromLeft ? -20 : 1100;
+      let y = 120 + ((i + r("j")) / n) * 1700;
+      const pts: [number, number][] = [[x, y]];
+      const segs = 2 + Math.floor(r("s") * 3);
+      for (let k = 0; k < segs; k++) {
+        x += dir * (80 + r(`h${k}`) * 260);
+        pts.push([x, y]);
+        if (k < segs - 1) {
+          const dy = (r(`v${k}`) < 0.5 ? -1 : 1) * (40 + r(`d${k}`) * 120);
+          x += dir * Math.abs(dy);
+          y += dy;
+          pts.push([x, y]);
+        }
+      }
+      out.push({
+        d: pts.map(([px, py], k) => `${k ? "L" : "M"}${px.toFixed(0)} ${py.toFixed(0)}`).join(" "),
+        end: pts[pts.length - 1],
+        speed: 0.004 + r("v") * 0.006,
+        phase: r("p"),
+        w: r("w") < 0.3 ? 4 : 2.5,
+      });
+    }
+    return out;
+  }, [seed]);
+  const gid = `${seed}-glow`;
+  return (
+    <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, opacity }}>
+      <defs>
+        <pattern id={`${seed}-grid`} width="54" height="54" patternUnits="userSpaceOnUse">
+          <path d="M54 0 L0 0 L0 54" fill="none" stroke="#ffffff" strokeOpacity="0.045" strokeWidth="1.5" />
+        </pattern>
+        <radialGradient id={gid} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor={th.accent} stopOpacity="0.22" />
+          <stop offset="1" stopColor={th.accent} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="1080" height="1920" fill={`url(#${seed}-grid)`} />
+      <circle cx={900 + Math.sin(t / 60) * 30} cy={520} r={620} fill={`url(#${gid})`} />
+      <circle cx={160} cy={1450 + Math.cos(t / 70) * 30} r={560} fill={`url(#${gid})`} />
+      {traces.map((tr, i) => {
+        const head = (tr.phase + t * tr.speed) % 1;
+        return (
+          <g key={i}>
+            <path d={tr.d} fill="none" stroke={th.accent} strokeOpacity={0.16} strokeWidth={tr.w} strokeLinejoin="round" />
+            <path
+              d={tr.d}
+              fill="none"
+              stroke={th.accent}
+              strokeOpacity={0.85}
+              strokeWidth={tr.w + 1}
+              strokeLinecap="round"
+              pathLength={1}
+              strokeDasharray="0.08 0.92"
+              strokeDashoffset={-head}
+            />
+            <circle cx={tr.end[0]} cy={tr.end[1]} r={tr.w * 2.6} fill={th.bg} stroke={th.accent} strokeOpacity={0.45} strokeWidth={2.5} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+// The theme's drawn backdrop (starfield by default).
+export const Backdrop: React.FC<{ t: number; seed?: string; opacity?: number; count?: number }> = ({ t, seed, opacity, count }) => {
+  const th = useTheme();
+  return th.backdrop === "circuit" ? <Circuit t={t} seed={seed} opacity={opacity} /> : <Stars t={t} seed={seed} opacity={opacity} count={count} />;
+};
