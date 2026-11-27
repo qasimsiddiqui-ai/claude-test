@@ -7,10 +7,14 @@ import { Intro } from "./scenes/Intro";
 import { Round } from "./scenes/Round";
 import { Verdict } from "./scenes/Verdict";
 import { buildTimeline, type TimedScene } from "./timeline";
-import type { Content } from "./types";
+import { NewsShort } from "./news/NewsShort";
+import { isNews, type AnyContent, type Content } from "./types";
 
-// The whole video is a function of one content file.
-export const Short: React.FC<Content> = (content) => {
+// The whole video is a function of one content file. Files with
+// "format": "news" use the news-explainer format; others are versus rounds.
+export const Short: React.FC<AnyContent> = (content) => (isNews(content) ? <NewsShort {...content} /> : <VersusShort {...content} />);
+
+const VersusShort: React.FC<Content> = (content) => {
   const timeline = useMemo(() => buildTimeline(content), [content]);
   let roundNo = 0;
   const score = {

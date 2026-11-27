@@ -1,6 +1,10 @@
 import type { Caption } from "@remotion/captions";
 import type { Content, Line, Scene, SideKey } from "./types";
 
+// Anything with timing meta and scenes that carry script lines.
+type TimedContent<S> = { meta: Content["meta"]; scenes: S[] };
+type SceneLike = { type: string; lines: Line[]; holdSeconds?: number };
+
 // Turns a content file into frame timings. All timing is derived from the
 // script text: each line lasts as long as it takes to say it at
 // meta.wordsPerSecond, so subtitles read as if narrated.
@@ -11,6 +15,7 @@ export const lineCue = (l: Line) => (typeof l === "string" ? undefined : l.cue);
 // Words as they would be spoken: a year like 2018 is two spoken words.
 export const spokenWords = (text: string) =>
   text
+    .replace(/\*/g, "")
     .split(/[\s\u00a0]+/)
     .filter(Boolean)
     .reduce((n, w) => n + (/^\d{4}\W*$/.test(w) ? 2 : 1), 0);
@@ -23,27 +28,27 @@ export type TimedLine = {
   words: Caption[]; // per-word timings, ms relative to the video start
 };
 
-export type TimedScene = {
-  scene: Scene;
+export type TimedScene<S = Scene> = {
+  scene: S;
   index: number;
   from: number; // global frame
   duration: number;
   lines: TimedLine[];
 };
 
-export type Timeline = {
+export type Timeline<S = Scene> = {
   fps: number;
   total: number;
-  scenes: TimedScene[];
+  scenes: TimedScene<S>[];
   // Global frames at which each round's point is awarded.
   points: { frame: number; winner: SideKey }[];
 };
 
 const LEAD_IN_S = 0.2; // gap before the first line of a scene (not the first scene)
 
-export const buildTimeline = (c: Content): Timeline => {
+export const buildTimeline = <S extends SceneLike = Scene>(c: TimedContent<S>): Timeline<S> => {
   const { fps, wordsPerSecond, minLineSeconds, linePauseSeconds, endHoldSeconds } = c.meta;
-  const scenes: TimedScene[] = [];
+  const scenes: TimedScene<S>[] = [];
   const points: Timeline["points"] = [];
   let cursor = 0;
 
@@ -84,7 +89,7 @@ export const buildTimeline = (c: Content): Timeline => {
 
     if (scene.type === "round") {
       const last = lines[lines.length - 1];
-      points.push({ frame: cursor + last.start, winner: scene.winner });
+      points.push({ frame: cursor + last.start, winner: (scene as unknown as { winner: SideKey }).winner });
     }
     cursor += duration;
   });

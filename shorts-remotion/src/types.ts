@@ -67,3 +67,153 @@ export type Content = {
   sides: { a: Side; b: Side };
   scenes: Scene[];
 };
+
+// ---------------------------------------------------------------------------
+// News-explainer format ("format": "news"). One content file + its images in
+// public/<folder>/ define a video. Image `src` paths are relative to public/.
+
+// Script line markup: wrap ONE word or number in *asterisks* to colour it in the
+// subtitle. A non-breaking space (U+00A0) keeps words on the same subtitle line.
+
+export type NewsImage = {
+  src: string;
+  // Small on-screen label, e.g. "Archive: Shenzhou-13 launch, 2021". Required for
+  // archive or generic images that could be mistaken for the event itself.
+  label?: string;
+  // Visual treatment: natural colour with a palette grade, duotone in the
+  // palette, or a cut-out with transparent background (PNG/SVG, no crop).
+  treatment?: "natural" | "duotone" | "cutout";
+  // object-position for the crop, e.g. "50% 30%".
+  focus?: string;
+  // Slow push-in: zoom at the start and end of the scene (default 1.0 -> 1.08).
+  zoom?: [number, number];
+};
+
+// Drawn SVG illustrations available to scenes.
+export type IllustrationKey = "astronaut" | "orbit" | "earth" | "stars" | "none";
+// Drawn line icons for list items.
+export type NewsIconKey =
+  | "algae"
+  | "seed"
+  | "dish"
+  | "rocket"
+  | "orbit"
+  | "helmet"
+  | "calendar"
+  | "clock"
+  | "flag"
+  | "chart"
+  | "building"
+  | "person"
+  | "quote"
+  | "comment";
+
+export type NewsLine = string | { text: string; cue?: string };
+
+type NewsSceneBase = {
+  lines: NewsLine[];
+  holdSeconds?: number;
+  kicker?: string; // small label above the scene's main text
+  background?: NewsImage; // full-bleed image behind the scene
+  illustration?: IllustrationKey; // drawn backdrop/figure (scene decides where)
+};
+
+// Big headline over an image, with an optional drawn figure and flag.
+export type NewsHeadlineScene = NewsSceneBase & {
+  type: "headline";
+  title: string; // use *word* to colour a word, "\n" to force a break
+  flag?: string; // image path of a flag/logo shown with the kicker
+};
+
+// A person or organisation: name in big type, a portrait/logo (or drawn
+// figure when there is no photo), and short fact chips.
+export type NewsProfileScene = NewsSceneBase & {
+  type: "profile";
+  name: string;
+  role?: string;
+  image?: NewsImage; // portrait or logo; omit to use `illustration`
+  flag?: string;
+  facts?: { label: string; value: string }[];
+  note?: string; // e.g. "Illustration: no photo available"
+};
+
+// A cropped photo card with caption, plus optional icon items under it.
+export type NewsPhotoScene = NewsSceneBase & {
+  type: "photo";
+  title: string;
+  image: NewsImage;
+  source?: string; // e.g. "According to SUPARCO"
+  items?: { icon: NewsIconKey; title: string; detail?: string }[];
+};
+
+// A big number or stat, optionally counted up, with people chips, tags or a
+// small line chart (for prices).
+export type NewsStatScene = NewsSceneBase & {
+  type: "stat";
+  value: string; // e.g. "1st", "100+", "$42.10", "+18%"
+  countUp?: boolean; // animate the leading number up from 0
+  label: string;
+  icon?: NewsIconKey; // drawn icon beside the number
+  source?: string;
+  tags?: string[];
+  people?: { name: string; role?: string; flag?: string; highlight?: boolean }[];
+  peopleIcon?: NewsIconKey; // icon on each person chip (default "person")
+  chart?: { points: number[]; labels?: [string, string]; caption?: string };
+};
+
+// Dated events along a vertical line, with an optional side image.
+export type NewsTimelineScene = NewsSceneBase & {
+  type: "timeline";
+  title: string;
+  subtitle?: string;
+  image?: NewsImage; // shown beside the line (a cut-out works best)
+  items: { when: string; title: string; detail?: string }[];
+};
+
+// A pull quote with attribution, and an optional dot-grid stat under it.
+export type NewsQuoteScene = NewsSceneBase & {
+  type: "quote";
+  quote: string; // *word* colours a word
+  who: string;
+  whoRole?: string;
+  flag?: string;
+  dots?: { count: number; label: string }; // e.g. 240 dots = 240 million
+};
+
+// Closing question and credits line.
+export type NewsClosingScene = NewsSceneBase & {
+  type: "closing";
+  question: string;
+  facts?: { label: string; value: string }[];
+  credits: string;
+};
+
+export type NewsScene =
+  | NewsHeadlineScene
+  | NewsProfileScene
+  | NewsPhotoScene
+  | NewsStatScene
+  | NewsTimelineScene
+  | NewsQuoteScene
+  | NewsClosingScene;
+
+export type NewsContent = {
+  format: "news";
+  meta: Content["meta"] & {
+    topicTag: string; // persistent tag at the top, e.g. "PAKISTAN IN SPACE"
+    topicFlag?: string; // small flag/logo shown with the tag
+    dateline?: string; // e.g. "NOV 2026"
+    crf?: number; // render quality override (read by render.sh)
+    theme: {
+      bg: string; // darkest background
+      deep: string; // panels and duotone shadows
+      accent: string; // highlight colour (subtitle key word, numbers)
+      accent2: string; // secondary highlight
+      light: string; // duotone highlights, light text
+    };
+  };
+  scenes: NewsScene[];
+};
+
+export type AnyContent = Content | NewsContent;
+export const isNews = (c: AnyContent): c is NewsContent => (c as NewsContent).format === "news";

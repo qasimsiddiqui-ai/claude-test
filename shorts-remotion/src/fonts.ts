@@ -9,7 +9,7 @@ import type { FontKey } from "./types";
 const anton = loadAnton("normal", { weights: ["400"], subsets: ["latin"] }).fontFamily;
 const alfa = loadAlfa("normal", { weights: ["400"], subsets: ["latin"] }).fontFamily;
 const cinzel = loadCinzel("normal", { weights: ["700", "900"], subsets: ["latin"] }).fontFamily;
-const inter = loadInter("normal", { weights: ["600", "800", "900"], subsets: ["latin"] }).fontFamily;
+const inter = loadInter("normal", { weights: ["600", "700", "800", "900"], subsets: ["latin"] }).fontFamily;
 const mono = loadMono("normal", { weights: ["700", "800"], subsets: ["latin"] }).fontFamily;
 
 export const FONTS: Record<FontKey, { family: string; weight: number; charWidth: number }> = {

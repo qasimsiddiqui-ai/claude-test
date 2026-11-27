@@ -25,7 +25,9 @@ if [ "${2:-}" = "--stills" ]; then
 fi
 
 OUT="${2:-out/$NAME.mp4}"
+# Quality: CRF env var, else meta.crf in the content file, else 18.
+CRF="${CRF:-$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).meta;process.stdout.write(String(m.crf??18))' "$CONTENT")}"
 mkdir -p "$(dirname "$OUT")"
 time npx remotion render Short "$OUT" --props="$CONTENT" \
-  --codec=h264 --crf=18 --pixel-format=yuv420p \
+  --codec=h264 --crf="$CRF" --pixel-format=yuv420p \
   --concurrency="${CONCURRENCY:-4}" --log=info

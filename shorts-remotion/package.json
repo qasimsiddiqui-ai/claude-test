@@ -1,7 +1,7 @@
 {
   "name": "shorts-remotion",
   "version": "1.0.0",
-  "description": "Data-driven head-to-head vertical shorts, rendered with Remotion",
+  "description": "Data-driven vertical shorts (news explainers and head-to-heads), rendered with Remotion",
   "repository": {},
   "license": "UNLICENSED",
   "engines": {
@@ -29,7 +29,8 @@
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc",
-    "render": "./render.sh content/rdr2-vs-witcher3.json",
+    "render": "./render.sh content/pakistan-astronaut.json",
+    "render:versus": "./render.sh content/rdr2-vs-witcher3.json",
     "render:proof": "./render.sh content/pipeline-proof.json",
     "timeline": "tsx scripts/timeline.ts"
   },

@@ -1,0 +1,248 @@
+{
+  "format": "news",
+  "meta": {
+    "title": "Pakistan's first astronaut",
+    "fps": 30,
+    "width": 1080,
+    "height": 1920,
+    "wordsPerSecond": 2.8,
+    "minLineSeconds": 1.2,
+    "linePauseSeconds": 0.15,
+    "endHoldSeconds": 1.6,
+    "background": "#040b1a",
+    "subtitleHighlight": "#3ee08f",
+    "topicTag": "PAKISTAN IN SPACE",
+    "topicFlag": "pakistan-astronaut/flag-pakistan.svg",
+    "dateline": "NOV 2026",
+    "theme": {
+      "bg": "#040b1a",
+      "deep": "#0c2240",
+      "accent": "#3ee08f",
+      "accent2": "#ffb547",
+      "light": "#dce8ff"
+    },
+    "crf": 21
+  },
+  "scenes": [
+    {
+      "type": "headline",
+      "kicker": "Shenzhou-24",
+      "flag": "pakistan-astronaut/flag-pakistan.svg",
+      "title": "Pakistan's\n*first*\nastronaut",
+      "illustration": "astronaut",
+      "background": {
+        "src": "pakistan-astronaut/tiangong-station-render.jpg",
+        "label": "Render: Tiangong space station",
+        "focus": "50% 45%",
+        "zoom": [
+          1.05,
+          1.16
+        ]
+      },
+      "lines": [
+        "Pakistan just sent its *first* astronaut into orbit."
+      ]
+    },
+    {
+      "type": "profile",
+      "kicker": "Who he is",
+      "name": "Muhammad\nZeeshan Ali",
+      "role": "Pakistan's first astronaut",
+      "flag": "pakistan-astronaut/flag-pakistan.svg",
+      "note": "Illustration: no photo available",
+      "facts": [
+        {
+          "label": "Age",
+          "value": "40"
+        },
+        {
+          "label": "Job",
+          "value": "Pilot"
+        },
+        {
+          "label": "Training",
+          "value": "7 months, Beijing"
+        }
+      ],
+      "lines": [
+        "Meet Muhammad Zeeshan Ali, a *40*-year-old pilot."
+      ]
+    },
+    {
+      "type": "timeline",
+      "kicker": "Shenzhou-24",
+      "title": "Launch day",
+      "subtitle": "25 Nov 2026 · Beijing time",
+      "illustration": "orbit",
+      "image": {
+        "src": "pakistan-astronaut/long-march-2f-cutout.png",
+        "treatment": "cutout",
+        "label": "Render: Long March-2F"
+      },
+      "items": [
+        {
+          "when": "8:18 AM",
+          "title": "Lift-off",
+          "detail": "Long March-2F, Jiuquan, NW China"
+        },
+        {
+          "when": "+3 H 38 MIN",
+          "title": "Docked with Tiangong",
+          "detail": "China Manned Space Agency"
+        },
+        {
+          "when": "2:35 PM",
+          "title": "Crew enters the station",
+          "detail": "About six hours after launch"
+        }
+      ],
+      "lines": [
+        "On 25 November he launched aboard *Shenzhou-24*,",
+        {
+          "text": "docking with Tiangong *3 hours 38 minutes* later.",
+          "cue": "item2"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "kicker": "A first for Tiangong",
+      "value": "1st",
+      "label": "foreign astronaut to board the Tiangong station",
+      "background": {
+        "src": "pakistan-astronaut/tiangong-station-render.jpg",
+        "treatment": "duotone",
+        "label": "Render: Tiangong",
+        "focus": "50% 52%",
+        "zoom": [
+          1.5,
+          1.62
+        ]
+      },
+      "peopleIcon": "helmet",
+      "people": [
+        {
+          "name": "Tang Hongbo",
+          "role": "Commander",
+          "flag": "pakistan-astronaut/flag-china.svg"
+        },
+        {
+          "name": "Wu Yi",
+          "flag": "pakistan-astronaut/flag-china.svg"
+        },
+        {
+          "name": "Zeeshan Ali",
+          "role": "Payload specialist",
+          "flag": "pakistan-astronaut/flag-pakistan.svg",
+          "highlight": true
+        }
+      ],
+      "lines": [
+        "He's the *first* foreign astronaut to board Tiangong."
+      ]
+    },
+    {
+      "type": "photo",
+      "kicker": "On board",
+      "title": "The experiments",
+      "source": "According to SUPARCO",
+      "image": {
+        "src": "pakistan-astronaut/wentian-lab-interior.jpg",
+        "label": "Archive: Wentian lab, earlier crew",
+        "focus": "50% 40%"
+      },
+      "items": [
+        {
+          "icon": "algae",
+          "title": "Microalgae",
+          "detail": "A possible food and oxygen source"
+        },
+        {
+          "icon": "seed",
+          "title": "Quinoa seeds",
+          "detail": "How spaceflight affects them"
+        }
+      ],
+      "lines": [
+        "SUPARCO says he'll grow *microalgae* in orbit,",
+        "a possible food and oxygen source,",
+        {
+          "text": "and test how spaceflight affects *quinoa* seeds.",
+          "cue": "item2"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "kicker": "Food in orbit",
+      "value": "100+",
+      "countUp": true,
+      "icon": "dish",
+      "label": "halal dishes on his menu",
+      "source": "Source: CGTN",
+      "illustration": "earth",
+      "tags": [
+        "Beef nihari",
+        "Lamb korma"
+      ],
+      "lines": [
+        "China's CGTN says his\nhalal menu tops *100* dishes,",
+        "including beef nihari and lamb korma."
+      ]
+    },
+    {
+      "type": "quote",
+      "kicker": "Prime Minister",
+      "quote": "Not just that of one astronaut but of *240 million* Pakistanis.",
+      "who": "Shehbaz Sharif",
+      "whoRole": "Prime Minister of Pakistan",
+      "flag": "pakistan-astronaut/flag-pakistan.svg",
+      "background": {
+        "src": "pakistan-astronaut/flag-pakistan.svg",
+        "focus": "75% 50%",
+        "zoom": [
+          1.6,
+          1.75
+        ]
+      },
+      "dots": {
+        "count": 240,
+        "label": "240 dots: one for every million Pakistanis"
+      },
+      "lines": [
+        "PM Shehbaz Sharif said the journey was",
+        "“not just that of one astronaut",
+        "but of *240 million* Pakistanis.”"
+      ]
+    },
+    {
+      "type": "closing",
+      "kicker": "What next",
+      "question": "Would you\ntake that\n*seat?*",
+      "background": {
+        "src": "pakistan-astronaut/shenzhou-13-launch-archive.jpg",
+        "label": "Archive: Shenzhou-13 launch, 2021",
+        "focus": "72% 40%",
+        "zoom": [
+          1.12,
+          1.22
+        ]
+      },
+      "facts": [
+        {
+          "label": "Expected stay",
+          "value": "About a week"
+        },
+        {
+          "label": "Mission emblem",
+          "value": "Includes jasmine, Pakistan's national flower"
+        }
+      ],
+      "credits": "Images via Wikimedia Commons: Shujianyang (Tiangong and Long March-2F renders, rocket cut out), CC BY-SA 4.0; China Manned Space Engineering Office, CC BY 4.0; ForrestXYC, edited by Ib, CC BY-SA 4.0. Flags: public domain.",
+      "lines": [
+        "He's expected to stay about a *week*.",
+        "Would you take that seat? Tell us below."
+      ]
+    }
+  ]
+}
