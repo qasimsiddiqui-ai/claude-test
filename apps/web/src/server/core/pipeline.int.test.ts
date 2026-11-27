@@ -210,4 +210,43 @@ describe("pipeline end to end", () => {
     expect(await claimJob({ ...auth, workspaceIds: ["other"] }, ["stills"])).toBeNull();
     expect(await claimJob(auth, ["stills"])).not.toBeNull();
   });
+
+  it("only hands out jobs the worker's heartbeat says it can run", async () => {
+    const format = getFormat("news")!;
+    const video = await createVideo(ctx, { title: "N", formatId: "news" });
+    await saveScript(ctx, video.id, format.example);
+    for (const id of imageRefs(format.example)) {
+      await ctx.repo.assets.create({ id, videoId: video.id, kind: "image", contentType: "image/png", status: "ready", license: "CC0", author: "x" });
+    }
+    await queueJob(ctx, video.id, "render", { quality: "draft" });
+    await queueJob(ctx, video.id, "tts", {});
+    const auth = await registerWorker();
+    const sys = systemRepo(ctx.db);
+    const caps = (formats: { id: string; versions: number[] }[], provider: string) => ({
+      protocol: 1,
+      jobTypes: ["tts", "render"] as ("tts" | "render")[],
+      renderers: [{ id: "remotion", version: "1", formats }],
+      voices: [{ provider, id: "v", name: "v" }],
+    });
+    await sys.workers.touch(auth.worker.id, { capabilities: caps([{ id: "versus", versions: [1] }], "chatterbox") });
+    expect(await claimJob(auth, ["render", "tts"])).toBeNull();
+    await sys.workers.touch(auth.worker.id, { capabilities: caps([{ id: "news", versions: [1] }], "kokoro") });
+    const first = await claimJob(auth, ["render", "tts"]);
+    const second = await claimJob(auth, ["render", "tts"]);
+    expect([first?.payload.type, second?.payload.type].sort()).toEqual(["render", "tts"]);
+  });
+
+  it("answers a late result for a cancelled job with a conflict", async () => {
+    const format = getFormat("news")!;
+    const video = await createVideo(ctx, { title: "N", formatId: "news" });
+    await saveScript(ctx, video.id, format.example);
+    for (const id of imageRefs(format.example)) {
+      await ctx.repo.assets.create({ id, videoId: video.id, kind: "image", contentType: "image/png", status: "ready", license: "CC0", author: "x" });
+    }
+    const { job } = await queueJob(ctx, video.id, "stills", {});
+    const auth = await registerWorker();
+    await claimJob(auth, ["stills"]);
+    await systemRepo(ctx.db).jobs.reapStale(-1000); // lease expired: back to the queue
+    await expect(failJob(auth, job!.id, "late", true)).rejects.toThrow(/no longer assigned|queued/);
+  });
 });

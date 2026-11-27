@@ -7,6 +7,7 @@
   "scripts": {
     "start": "tsx src/main.ts",
     "dev": "tsx watch src/main.ts",
+    "check": "tsx src/main.ts --check",
     "typecheck": "tsc -p ."
   },
   "dependencies": {

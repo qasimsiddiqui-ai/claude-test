@@ -1,0 +1,56 @@
+// Transcript check: how close is what the speech-to-text heard to the line?
+// Score = 1 - word error rate after normalisation, clamped to 0..1.
+
+const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+
+/** English words for 0..999,999,999 (no "and"), e.g. 1984 -> "one thousand nine hundred eighty four". */
+export function numberToWords(n: number): string {
+  if (!Number.isInteger(n) || n < 0 || n >= 1e9) return String(n);
+  if (n < 20) return ONES[n]!;
+  if (n < 100) return TENS[Math.floor(n / 10)]! + (n % 10 ? ` ${ONES[n % 10]}` : "");
+  if (n < 1000) return `${ONES[Math.floor(n / 100)]} hundred` + (n % 100 ? ` ${numberToWords(n % 100)}` : "");
+  if (n < 1e6) return `${numberToWords(Math.floor(n / 1000))} thousand` + (n % 1000 ? ` ${numberToWords(n % 1000)}` : "");
+  return `${numberToWords(Math.floor(n / 1e6))} million` + (n % 1e6 ? ` ${numberToWords(n % 1e6)}` : "");
+}
+
+/** Lowercase words with punctuation, accents and markup removed; numbers spelled out. */
+export function normaliseWords(text: string): string[] {
+  let t = text
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[‘’ʼ`]/g, "'")
+    .replace(/ /g, " ")
+    .replace(/&/g, " and ")
+    .replace(/%/g, " percent ")
+    .replace(/\+/g, " plus ")
+    .replace(/(\d),(?=\d{3}\b)/g, "$1") // 1,000 -> 1000
+    .replace(/(\d)\.(\d)/g, "$1 point $2")
+    .replace(/'/g, "") // don't -> dont
+    .replace(/[^a-z0-9\s]+/g, " ");
+  t = t.replace(/\d+/g, (d) => ` ${d.length > 9 ? d.split("").map((c) => ONES[Number(c)]).join(" ") : numberToWords(Number(d))} `);
+  return t.split(/\s+/).filter(Boolean);
+}
+
+/** Word-level Levenshtein distance. */
+export function editDistance(a: string[], b: string[]): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length]!;
+}
+
+/** 1 - WER of `heard` against `expected`, in 0..1. Two empty texts score 1. */
+export function transcriptScore(expected: string, heard: string): number {
+  const ref = normaliseWords(expected);
+  const hyp = normaliseWords(heard);
+  if (ref.length === 0) return hyp.length === 0 ? 1 : 0;
+  const wer = editDistance(ref, hyp) / ref.length;
+  return Math.round(Math.max(0, 1 - wer) * 1000) / 1000;
+}

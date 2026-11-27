@@ -10,6 +10,8 @@ export const MAX_UPLOAD_BYTES = 95 * 1024 * 1024; // Workers request bodies are 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/svg+xml", "image/gif"];
 
 export class InputError extends Error {}
+/** The request conflicts with the current state (e.g. a late result for a reassigned job). HTTP 409. */
+export class ConflictError extends Error {}
 
 export type ImageProvenance = {
   license: string;
@@ -118,4 +120,19 @@ export function assetSummary(a: AssetRow) {
     label: a.label,
     createdAt: a.createdAt,
   };
+}
+
+/** Change an image's licence, author, source link or label. */
+export async function updateImageProvenance(ctx: Ctx, videoId: string, assetId: string, input: ImageProvenance) {
+  const asset = await ctx.repo.assets.get(assetId);
+  if (!asset || asset.videoId !== videoId || asset.kind !== "image") throw new InputError("Image not found on this video.");
+  if (!input.license.trim() || !input.author.trim()) throw new InputError("An image needs a licence and an author.");
+  const row = await ctx.repo.assets.update(asset.id, {
+    license: input.license.trim(),
+    author: input.author.trim(),
+    sourceUrl: input.sourceUrl?.trim() || null,
+    label: input.label?.trim() || null,
+  });
+  await ctx.repo.events.add(ctx.actor, "image.updated", { assetId: asset.id }, videoId);
+  return row;
 }

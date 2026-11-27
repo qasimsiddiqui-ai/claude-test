@@ -8,7 +8,8 @@ import { getFormat, imageRefs, validateSpec } from "@studio/formats";
 import { hashJson, lineInputHash, scriptLines, type Issue, type Voice, type VideoSpec } from "@studio/video-spec";
 import type { Ctx } from "../context";
 
-export const DEFAULT_VOICE: Voice = { provider: "chatterbox", voiceId: "default" };
+// Kokoro (Apache-2.0) is the default: Chatterbox was archived by Resemble in August 2026.
+export const DEFAULT_VOICE: Voice = { provider: "kokoro", voiceId: "af_heart" };
 export const SILENT_PROVIDER = "none";
 export const MIN_TRANSCRIPT_SCORE = 0.85;
 

@@ -1,8 +1,10 @@
 // The job queue as the app sees it: queueing work for the PC, building the
 // payload a worker receives when it claims a job, and applying results.
 
+import { z } from "zod";
 import {
   JOB_LEASE_SECONDS,
+  JobPayloadSchema,
   type ClaimedJob,
   type JobPayload,
   type JobResult,
@@ -11,11 +13,12 @@ import {
 } from "@studio/contracts";
 import { systemRepo, workspaceRepo, type JobRow, type VideoRow, type WorkerRow } from "@studio/db";
 import { hashJson } from "@studio/video-spec";
+import { validateSpec } from "@studio/formats";
 import type { Ctx } from "../context";
 import { getDb, type AppEnv } from "../env";
-import { InputError, jobReadUrl } from "./media";
+import { ConflictError, InputError, jobReadUrl } from "./media";
 import { getVideoOrThrow, refreshStageStatus } from "./pipeline";
-import { MIN_TRANSCRIPT_SCORE, loadVideoState } from "./state";
+import { MIN_TRANSCRIPT_SCORE, loadVideoState, resolveVoice } from "./state";
 
 export type QueueParams = { lineIds?: string[]; frames?: number[]; quality?: "draft" | "final"; force?: boolean };
 
@@ -138,23 +141,41 @@ export async function reapStaleJobs(env: AppEnv) {
   return reaped.length;
 }
 
+/** Can this worker run the job, judged from its latest heartbeat? Unknown capabilities mean yes. */
+async function workerCanRun(ctx: Ctx, caps: WorkerCapabilities | null, c: { type: string; videoId: string; formatId: string; formatVersion: number }) {
+  if (!caps) return true;
+  if (c.type === "tts") {
+    if (caps.voices.length === 0) return true;
+    const video = await ctx.repo.videos.get(c.videoId);
+    if (!video) return false;
+    const spec = video.spec ? (validateSpec(video.spec).spec ?? null) : null;
+    const voice = await resolveVoice(ctx, video, spec);
+    return !voice || caps.voices.some((v) => v.provider === voice.provider);
+  }
+  return caps.renderers.some((r) => r.formats.some((f) => f.id === c.formatId && f.versions.includes(c.formatVersion)));
+}
+
 export async function claimJob(auth: WorkerAuth, types: JobType[]): Promise<ClaimedJob | null> {
   const sys = systemRepo(getDb(auth.env));
   await sys.workers.touch(auth.worker.id, {});
-  // Loop so a job whose payload cannot be built is failed and the next one tried.
-  for (let i = 0; i < 5; i++) {
-    const job = await sys.jobs.claim(auth.worker.id, auth.workspaceIds, types);
-    if (!job) return null;
-    const ctx = workerCtx(auth, job.workspaceId);
+  const caps = ((await sys.workers.get(auth.worker.id))?.capabilities ?? null) as WorkerCapabilities | null;
+  const candidates = await sys.jobs.candidates(auth.workspaceIds, types);
+  for (const c of candidates) {
+    const ctx = workerCtx(auth, c.workspaceId);
+    if (!(await workerCanRun(ctx, caps, c))) continue;
+    const job = await sys.jobs.claimById(c.id, auth.worker.id);
+    if (!job) continue; // another worker took it
     try {
       const video = await getVideoOrThrow(ctx, job.videoId);
-      const payload = await buildPayload(ctx, job, video);
+      // Validated here so a claimed job always carries a valid payload.
+      const payload = JobPayloadSchema.parse(await buildPayload(ctx, job, video));
       await ctx.repo.events.add(ctx.actor, "job.started", { jobId: job.id, type: job.type, worker: auth.worker.name }, job.videoId);
       await refreshStageStatus(ctx, job.videoId);
       return { id: job.id, workspaceId: job.workspaceId, attempt: job.attempts, payload };
     } catch (e) {
-      await sys.jobs.finish(job.id, auth.worker.id, { status: "failed", error: `Could not start: ${(e as Error).message}` });
-      await ctx.repo.events.add(ctx.actor, "job.failed", { jobId: job.id, error: (e as Error).message }, job.videoId);
+      const message = e instanceof z.ZodError ? `invalid payload: ${e.issues[0]?.message}` : (e as Error).message;
+      await sys.jobs.finish(job.id, auth.worker.id, { status: "failed", error: `Could not start: ${message}` });
+      await ctx.repo.events.add(ctx.actor, "job.failed", { jobId: job.id, error: message }, job.videoId);
       await refreshStageStatus(ctx, job.videoId).catch(() => {});
     }
   }
@@ -163,7 +184,8 @@ export async function claimJob(auth: WorkerAuth, types: JobType[]): Promise<Clai
 
 async function ownJob(auth: WorkerAuth, jobId: string) {
   const job = await systemRepo(getDb(auth.env)).jobs.getForWorker(jobId, auth.worker.id);
-  if (!job || !auth.workspaceIds.includes(job.workspaceId)) throw new InputError("Job not found for this worker.");
+  if (!job || !auth.workspaceIds.includes(job.workspaceId)) throw new ConflictError("This job is no longer assigned to this worker.");
+  if (job.status !== "running") throw new ConflictError(`This job is ${job.status}; the result is not needed.`);
   return job;
 }
 
@@ -189,7 +211,6 @@ export async function createJobAsset(
   },
 ) {
   const job = await ownJob(auth, jobId);
-  if (job.status !== "running") throw new InputError("Job is not running.");
   const ctx = workerCtx(auth, job.workspaceId);
   const params = (job.params ?? {}) as QueueParams;
   const asset = await ctx.repo.assets.create({
@@ -243,7 +264,7 @@ export async function completeJob(auth: WorkerAuth, jobId: string, result: JobRe
       width: result.width,
       height: result.height,
       quality: result.quality,
-      meta: { fps: result.fps, hasAudio: result.hasAudio },
+      meta: { fps: result.fps, hasAudio: result.hasAudio, renderer: result.renderer ?? null },
     });
   }
   await systemRepo(getDb(auth.env)).jobs.finish(job.id, auth.worker.id, { status: "done", result });

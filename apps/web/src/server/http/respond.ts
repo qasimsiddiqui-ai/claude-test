@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { AccessError } from "../context";
-import { InputError } from "../core/media";
+import { ConflictError, InputError } from "../core/media";
 import { NotFoundError } from "../core/pipeline";
 
 /** Map service errors to JSON responses. */
 export function errorResponse(e: unknown): Response {
   if (e instanceof AccessError) return Response.json({ error: e.message }, { status: e.status });
   if (e instanceof NotFoundError) return Response.json({ error: e.message }, { status: 404 });
+  if (e instanceof ConflictError) return Response.json({ error: e.message }, { status: 409 });
   if (e instanceof InputError) return Response.json({ error: e.message }, { status: 400 });
   if (e instanceof z.ZodError) return Response.json({ error: "Invalid request", issues: e.issues }, { status: 400 });
   console.error(e);

@@ -190,7 +190,7 @@ export async function overviewView(ctx: Ctx) {
   background(reapStaleJobs(ctx.env));
   const weeks = 12;
   const since = new Date(Date.now() - weeks * 7 * 24 * 3600 * 1000);
-  const [videos, counts, active, failed, workers, events, approved] = await Promise.all([
+  const [videos, counts, active, failed, workers, events, approved, stageVisits] = await Promise.all([
     ctx.repo.videos.list(),
     ctx.repo.videos.counts(),
     ctx.repo.jobs.active(),
@@ -198,6 +198,7 @@ export async function overviewView(ctx: Ctx) {
     ctx.repo.workers.list(),
     ctx.repo.events.list({ limit: 20 }),
     ctx.repo.videos.approvedSince(since),
+    ctx.repo.stages.finishedSince(since),
   ]);
   const byId = new Map(videos.map((v) => [v.id, v]));
   const inPipeline = videos.filter((v) => !v.approvedAt).length;
@@ -228,8 +229,19 @@ export async function overviewView(ctx: Ctx) {
 
   const stageCounts = STAGES.map((s) => ({ stage: s, label: STAGE_LABELS[s], count: videos.filter((v) => v.stage === s && !v.approvedAt).length }));
 
+  // Median days a card spends in each stage (finished visits in the last 12 weeks).
+  const stageDays = STAGES.map((stage) => {
+    const days = stageVisits
+      .filter((v) => v.stage === stage && v.startedAt && v.finishedAt)
+      .map((v) => (v.finishedAt!.getTime() - v.startedAt!.getTime()) / 86_400_000)
+      .sort((a, b) => a - b);
+    const median = days.length ? days[Math.floor(days.length / 2)]! : null;
+    return { stage, label: STAGE_LABELS[stage], medianDays: median === null ? null : Math.round(median * 10) / 10, samples: days.length };
+  });
+
   return {
     stats: { inPipeline, waitingForPc, needsReview, finishedThisWeek },
+    stageDays,
     perWeek,
     stageCounts,
     attention,

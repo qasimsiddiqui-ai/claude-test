@@ -1,0 +1,17 @@
+# systemd user unit for apps/tts-server. Install like shorts-worker.service.
+
+[Unit]
+Description=Shorts Studio voice server (TTS + transcription check)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/shorts-studio/apps/tts-server
+ExecStart=%h/.local/bin/uv run shorts-tts-server
+Environment=TTS_ENGINE=kokoro
+Environment=STT_MODEL=small.en
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

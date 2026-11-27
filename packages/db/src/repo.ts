@@ -131,6 +131,13 @@ export function workspaceRepo(db: Database, workspaceId: string) {
           .from(videoStages)
           .where(and(eq(videoStages.workspaceId, ws), eq(videoStages.videoId, videoId)));
       },
+      /** Finished stage visits in this workspace since a date, for time-per-stage numbers. */
+      async finishedSince(since: Date) {
+        return db
+          .select({ stage: videoStages.stage, startedAt: videoStages.startedAt, finishedAt: videoStages.finishedAt })
+          .from(videoStages)
+          .where(and(eq(videoStages.workspaceId, ws), gt(videoStages.finishedAt, since)));
+      },
       async upsert(videoId: string, stage: string, patch: Partial<Omit<StageRow, "videoId" | "workspaceId" | "stage">>) {
         await db
           .insert(videoStages)
@@ -483,6 +490,27 @@ export function systemRepo(db: Database) {
             attempts: sql`${jobs.attempts} + 1`,
           })
           .where(and(eq(jobs.status, "queued"), eq(jobs.id, sql`(${next})`)))
+          .returning();
+        return row ?? null;
+      },
+      /** Oldest queued jobs a worker may take, with the video's format, for capability matching. */
+      async candidates(workspaceIds: string[], types: string[], limit = 25) {
+        if (workspaceIds.length === 0 || types.length === 0) return [];
+        return db
+          .select({ id: jobs.id, type: jobs.type, workspaceId: jobs.workspaceId, videoId: jobs.videoId, formatId: videos.formatId, formatVersion: videos.formatVersion })
+          .from(jobs)
+          .innerJoin(videos, eq(videos.id, jobs.videoId))
+          .where(and(eq(jobs.status, "queued"), inArray(jobs.workspaceId, workspaceIds), inArray(jobs.type, types)))
+          .orderBy(asc(jobs.createdAt))
+          .limit(limit);
+      },
+      /** Claim one specific queued job; null when another worker got it first. */
+      async claimById(jobId: string, workerId: string) {
+        const now = new Date();
+        const [row] = await db
+          .update(jobs)
+          .set({ status: "running", workerId, claimedAt: now, heartbeatAt: now, progress: 0, message: null, attempts: sql`${jobs.attempts} + 1` })
+          .where(and(eq(jobs.id, jobId), eq(jobs.status, "queued")))
           .returning();
         return row ?? null;
       },

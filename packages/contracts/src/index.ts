@@ -13,6 +13,17 @@
 //   POST /api/worker/jobs/:id/fail       FailRequest        -> { ok: true }
 //
 // Download URLs inside payloads are signed and expire after JOB_URL_TTL_SECONDS.
+//
+// Rules both sides rely on:
+// - The app only hands out jobs the worker can run, judged from the
+//   capabilities of its latest heartbeat (voice providers, renderer formats).
+// - The app validates every payload before handing it out; a claimed job always
+//   carries a valid payload and an id.
+// - Progress answers `cancelled: true` when the job was cancelled OR is no longer
+//   this worker's (lease expired and reassigned). The worker stops either way.
+// - complete/fail for a job that is no longer running for this worker answer
+//   409; the worker drops its result.
+// - 429 and 5xx are retryable; other 4xx are not.
 
 import { z } from "zod";
 import { EnvelopeSchema, VoiceSchema } from "@studio/video-spec";
@@ -55,6 +66,8 @@ export const TtsPayloadSchema = z.object({
   minTranscriptScore: z.number().min(0).max(1).default(0.85),
 });
 export type TtsPayload = z.infer<typeof TtsPayloadSchema>;
+
+const RendererRef = z.object({ id: z.string(), version: z.string() });
 
 const RenderBase = z.object({
   videoId: z.string(),
@@ -117,6 +130,7 @@ export const TtsResultSchema = z.object({
 export const StillsResultSchema = z.object({
   type: z.literal("stills"),
   stills: z.array(z.object({ frame: z.number().int(), assetId: z.string() })),
+  renderer: RendererRef.optional(),
 });
 
 export const RenderResultSchema = z.object({
@@ -129,6 +143,8 @@ export const RenderResultSchema = z.object({
   fps: z.number(),
   sizeBytes: z.number().int(),
   hasAudio: z.boolean(),
+  /** Which renderer and version made the file (recorded on the asset). */
+  renderer: RendererRef.optional(),
 });
 
 export const JobResultSchema = z.discriminatedUnion("type", [
