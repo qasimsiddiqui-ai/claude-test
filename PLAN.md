@@ -2,7 +2,7 @@
 
 A web app that runs the production of each short video as a ticket on a kanban board, from idea to final MP4. The app runs on Cloudflare and holds the state. Research and scripting are done by Claude (Claude Code or claude.ai) through an MCP server that the app exposes. A worker on your GPU PC makes the voice and renders the video whenever the PC is on.
 
-Status: plan only. Nothing is built yet. Revision 2, 2026-11-27: moved from Supabase to Cloudflare, Better Auth, an MCP server, workspaces and many formats.
+Status: steps 1 to 5 of the build order are implemented on this branch; nothing is deployed yet (see DEPLOY.md). Revision 2, 2026-11-27: moved from Supabase to Cloudflare, Better Auth, an MCP server, workspaces and many formats. Revision 3, 2026-11-28: Kokoro is the default voice (Chatterbox was archived); files are served through signed links on the app instead of R2 presigned URLs, so no R2 API token is needed.
 
 ## 1. What you get
 
@@ -21,13 +21,13 @@ Status: plan only. Nothing is built yet. Revision 2, 2026-11-27: moved from Supa
 |---|---|---|
 | Hosting | Cloudflare Workers, Next.js 16 through OpenNext (`@opennextjs/cloudflare`) | You asked for Cloudflare and Next. OpenNext supports every Next 16 release. Create with `npm create cloudflare@latest -- <name> --framework=next --platform=workers`. |
 | Database | D1 (SQLite), with Drizzle for schema and migrations | One database, managed by Cloudflare, reached through a binding. |
-| Files | R2, private bucket | No per-file size limit that matters (5 GiB in one upload), 10 GB free, no download fees. Uploads and playback go through short-lived presigned links. |
+| Files | R2, private bucket | 10 GB free, no download fees. Uploads and playback go through short-lived links signed by the app, which streams bytes through the R2 binding (95 MB per upload, Workers' request limit; renders are 4 to 13 MB). |
 | Auth | Better Auth: Google login, `organization` plugin, `apiKey` plugin, `mcp` plugin | Runs inside the app on D1. The plugins give us workspaces with invitations, a key for the PC worker, and the OAuth sign-in that MCP clients need. |
 | Claude connection | MCP endpoint at `/mcp` in the same app | One deploy, same data rules as the web UI. Claude Code and claude.ai both speak remote MCP over HTTPS. |
 | Dashboard shell | shadcn block `dashboard-01` | Official block: sidebar, header, stat cards, chart, table. `npx shadcn add dashboard-01`. |
 | Kanban | Dice UI kanban, `npx shadcn@latest add @diceui/kanban` | shadcn has no official kanban block. Dice UI's is free, built on dnd-kit, keyboard accessible. |
 | Video | Remotion, run only by the PC worker | Your `shorts-remotion` code on `remotion-shorts-test` is the starting point. |
-| Voice | A local model on the GPU PC, behind a provider interface | Free per clip, and the GPU is there. Chatterbox first, Kokoro as the fast fallback (section 9). |
+| Voice | A local model on the GPU PC, behind a provider interface | Free per clip, and the GPU is there. Kokoro by default; Chatterbox optional for cloned voices (section 9). |
 | Jobs | A `jobs` table in D1, claimed by the worker over HTTPS | The board has to show the queue anyway, so the table is the queue. Cloudflare Queues would add a second place to look. |
 | Live updates | Polling every few seconds to start | D1 has no change feed. For four people polling is enough. A Durable Object with WebSockets replaces it later without changing the data. |
 | Repo | npm workspaces on this empty branch | npm is installed here; pnpm is not. |
@@ -49,9 +49,9 @@ flowchart LR
   YOU((You and team)) -->|Google login| WEB
   CL[Claude Code<br/>claude.ai] -->|MCP, signed in as you| WEB
   WEB <--> DB
-  WEB -->|presigned links| R2
+  WEB -->|R2 binding| R2
   WK -->|API key: claim job, report progress| WEB
-  WK -->|presigned links: download, upload| R2
+  WK -->|signed links: download, upload| WEB
   WK --> TTS
   WK --> RN
 ```
@@ -185,7 +185,7 @@ A second renderer is a new package that implements the interface. Voice works th
 ## 9. Audio on the GPU PC
 
 - **One clip per script line.** The subtitle shows for exactly as long as its clip, so sync needs no word alignment. Changing one line regenerates one clip.
-- **Voice model.** Chatterbox as the first provider (best-rated open model for quality and voice cloning, reported as MIT-licensed), Kokoro as a small, fast alternative. Licence reports for open voice models conflict between sources, so the model card is checked before either is used commercially. The model runs in `apps/tts-server`, a small local Python server; the Node worker calls it.
+- **Voice model.** Kokoro (Apache-2.0, small and fast) is the default. Chatterbox remains available for cloned voices, but Resemble archived it in August 2026 ("retired research, no longer maintained"), its last release pins a torch version with no RTX 50-series build, and every clip carries Resemble's Perth watermark. Check each model card's licence before commercial use. The model runs in `apps/tts-server`, a small local Python server; the Node worker calls it.
 - **Transcription check.** After a clip is made, a speech-to-text model on the same GPU transcribes it and the result is compared with the line. A clip with a dropped or garbled word is regenerated automatically and flagged if it fails twice.
 - **Lengths and loudness.** The worker measures each clip, stores the length, and normalises loudness once so every video comes out at the same level. Remotion's `calculateMetadata` sets the video length from the clip lengths.
 - **Voices per workspace.** A workspace picks its default voice; a ticket can override it.
@@ -197,7 +197,7 @@ A Node program you start on the GPU PC (later a service that starts at login). T
 1. It signs in to the app with an API key created in Settings. The key is tied to the workspaces the worker may serve and can be revoked.
 2. It sends a heartbeat every 20 seconds. The overview shows "PC online" from that.
 3. It asks the app for the next job every 5 seconds. The app claims the job in one atomic statement, so a job is never handed out twice.
-4. It downloads inputs through presigned links into a local cache, runs the job, uploads the result through a presigned link, and posts progress as it goes.
+4. It downloads inputs through signed links into a local cache, runs the job, uploads the result through a signed link, and posts progress as it goes.
 5. A running job with no heartbeat for two minutes goes back to the queue. A PC that shuts down mid-render loses only that attempt.
 6. The Remotion bundle is built once at start and reused for every render.
 

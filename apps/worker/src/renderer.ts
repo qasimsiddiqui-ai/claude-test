@@ -7,8 +7,8 @@ import { errorMessage, type Logger } from "./log";
 export type RendererOptions = {
   /** Parallel frames for Remotion; undefined lets the renderer decide. */
   concurrency?: number;
-  /** Where the renderer may keep its bundle and browser downloads. */
-  cacheDir?: string;
+  /** Extra shared libraries headless Chrome needs (prepended to LD_LIBRARY_PATH). */
+  chromiumLibPath?: string;
 };
 
 type RendererModule = { createRemotionRenderer(opts?: RendererOptions): Renderer };

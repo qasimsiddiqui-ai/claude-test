@@ -83,7 +83,7 @@ async function main(): Promise<number> {
   const tts = createTtsProvider(config, log);
   const wantsRenderer = config.jobTypes.some((t) => t !== "tts");
   const renderer = wantsRenderer
-    ? await loadRenderer({ concurrency: config.renderConcurrency, cacheDir: path.join(config.cacheDir, "renderer") }, log.child("renderer"))
+    ? await loadRenderer({ concurrency: config.renderConcurrency, chromiumLibPath: config.chromiumLibPath }, log.child("renderer"))
     : null;
   const host = await describeHost();
   const api = new StudioApi({ baseUrl: config.studioUrl, apiKey: config.apiKey, workerName: config.workerName, log: log.child("api") });

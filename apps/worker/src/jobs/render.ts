@@ -81,7 +81,7 @@ export async function runStills(ctx: JobContext, payload: StillsPayload): Promis
     out.push({ frame: s.frame, assetId });
   }
   ctx.progress(1, "stills uploaded");
-  return { type: "stills", stills: out };
+  return { type: "stills", stills: out, renderer: { id: renderer.id, version: renderer.version } };
 }
 
 export async function runRender(ctx: JobContext, payload: RenderPayload): Promise<JobResult> {
@@ -121,5 +121,6 @@ export async function runRender(ctx: JobContext, payload: RenderPayload): Promis
     fps: facts.video.fps,
     sizeBytes,
     hasAudio: Boolean(facts.audio),
+    renderer: { id: renderer.id, version: renderer.version },
   };
 }
