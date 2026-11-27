@@ -1,0 +1,23 @@
+# Shorts Studio
+
+Kanban pipeline for short videos. `PLAN.md` holds the design and its reasons; `DEPLOY.md` the setup steps. Scripts live in the root and workspace `package.json` files.
+
+## Where things go
+
+- Every app-table query lives in `packages/db/src/repo.ts`, scoped by `workspaceRepo(db, workspaceId)`. `isolation.test.ts` fails when other code imports the schema or `drizzle-orm`. Cross-workspace work (worker queue, sign-in) goes through `systemRepo` with ids the caller has authorised.
+- Pipeline rules live once, in `apps/web/src/server/core/*` (stage checks, moves, job queue, media). Pages, server actions, `/mcp` tools and `/api/worker` routes all call these services; a rule added only in a UI component or a tool is a bug.
+- `packages/contracts` is the wire protocol between app and PC worker. Changing a schema there is a protocol change: bump `PROTOCOL_VERSION` and update both sides.
+- `packages/video-spec` and `packages/formats` run on Cloudflare Workers too: Web APIs only (`crypto.subtle`, no `node:` imports, no React).
+- `packages/renderer-remotion` is Node-only and imported by the worker alone. The web app shows renders as files; it never imports Remotion.
+- A new video format is a folder in `packages/formats/src/<id>/` plus its compositions in `packages/renderer-remotion/src/remotion/formats/<id>/`; `packages/formats/README.md` has the steps.
+
+## Gotchas
+
+- Next.js 16 differs from older versions (async `params`, `proxy.ts`, caching). Read `node_modules/next/dist/docs/` before writing routes.
+- shadcn components here use the `base-nova` style on `@base-ui/react`: composition uses a `render` prop. Read the file in `apps/web/src/components/ui/` before using a component.
+- Cloudflare bindings exist only at request time, so Better Auth and the DB are built per request (`server/auth/index.ts`, `server/env.ts`).
+- D1 has no interactive transactions. Make multi-row changes safe as single statements (see `systemRepo.jobs.claim`).
+- After changing `packages/db/src/schema/*`, run `npm run db:generate` and `npm run db:migrate:local`. After changing Better Auth plugins, regenerate `packages/db/src/schema/auth.ts` with `npx auth@1.7.28 generate --config scripts/auth-cli.ts --output ../../packages/db/src/schema/auth.ts` from `apps/web`.
+- The API-key plugin rate-limits keys to 10 requests a day by default; `options.ts` turns that off. Keep it off, or the worker stops after ten calls.
+- Local dev: copy `apps/web/.dev.vars.example` to `.dev.vars`; `ENABLE_DEV_LOGIN=1` adds email+password sign-in for the emails in `OWNER_EMAILS`.
+- On this development machine headless Chrome needs `LD_LIBRARY_PATH=$HOME/.local/share/hyperframes-syslibs/usr/lib/x86_64-linux-gnu`, and ffmpeg lives in `$HOME/.local/share/hyperframes-syslibs/bin`. The machine has no GPU, so voice runs through the worker's `fake` provider here.
