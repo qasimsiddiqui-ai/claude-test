@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { clamp, easeOut, pop, ramp } from "../../anim";
 import type { NewsStatScene } from "../../types";
-import { Earth, LineIcon, Orbit, Sparkline, Backdrop } from "../drawn";
+import { Earth, DotGrid, LineIcon, Orbit, Sparkline, Backdrop } from "../drawn";
 import type { SceneProps } from "../NewsShort";
 import { bodyStyle, DISPLAY_CHAR_EM, displayStyle, Flag, ImageLabel, Kicker, panelStyle, Photo, SIDE, STAGE_BOTTOM, STAGE_TOP, useTheme } from "../ui";
 
@@ -37,7 +37,7 @@ export const Stat: React.FC<SceneProps<NewsStatScene>> = ({ scene, duration, lin
       {scene.illustration === "orbit" ? <Orbit t={frame} progress={ramp(frame, 4, 40)} cy={700} /> : null}
       <AbsoluteFill style={{ background: `linear-gradient(180deg, ${t.bg}cc 0%, ${t.bg}66 50%, ${t.bg}b3 100%)` }} />
 
-      {scene.kicker ? <Kicker text={scene.kicker} progress={ramp(frame, 0, 14)} style={{ position: "absolute", top: STAGE_TOP + 20, left: SIDE }} /> : null}
+      {scene.kicker ? <Kicker text={scene.kicker} progress={ramp(frame, 0, 14)} color={tone} style={{ position: "absolute", top: STAGE_TOP + 20, left: SIDE }} /> : null}
 
       <div style={{ position: "absolute", left: SIDE, right: SIDE, top: 370, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div
@@ -69,7 +69,7 @@ export const Stat: React.FC<SceneProps<NewsStatScene>> = ({ scene, duration, lin
         {/* Lower block: people, tags or chart. Sits under the label when the
             scene has no background image (so the drawn backdrop fills below),
             at the bottom of the stage when it has one. */}
-        <div style={{ marginTop: scene.background ? "auto" : 60 }}>
+        <div style={{ marginTop: scene.background ? "auto" : 60, ...(scene.dots && !scene.background ? { flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", marginTop: 0 } : {}) }}>
         {scene.people ? (
           <div style={{ display: "flex", gap: 18 }}>
             {scene.people.map((p, i) => {
@@ -123,6 +123,21 @@ export const Stat: React.FC<SceneProps<NewsStatScene>> = ({ scene, duration, lin
                 </div>
               );
             })}
+          </div>
+        ) : null}
+        {scene.dots ? (
+          // All lit dots appear together (no fill-up), so no frame shows a
+          // share other than the reported one.
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 18, opacity: ramp(frame, lowerAt, 10), scale: String(interpolate(pop(frame, fps, lowerAt, 15), [0, 1], [0.94, 1])) }}>
+            <DotGrid
+              count={scene.dots.count}
+              cols={scene.dots.cols ?? 10}
+              size={Math.floor((940 / (scene.dots.cols ?? 10)) * 0.72)}
+              gap={Math.floor((940 / (scene.dots.cols ?? 10)) * 0.28)}
+              progress={scene.dots.lit / scene.dots.count}
+              color={tone}
+            />
+            {scene.dots.label ? <div style={{ ...bodyStyle(28, 700), color: t.light, opacity: 0.9, letterSpacing: "0.04em" }}>{scene.dots.label}</div> : null}
           </div>
         ) : null}
         {scene.chart ? (

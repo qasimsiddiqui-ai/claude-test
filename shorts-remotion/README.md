@@ -5,7 +5,7 @@ rendered with Remotion. One JSON file (plus its images in `public/`) defines
 one video. Two formats:
 
 - **news explainer** (`"format": "news"`), e.g. `content/pakistan-astronaut.json`,
-  `content/jensen-huang-reinstated.json`
+  `content/jensen-huang-reinstated.json`, `content/anthropic-ipo.json`
 - **versus rounds** (no `format` key), e.g. `content/rdr2-vs-witcher3.json`
 
 ## Render
@@ -50,8 +50,9 @@ Every scene has `lines` (the script; one subtitle each) and optional `kicker`,
 `background` (image), `illustration` (`astronaut`, `orbit`, `earth`, `stars`).
 In a line, `*word*` colours one key word, a non-breaking space (U+00A0) keeps
 a name or number on one subtitle line, `\n` forces the break.
-An image is `{ src, label?, treatment?: natural|duotone|cutout, focus?, zoom? }`;
-`label` is shown on screen ("Archive: ...", "Render: ...").
+An image is `{ src, label?, treatment?: natural|duotone|cutout, focus?, zoom?, blur? }`;
+`label` is shown on screen ("Archive: ...", "Render: ..."); `blur` (px) turns a
+photo into texture when its detail must not be read (old ticker numbers, adverts).
 
 Scene types (see `src/types.ts` for every field):
 
@@ -61,7 +62,15 @@ Scene types (see `src/types.ts` for every field):
 - `photo`: photo card `image` with caption, `title`, `source`, icon `items`.
 - `stat`: big `value` (`countUp` animates it), `tone` (`accent`, or `accent2`
   e.g. for a fall), `label`, `source`, `icon`, and
-  one of `people` (chips with flags), `tags`, or `chart` (`points`, `labels`).
+  one of `people` (chips with flags), `tags`, `chart` (`points`, `labels`), or
+  `dots` (`count`, `lit`, `cols`, `label`: a share-of-whole grid, e.g. 80 of 100).
+  The subtitle key word takes the scene's `tone`. Avoid `countUp` for reported
+  figures: a paused frame would show a number that was never reported.
+- `chart`: a price chart. `title`, `prefix` ("$"), optional dashed `reference`
+  line (`label`, `value`, `text`, `note`), labelled `points` (`label`, `value`,
+  `text`, `note`) drawn in order at even spacing, `caption`. A readout above it
+  shows the latest point; point i arrives on the line with `"cue": "item<i>"`,
+  else 1 s after the previous one.
 - `timeline`: `title`, `subtitle`, dated `items`, optional side `image`.
 - `quote`: `quote`, `who`, `whoRole`, `flag`, optional `dots` grid.
 - `closing`: `question`, `facts`, `credits` (required).

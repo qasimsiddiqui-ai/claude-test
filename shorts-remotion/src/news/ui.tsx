@@ -38,6 +38,7 @@ export const Photo: React.FC<{
   const [z0, z1] = image.zoom ?? [1, 1.08];
   const z = interpolate(frame, [0, Math.max(1, duration)], [z0, z1], { ...clamp, easing: easeInOut });
   const treatment = image.treatment ?? "natural";
+  const blur = image.blur ? ` blur(${image.blur}px)` : "";
   const imgStyle: React.CSSProperties = {
     position: "absolute",
     inset: 0,
@@ -59,7 +60,7 @@ export const Photo: React.FC<{
     // Black maps to theme.deep, white to theme.light.
     return (
       <div style={{ position: "absolute", overflow: "hidden", background: t.light, isolation: "isolate", ...style }}>
-        <Img src={src(image.src)} style={{ ...imgStyle, filter: "grayscale(1) contrast(1.2) brightness(0.95)", mixBlendMode: "multiply" }} />
+        <Img src={src(image.src)} style={{ ...imgStyle, filter: `grayscale(1) contrast(1.2) brightness(0.95)${blur}`, mixBlendMode: "multiply" }} />
         <div style={{ position: "absolute", inset: 0, background: t.deep, mixBlendMode: "lighten" }} />
         {grade ? <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${t.bg}99 0%, transparent 30%, transparent 60%, ${t.bg}cc 100%)` }} /> : null}
       </div>
@@ -67,7 +68,7 @@ export const Photo: React.FC<{
   }
   return (
     <div style={{ position: "absolute", overflow: "hidden", background: t.deep, ...style }}>
-      <Img src={src(image.src)} style={{ ...imgStyle, filter: "saturate(0.92) contrast(1.06)" }} />
+      <Img src={src(image.src)} style={{ ...imgStyle, filter: `saturate(0.92) contrast(1.06)${blur}` }} />
       {grade ? (
         <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${t.bg}b3 0%, transparent 28%, transparent 62%, ${t.bg}e6 100%)` }} />
       ) : null}

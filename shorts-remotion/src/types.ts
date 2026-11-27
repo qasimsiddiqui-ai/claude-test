@@ -87,6 +87,9 @@ export type NewsImage = {
   focus?: string;
   // Slow push-in: zoom at the start and end of the scene (default 1.0 -> 1.08).
   zoom?: [number, number];
+  // Blur in px, to keep a photo as texture when its detail must not be read
+  // (e.g. old ticker numbers on a trading-floor wall).
+  blur?: number;
 };
 
 // Drawn SVG illustrations available to scenes.
@@ -162,6 +165,25 @@ export type NewsStatScene = NewsSceneBase & {
   people?: { name: string; role?: string; flag?: string; highlight?: boolean }[];
   peopleIcon?: NewsIconKey; // icon on each person chip (default "person")
   chart?: { points: number[]; labels?: [string, string]; caption?: string };
+  // A share-of-whole grid: `lit` of `count` dots light up (e.g. 80 of 100).
+  dots?: { count: number; lit: number; cols?: number; label?: string };
+};
+
+// A price chart with labelled points (e.g. a day's open, high, low, close)
+// and an optional dashed reference line (e.g. the IPO price). Points are
+// evenly spaced in order: spacing is not to time scale. A readout above the
+// chart shows the latest point; values are revealed, never counted.
+// Point i appears on the line with "cue": "item<i+1>", else 1 s after the
+// previous point (the first on line 2, or mid line 1).
+export type NewsChartScene = NewsSceneBase & {
+  type: "chart";
+  title: string; // *word* colours a word
+  source?: string;
+  logo?: string; // shown whole beside the title
+  prefix?: string; // axis-label prefix, e.g. "$"
+  reference?: { label: string; value: number; text: string; note?: string };
+  points: { label: string; value: number; text: string; note?: string }[];
+  caption?: string; // under the chart, e.g. "Spacing is not to time scale"
 };
 
 // Dated events along a vertical line, with an optional side image.
@@ -197,6 +219,7 @@ export type NewsScene =
   | NewsProfileScene
   | NewsPhotoScene
   | NewsStatScene
+  | NewsChartScene
   | NewsTimelineScene
   | NewsQuoteScene
   | NewsClosingScene;

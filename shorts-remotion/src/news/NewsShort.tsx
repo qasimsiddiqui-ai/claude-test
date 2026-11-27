@@ -7,6 +7,7 @@ import type { NewsContent, NewsScene } from "../types";
 import { Closing } from "./scenes/Closing";
 import { Headline } from "./scenes/Headline";
 import { PhotoCard } from "./scenes/PhotoCard";
+import { PriceChart } from "./scenes/PriceChart";
 import { Profile } from "./scenes/Profile";
 import { Quote } from "./scenes/Quote";
 import { Stat } from "./scenes/Stat";
@@ -32,6 +33,8 @@ export const NewsShort: React.FC<NewsContent> = (content) => {
         return <PhotoCard scene={s} {...p} />;
       case "stat":
         return <Stat scene={s} {...p} />;
+      case "chart":
+        return <PriceChart scene={s} {...p} />;
       case "timeline":
         return <TimelineScene scene={s} {...p} />;
       case "quote":
@@ -138,12 +141,14 @@ export const NewsSubtitles: React.FC<{ content: NewsContent; timeline: Timeline<
   const { fps } = useVideoConfig();
   const t = useTheme();
   const pause = Math.round(content.meta.linePauseSeconds * fps);
-  let page: { start: number; text: string } | null = null;
+  let page: { start: number; text: string; color: string } | null = null;
   for (const s of timeline.scenes) {
+    // The key word takes the scene's tone (e.g. accent2 under a falling number).
+    const color = (s.scene as { tone?: string }).tone === "accent2" ? t.accent2 : t.accent;
     for (const l of s.lines) {
       const start = s.from + l.start;
       const end = s.from + l.end + pause;
-      if (frame >= start && frame < end) page = { start, text: l.text };
+      if (frame >= start && frame < end) page = { start, text: l.text, color };
     }
   }
   if (!page) return null;
@@ -185,7 +190,7 @@ export const NewsSubtitles: React.FC<{ content: NewsContent; timeline: Timeline<
           }}
         >
           {parseRuns(ln).map((r, j) => (
-            <span key={j} style={r.hl ? { color: t.accent } : undefined}>
+            <span key={j} style={r.hl ? { color: page.color } : undefined}>
               {r.text}
             </span>
           ))}
