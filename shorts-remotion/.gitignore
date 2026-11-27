@@ -1,0 +1,12 @@
+node_modules
+dist
+build
+.remotion
+.DS_Store
+.env
+
+# Preview stills are scratch output; the rendered MP4s in out/ are committed.
+out/stills/
+
+# Installed agent skills are third-party copies; skills-lock.json records them.
+.claude/skills/
