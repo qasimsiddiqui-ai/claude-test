@@ -97,8 +97,17 @@ export function workspaceRepo(db: Database, workspaceId: string) {
           // New cards go to the top of their column.
           position: input.position ?? (pos?.minPos ?? 1024) - 1,
         };
-        const [created] = await db.insert(videos).values(row).returning();
-        return created!;
+        // Number allocation is read-then-insert; on a clash with a concurrent create, take the next number.
+        for (let attempt = 0; ; attempt++) {
+          try {
+            const [created] = await db.insert(videos).values(row).returning();
+            return created!;
+          } catch (e) {
+            if (attempt >= 4 || !/UNIQUE|constraint/i.test(String((e as Error)?.message ?? e) + String((e as { cause?: unknown })?.cause ?? ""))) throw e;
+            const [again] = await db.select({ maxNumber: max(videos.number) }).from(videos).where(eq(videos.workspaceId, ws));
+            row.number = (again?.maxNumber ?? 0) + 1 + attempt;
+          }
+        }
       },
       async update(id: string, patch: Partial<Omit<VideoInsert, "id" | "workspaceId" | "number">>) {
         const [row] = await db
@@ -494,15 +503,16 @@ export function systemRepo(db: Database) {
         return row ?? null;
       },
       /** Oldest queued jobs a worker may take, with the video's format, for capability matching. */
-      async candidates(workspaceIds: string[], types: string[], limit = 25) {
+      async candidates(workspaceIds: string[], types: string[], limit = 50, offset = 0) {
         if (workspaceIds.length === 0 || types.length === 0) return [];
         return db
           .select({ id: jobs.id, type: jobs.type, workspaceId: jobs.workspaceId, videoId: jobs.videoId, formatId: videos.formatId, formatVersion: videos.formatVersion })
           .from(jobs)
           .innerJoin(videos, eq(videos.id, jobs.videoId))
           .where(and(eq(jobs.status, "queued"), inArray(jobs.workspaceId, workspaceIds), inArray(jobs.type, types)))
-          .orderBy(asc(jobs.createdAt))
-          .limit(limit);
+          .orderBy(asc(jobs.createdAt), sql`${jobs}.rowid`)
+          .limit(limit)
+          .offset(offset);
       },
       /** Claim one specific queued job; null when another worker got it first. */
       async claimById(jobId: string, workerId: string) {
@@ -576,9 +586,11 @@ export function systemRepo(db: Database) {
           await db
             .update(jobs)
             .set(
-              outOfAttempts
-                ? { status: "failed", error: "Worker stopped responding (lease expired).", finishedAt: new Date() }
-                : { status: "queued", workerId: null, claimedAt: null, message: "Requeued: worker stopped responding." },
+              job.cancelRequested
+                ? { status: "cancelled", finishedAt: new Date() }
+                : outOfAttempts
+                  ? { status: "failed", error: "Worker stopped responding (lease expired).", finishedAt: new Date() }
+                  : { status: "queued", workerId: null, claimedAt: null, message: "Requeued: worker stopped responding." },
             )
             .where(and(eq(jobs.id, job.id), eq(jobs.status, "running")));
         }

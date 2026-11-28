@@ -9,6 +9,35 @@ export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 95 * 1024 * 1024; // Workers request bodies are capped at 100 MB.
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/svg+xml", "image/gif"];
 
+/**
+ * Content types each kind of file may have, and its size limit. Files are
+ * served back from the app's own origin, so nothing outside this list (HTML,
+ * scripts) can ever be stored. SVG is allowed for logos and flags; the blob
+ * route serves every file with a sandboxing CSP so an SVG's scripts never run.
+ */
+export const ALLOWED_TYPES: Record<AssetKind, { types: string[]; maxBytes: number }> = {
+  image: { types: IMAGE_TYPES, maxBytes: MAX_IMAGE_BYTES },
+  audio: { types: ["audio/mp4", "audio/wav", "audio/x-wav", "audio/mpeg"], maxBytes: 20 * 1024 * 1024 },
+  still: { types: ["image/png", "image/jpeg", "image/webp"], maxBytes: MAX_IMAGE_BYTES },
+  render: { types: ["video/mp4"], maxBytes: MAX_UPLOAD_BYTES },
+  file: { types: ["application/pdf", "text/plain", "application/json"], maxBytes: MAX_IMAGE_BYTES },
+};
+
+export function baseContentType(type: string | null | undefined): string {
+  return (type ?? "").split(";")[0]!.trim().toLowerCase();
+}
+
+/** Throws unless `contentType` and `sizeBytes` are acceptable for this kind of file. */
+export function assertAllowedFile(kind: AssetKind, contentType: string, sizeBytes?: number | null) {
+  const rule = ALLOWED_TYPES[kind];
+  if (!rule.types.includes(baseContentType(contentType))) {
+    throw new InputError(`A ${kind} file cannot be ${contentType || "untyped"}. Allowed: ${rule.types.join(", ")}.`);
+  }
+  if (sizeBytes != null && sizeBytes > rule.maxBytes) {
+    throw new InputError(`A ${kind} file may be at most ${Math.round(rule.maxBytes / 1024 / 1024)} MB.`);
+  }
+}
+
 export class InputError extends Error {}
 /** The request conflicts with the current state (e.g. a late result for a reassigned job). HTTP 409. */
 export class ConflictError extends Error {}
@@ -40,10 +69,7 @@ export async function createUpload(
     provenance?: Partial<ImageProvenance>;
   },
 ) {
-  if (input.kind === "image" && !IMAGE_TYPES.includes(input.contentType)) {
-    throw new InputError(`Unsupported image type ${input.contentType}. Use JPEG, PNG, WebP, SVG or GIF.`);
-  }
-  if (input.sizeBytes && input.sizeBytes > MAX_UPLOAD_BYTES) throw new InputError("File is larger than 95 MB.");
+  assertAllowedFile(input.kind, input.contentType, input.sizeBytes);
   const asset = await ctx.repo.assets.create({
     videoId: input.videoId,
     kind: input.kind,
@@ -65,9 +91,17 @@ export async function addImageFromUrl(
   ctx: Ctx,
   input: { videoId: string; url: string; filename?: string } & ImageProvenance,
 ) {
+  let url: URL;
+  try {
+    url = new URL(input.url);
+  } catch {
+    throw new InputError(`"${input.url}" is not a valid link.`);
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new InputError("Only http(s) links can be imported.");
   let res: Response;
   try {
-    res = await fetch(input.url, {
+    // In production `global_fetch_strictly_public` keeps this from reaching private addresses.
+    res = await fetch(url, {
       headers: { "User-Agent": "ShortsStudio/1.0 (image import)", Accept: "image/*" },
       redirect: "follow",
     });
@@ -75,13 +109,23 @@ export async function addImageFromUrl(
     throw new InputError(`Could not fetch ${input.url}: ${(e as Error).message}`);
   }
   if (!res.ok) throw new InputError(`Fetching ${input.url} returned HTTP ${res.status}.`);
-  const contentType = (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+  const contentType = baseContentType(res.headers.get("content-type"));
   if (!IMAGE_TYPES.includes(contentType)) {
     throw new InputError(`${input.url} is ${contentType || "an unknown type"}, not an image.`);
   }
-  const bytes = await res.arrayBuffer();
-  if (bytes.byteLength > MAX_IMAGE_BYTES) throw new InputError("Image is larger than 20 MB.");
-  const filename = input.filename ?? (decodeURIComponent(new URL(input.url).pathname.split("/").pop() || "image") || "image");
+  const declared = Number(res.headers.get("content-length") ?? "0");
+  if (declared > MAX_IMAGE_BYTES) throw new InputError("Image is larger than 20 MB.");
+  const bytes = await readCapped(res, MAX_IMAGE_BYTES);
+  if (!bytes) throw new InputError("Image is larger than 20 MB.");
+  let filename = input.filename;
+  if (!filename) {
+    const last = url.pathname.split("/").pop() || "image";
+    try {
+      filename = decodeURIComponent(last) || "image";
+    } catch {
+      filename = last;
+    }
+  }
   const asset = await ctx.repo.assets.create({
     videoId: input.videoId,
     kind: "image",
@@ -97,6 +141,31 @@ export async function addImageFromUrl(
   });
   await ctx.env.MEDIA.put(asset.r2Key, bytes, { httpMetadata: { contentType } });
   return asset;
+}
+
+/** Read a response body, giving up (null) once it exceeds `max` bytes. */
+async function readCapped(res: Response, max: number): Promise<Uint8Array | null> {
+  if (!res.body) return new Uint8Array();
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return out;
 }
 
 export function assetSummary(a: AssetRow) {

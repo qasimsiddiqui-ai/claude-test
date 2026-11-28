@@ -7,11 +7,22 @@ import { getEnv } from "@/server/env";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-/** Only same-site paths, so the login page cannot be used as an open redirect. */
+/**
+ * Only same-site paths, so the login page cannot be used as an open redirect.
+ * Browsers drop tabs and newlines when parsing URLs ("/\t/evil" becomes
+ * "//evil"), so the value is resolved against a placeholder origin and only its
+ * path and query are kept.
+ */
 function safePath(value: string | string[] | undefined): string {
   const v = Array.isArray(value) ? value[0] : value;
-  if (!v || !v.startsWith("/") || v.startsWith("//") || v.startsWith("/\\")) return "/";
-  return v;
+  if (!v || !v.startsWith("/") || /[\u0000-\u001f\u007f\\]/.test(v)) return "/";
+  try {
+    const u = new URL(v, "https://studio.invalid");
+    if (u.origin !== "https://studio.invalid") return "/";
+    return `${u.pathname}${u.search}${u.hash}` || "/";
+  } catch {
+    return "/";
+  }
 }
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

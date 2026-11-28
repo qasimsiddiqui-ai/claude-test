@@ -4,7 +4,18 @@
 import { workspaceRepo } from "@studio/db";
 import { verifyBlobUrl } from "@/server/blob";
 import { getDb, getEnv } from "@/server/env";
-import { MAX_UPLOAD_BYTES } from "@/server/core/media";
+import { ALLOWED_TYPES, baseContentType } from "@/server/core/media";
+import type { AssetKind } from "@studio/contracts";
+
+// Files are served from the app origin. These headers make sure a file is only
+// ever treated as the media it claims to be: no sniffing, and a sandbox that
+// blocks scripts and same-origin access if one is opened directly (e.g. an SVG).
+const SAFE_HEADERS: Record<string, string> = {
+  "x-content-type-options": "nosniff",
+  "content-security-policy": "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+  "cross-origin-resource-policy": "cross-origin",
+};
+const INLINE = /^(image|audio|video)\//;
 
 type Params = { params: Promise<{ ws: string; asset: string }> };
 
@@ -31,8 +42,14 @@ export async function GET(request: Request, { params }: Params) {
   headers.set("accept-ranges", "bytes");
   headers.set("cache-control", "private, max-age=3600");
   headers.set("access-control-allow-origin", "*");
+  // Always the type recorded when the asset was created, never anything stored with the bytes.
+  headers.set("content-type", row.contentType);
+  for (const [k, v] of Object.entries(SAFE_HEADERS)) headers.set(k, v);
   const dl = url.searchParams.get("dl");
-  if (dl) headers.set("content-disposition", `attachment; filename="${dl.replace(/[^\w.\- ]/g, "_")}"`);
+  if (dl || !INLINE.test(row.contentType)) {
+    const name = (dl ?? row.filename ?? "download").replace(/[^\w.\- ]/g, "_");
+    headers.set("content-disposition", `attachment; filename="${name}"`);
+  }
   if (!("body" in obj)) return new Response(null, { status: 304, headers });
   const range = obj.range as { offset?: number; length?: number; suffix?: number } | undefined;
   if (range && request.headers.has("range")) {
@@ -51,16 +68,27 @@ export async function PUT(request: Request, { params }: Params) {
   if ("error" in r) return r.error;
   const { env, repo, row } = r;
   if (row.status === "ready") return Response.json({ error: "Already uploaded" }, { status: 409 });
-  const contentType = request.headers.get("content-type")?.split(";")[0]?.trim() || row.contentType;
-  const declared = Number(request.headers.get("content-length") ?? "0");
-  if (declared > MAX_UPLOAD_BYTES) return Response.json({ error: "File too large" }, { status: 413 });
+  // The upload must be exactly the type declared (and checked) when the link was issued.
+  const contentType = baseContentType(request.headers.get("content-type"));
+  if (contentType !== baseContentType(row.contentType)) {
+    return Response.json({ error: `Content-Type must be ${row.contentType}` }, { status: 415 });
+  }
+  const rule = ALLOWED_TYPES[row.kind as AssetKind];
+  if (!rule || !rule.types.includes(contentType)) return Response.json({ error: "File type not allowed" }, { status: 415 });
+  const declared = Number(request.headers.get("content-length") ?? "");
+  if (!Number.isFinite(declared) || declared <= 0) return Response.json({ error: "Content-Length is required" }, { status: 411 });
+  if (declared > rule.maxBytes || (row.sizeBytes && declared > row.sizeBytes)) {
+    return Response.json({ error: "File larger than allowed for this upload" }, { status: 413 });
+  }
   if (!request.body) return Response.json({ error: "Empty body" }, { status: 400 });
   // R2 needs a stream of known length. On Workers, FixedLengthStream gives it one
-  // without buffering; elsewhere (next dev on Node) buffer the body.
+  // without buffering (and fails if the body is not exactly that long); elsewhere
+  // (next dev on Node) buffer the body.
   const Fixed = (globalThis as { FixedLengthStream?: new (n: number) => TransformStream }).FixedLengthStream;
-  const body = declared > 0 && Fixed ? request.body.pipeThrough(new Fixed(declared)) : await request.arrayBuffer();
-  const stored = await env.MEDIA.put(row.r2Key, body, { httpMetadata: { contentType } });
-  await repo.assets.update(row.id, { status: "ready", sizeBytes: stored?.size ?? declared, contentType });
+  const body = Fixed ? request.body.pipeThrough(new Fixed(declared)) : await request.arrayBuffer();
+  if (body instanceof ArrayBuffer && body.byteLength !== declared) return Response.json({ error: "Body length does not match Content-Length" }, { status: 400 });
+  const stored = await env.MEDIA.put(row.r2Key, body, { httpMetadata: { contentType: row.contentType } });
+  await repo.assets.update(row.id, { status: "ready", sizeBytes: stored?.size ?? declared });
   return Response.json({ ok: true, assetId: row.id, sizeBytes: stored?.size ?? declared });
 }
 

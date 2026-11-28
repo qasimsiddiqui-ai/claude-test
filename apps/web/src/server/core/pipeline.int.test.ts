@@ -249,4 +249,34 @@ describe("pipeline end to end", () => {
     await systemRepo(ctx.db).jobs.reapStale(-1000); // lease expired: back to the queue
     await expect(failJob(auth, job!.id, "late", true)).rejects.toThrow(/no longer assigned|queued/);
   });
+
+  it("rejects outputs of the wrong kind or type, and results for cancelled jobs", async () => {
+    const format = getFormat("news")!;
+    const video = await createVideo(ctx, { title: "N", formatId: "news" });
+    await saveScript(ctx, video.id, format.example);
+    for (const id of imageRefs(format.example)) {
+      await ctx.repo.assets.create({ id, videoId: video.id, kind: "image", contentType: "image/png", status: "ready", license: "CC0", author: "x" });
+    }
+    const { job } = await queueJob(ctx, video.id, "render", { quality: "draft" });
+    const auth = await registerWorker();
+    await claimJob(auth, ["render"]);
+    await expect(createJobAsset(auth, job!.id, { kind: "still", contentType: "image/png", sizeBytes: 10, filename: "x.png" })).rejects.toThrow(/render files/);
+    await expect(createJobAsset(auth, job!.id, { kind: "render", contentType: "text/html", sizeBytes: 10, filename: "x.html" })).rejects.toThrow(/cannot be text\/html/);
+    const { assetId } = await createJobAsset(auth, job!.id, { kind: "render", contentType: "video/mp4", sizeBytes: 10, filename: "x.mp4" });
+    await ctx.repo.assets.update(assetId, { status: "ready" });
+    await ctx.repo.jobs.cancel(job!.id);
+    await expect(
+      completeJob(auth, job!.id, { type: "render", assetId, quality: "draft", durationSec: 1, width: 1, height: 1, fps: 30, sizeBytes: 10, hasAudio: false }),
+    ).rejects.toThrow(/cancelled/);
+    expect((await ctx.repo.jobs.get(job!.id))!.status).toBe("cancelled");
+  });
+
+  it("keeps Final for people and only assigns members", async () => {
+    const video = await createVideo(ctx, { title: "N", formatId: "news" });
+    const claude = { ...ctx, actor: { kind: "claude" as const, userId: "owner" } };
+    await expect(moveVideo(claude, video.id, "final")).rejects.toThrow(/Only a person/);
+    const { updateIdea } = await import("./pipeline");
+    await expect(updateIdea(ctx, video.id, { assigneeId: "stranger" })).rejects.toThrow(/not in this workspace/);
+    await updateIdea(ctx, video.id, { assigneeId: "owner" });
+  });
 });

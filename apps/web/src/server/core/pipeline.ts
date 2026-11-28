@@ -62,11 +62,16 @@ export async function updateIdea(
     update.title = patch.title.trim();
   }
   if (patch.angle !== undefined) update.angle = patch.angle?.trim() || null;
-  if (patch.assigneeId !== undefined) update.assigneeId = patch.assigneeId;
+  if (patch.assigneeId !== undefined) {
+    if (patch.assigneeId && !(await ctx.repo.members.roleOf(patch.assigneeId))) {
+      throw new InputError("That person is not in this workspace.");
+    }
+    update.assigneeId = patch.assigneeId;
+  }
   if (patch.formatId && patch.formatId !== video.formatId) {
     if (video.spec) throw new InputError("The format cannot change once a script exists. Create a new video instead.");
-    const format = getFormat(patch.formatId);
-    if (!format) throw new InputError(`Unknown format "${patch.formatId}".`);
+    const format = (await enabledFormats(ctx)).find((f) => f.id === patch.formatId);
+    if (!format) throw new InputError(`Format "${patch.formatId}" is not available in this workspace.`);
     update.formatId = format.id;
     update.formatVersion = format.version;
   }
@@ -196,6 +201,10 @@ export async function moveVideo(ctx: Ctx, videoId: string, to: Stage, opts: { po
   const fromIdx = stageIndex(from);
   const toIdx = stageIndex(to);
   if (toIdx < 0) throw new InputError(`Unknown stage "${to}". Stages: ${STAGES.join(", ")}.`);
+  // Final is where a person signs off; Claude can bring a card up to Video, not further.
+  if (ctx.actor.kind === "claude" && to === "final" && from !== "final") {
+    throw new InputError("Only a person moves a card into Final, after reviewing the render. Leave it in Video for review.");
+  }
 
   if (toIdx > fromIdx) {
     const state = await loadVideoState(ctx, video);

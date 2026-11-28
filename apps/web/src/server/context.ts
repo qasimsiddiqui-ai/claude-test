@@ -82,7 +82,9 @@ export async function requireApiCtx(): Promise<Ctx> {
   if (!session) throw new AccessError("Sign in required.", 401);
   const db = getDb();
   let workspaceId = (session.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
-  if (!workspaceId) workspaceId = (await systemRepo(db).workspacesForUser(session.user.id))[0]?.id ?? null;
+  const workspaces = await systemRepo(db).workspacesForUser(session.user.id);
+  // Same fallback as pages: a session pointing at a workspace the user left uses their first one.
+  if (!workspaceId || !workspaces.some((w) => w.id === workspaceId)) workspaceId = workspaces[0]?.id ?? null;
   if (!workspaceId) throw new AccessError("No workspace.", 403);
   return ctxFor(session.user.id, workspaceId);
 }

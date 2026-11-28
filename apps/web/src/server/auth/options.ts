@@ -37,10 +37,23 @@ export function ownerEmails(env: Pick<AuthEnv, "OWNER_EMAILS">): string[] {
 
 export const API_KEY_PREFIX = "ss_";
 
+export function isLocalUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
+  } catch {
+    return false;
+  }
+}
+
 export function buildAuthOptions(env: AuthEnv, db: Database) {
   const appUrl = env.APP_URL.replace(/\/$/, "");
   const owners = ownerEmails(env);
-  const devLogin = env.ENABLE_DEV_LOGIN === "1";
+  // Email+password sign-in skips proof of email ownership, so it only ever runs on a local address.
+  const devLogin = env.ENABLE_DEV_LOGIN === "1" && isLocalUrl(appUrl);
+  if (env.ENABLE_DEV_LOGIN === "1" && !devLogin) {
+    console.error("ENABLE_DEV_LOGIN=1 is ignored: APP_URL is not a localhost address.");
+  }
 
   return {
     appName: "Shorts Studio",
@@ -92,6 +105,9 @@ export function buildAuthOptions(env: AuthEnv, db: Database) {
         // Only owners create workspaces (their own, or one to offer to someone else).
         allowUserToCreateOrganization: async (user) => owners.includes(user.email.toLowerCase()),
         invitationExpiresIn: 60 * 60 * 24 * 7,
+        // Accepting an invitation needs a verified email (Google accounts are), so an
+        // unverified account cannot claim someone else's invitation.
+        requireEmailVerificationOnInvitation: !devLogin,
         // No email provider: the UI shows the invitation link to copy and send.
         sendInvitationEmail: async () => {},
       }),
@@ -100,6 +116,8 @@ export function buildAuthOptions(env: AuthEnv, db: Database) {
         enableMetadata: true,
         // Worker and MCP keys make many requests; the default is 10 per day.
         rateLimit: { enabled: false },
+        // Keys made from the browser expire after a year unless the server says otherwise (worker keys).
+        keyExpiration: { defaultExpiresIn: 60 * 60 * 24 * 365 },
         apiKeyHeaders: ["x-api-key"],
         customAPIKeyGetter: (ctx) => {
           const header = ctx.headers?.get("authorization") ?? "";

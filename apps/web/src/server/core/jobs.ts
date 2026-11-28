@@ -16,13 +16,16 @@ import { hashJson } from "@studio/video-spec";
 import { validateSpec } from "@studio/formats";
 import type { Ctx } from "../context";
 import { getDb, type AppEnv } from "../env";
-import { ConflictError, InputError, jobReadUrl } from "./media";
+import { ConflictError, InputError, assertAllowedFile, jobReadUrl } from "./media";
 import { getVideoOrThrow, refreshStageStatus } from "./pipeline";
 import { MIN_TRANSCRIPT_SCORE, loadVideoState, resolveVoice } from "./state";
 
 export type QueueParams = { lineIds?: string[]; frames?: number[]; quality?: "draft" | "final"; force?: boolean };
 
 export const ONLINE_WINDOW_MS = 60_000;
+
+/** The kind of file each job type produces. */
+const JOB_OUTPUT_KIND: Record<JobType, "audio" | "still" | "render"> = { tts: "audio", stills: "still", render: "render" };
 
 export function isOnline(w: Pick<WorkerRow, "lastSeenAt">) {
   return Boolean(w.lastSeenAt && Date.now() - new Date(w.lastSeenAt).getTime() < ONLINE_WINDOW_MS);
@@ -159,7 +162,13 @@ export async function claimJob(auth: WorkerAuth, types: JobType[]): Promise<Clai
   const sys = systemRepo(getDb(auth.env));
   await sys.workers.touch(auth.worker.id, {});
   const caps = ((await sys.workers.get(auth.worker.id))?.capabilities ?? null) as WorkerCapabilities | null;
-  const candidates = await sys.jobs.candidates(auth.workspaceIds, types);
+  // Page through the queue so jobs this worker cannot run never block the ones it can.
+  const candidates: Awaited<ReturnType<typeof sys.jobs.candidates>> = [];
+  for (let offset = 0; offset < 500; offset += 50) {
+    const page = await sys.jobs.candidates(auth.workspaceIds, types, 50, offset);
+    candidates.push(...page);
+    if (page.length < 50) break;
+  }
   for (const c of candidates) {
     const ctx = workerCtx(auth, c.workspaceId);
     if (!(await workerCanRun(ctx, caps, c))) continue;
@@ -211,6 +220,9 @@ export async function createJobAsset(
   },
 ) {
   const job = await ownJob(auth, jobId);
+  const expectedKind = JOB_OUTPUT_KIND[job.type as JobType];
+  if (input.kind !== expectedKind) throw new InputError(`A ${job.type} job uploads ${expectedKind} files, not ${input.kind}.`);
+  assertAllowedFile(input.kind, input.contentType, input.sizeBytes);
   const ctx = workerCtx(auth, job.workspaceId);
   const params = (job.params ?? {}) as QueueParams;
   const asset = await ctx.repo.assets.create({
@@ -246,6 +258,7 @@ export async function completeJob(auth: WorkerAuth, jobId: string, result: JobRe
   for (const id of ids) {
     const a = rows.find((r) => r.id === id);
     if (!a || a.jobId !== job.id) throw new InputError(`Asset ${id} does not belong to this job.`);
+    if (a.kind !== JOB_OUTPUT_KIND[job.type as JobType]) throw new InputError(`Asset ${id} is a ${a.kind}, not a ${JOB_OUTPUT_KIND[job.type as JobType]}.`);
     if (a.status !== "ready") throw new InputError(`Asset ${id} was not uploaded.`);
   }
 
@@ -267,7 +280,13 @@ export async function completeJob(auth: WorkerAuth, jobId: string, result: JobRe
       meta: { fps: result.fps, hasAudio: result.hasAudio, renderer: result.renderer ?? null },
     });
   }
-  await systemRepo(getDb(auth.env)).jobs.finish(job.id, auth.worker.id, { status: "done", result });
+  if (job.cancelRequested) {
+    await systemRepo(getDb(auth.env)).jobs.finish(job.id, auth.worker.id, { status: "cancelled", error: "Cancelled before it finished." });
+    await refreshStageStatus(ctx, job.videoId);
+    throw new ConflictError("This job was cancelled; the result is not needed.");
+  }
+  const finished = await systemRepo(getDb(auth.env)).jobs.finish(job.id, auth.worker.id, { status: "done", result });
+  if (!finished) throw new ConflictError("This job is no longer running for this worker.");
 
   const video = await getVideoOrThrow(ctx, job.videoId);
   if (result.type === "stills" && result.stills[0]) {
@@ -286,10 +305,11 @@ export async function failJob(auth: WorkerAuth, jobId: string, error: string, re
   const ctx = workerCtx(auth, job.workspaceId);
   const sys = systemRepo(getDb(auth.env));
   const retry = retryable && job.attempts < job.maxAttempts && !job.cancelRequested;
-  await sys.jobs.finish(job.id, auth.worker.id, {
+  const finished = await sys.jobs.finish(job.id, auth.worker.id, {
     status: job.cancelRequested ? "cancelled" : retry ? "queued" : "failed",
     error,
   });
+  if (!finished) throw new ConflictError("This job is no longer running for this worker.");
   await ctx.repo.events.add(ctx.actor, retry ? "job.retrying" : "job.failed", { jobId: job.id, type: job.type, error: error.slice(0, 500) }, job.videoId);
   await refreshStageStatus(ctx, job.videoId);
   return { ok: true as const };
