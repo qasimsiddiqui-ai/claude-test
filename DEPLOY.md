@@ -82,6 +82,16 @@ Open `APP_URL`, sign in with Google, and create your workspace.
 - claude.ai: Customize → Connectors → Add custom connector → paste `APP_URL/mcp` → keep "Use Claude's published identity".
 - Fallback for clients without OAuth: create a personal key in Settings and pass `--header "Authorization: Bearer <key>"`.
 
+## Check the deployment
+
+Create a personal key in **Settings → Connect Claude**, then from the repository root:
+
+```bash
+STUDIO_URL=https://your-app-url STUDIO_MCP_KEY=ss_... npx tsx scripts/smoke-mcp.ts --images
+```
+
+It creates a "Smoke test" video through the MCP endpoint, imports four Wikimedia images, saves a script and queues stills. With the worker running, the stills appear on the video page a minute later. Archive the video afterwards.
+
 ## Inviting people
 
 **Settings → Members → Invite** creates an invitation link; the app sends no email, so send the link yourself. The invited person signs in with Google using the invited address.
