@@ -19,5 +19,7 @@ Kanban pipeline for short videos. `PLAN.md` holds the design and its reasons; `D
 - D1 has no interactive transactions. Make multi-row changes safe as single statements (see `systemRepo.jobs.claim`).
 - After changing `packages/db/src/schema/*`, run `npm run db:generate` and `npm run db:migrate:local`. After changing Better Auth plugins, regenerate `packages/db/src/schema/auth.ts` with `npx auth@1.7.28 generate --config scripts/auth-cli.ts --output ../../packages/db/src/schema/auth.ts` from `apps/web`.
 - The API-key plugin rate-limits keys to 10 requests a day by default; `options.ts` turns that off. Keep it off, or the worker stops after ten calls.
-- Local dev: copy `apps/web/.dev.vars.example` to `.dev.vars`; `ENABLE_DEV_LOGIN=1` adds email+password sign-in for the emails in `OWNER_EMAILS`.
+- Local dev: copy `apps/web/.dev.vars.example` to `.dev.vars`; `ENABLE_DEV_LOGIN=1` adds email+password sign-in for the emails in `OWNER_EMAILS` (ignored unless `APP_URL` is localhost).
+- Local D1/R2 data lives in `.wrangler/state` at the repo root, because writes inside `apps/web` make the dev server reload every page. Wrangler commands run from `apps/web` need `--persist-to ../../.wrangler/state` to see it.
+- Files are served from the app's own origin: every upload is checked against `ALLOWED_TYPES` in `server/core/media.ts`, and the blob route sends a sandboxing CSP. Keep both when adding a file kind.
 - On this development machine headless Chrome needs `LD_LIBRARY_PATH=$HOME/.local/share/hyperframes-syslibs/usr/lib/x86_64-linux-gnu`, and ffmpeg lives in `$HOME/.local/share/hyperframes-syslibs/bin`. The machine has no GPU, so voice runs through the worker's `fake` provider here.
