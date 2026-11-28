@@ -116,6 +116,10 @@ export function buildAuthOptions(env: AuthEnv, db: Database) {
         // Claude Code registers itself dynamically; claude.ai can also use its published identity (CIMD).
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
+        // Claude Code registers without application_type and an http://localhost:<port>/callback
+        // redirect. "web" (the default) rejects that; "infer" treats loopback/custom-scheme
+        // redirects as native clients without loosening the rules for web clients.
+        clientRegistrationDefaultApplicationType: "infer",
       }),
       cimd({
         // Workers' fetch with `global_fetch_strictly_public` refuses private addresses.

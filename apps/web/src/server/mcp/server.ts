@@ -1,0 +1,26 @@
+// The Shorts Studio MCP server: one McpServer per request, bound to the
+// signed-in person. Tools live in ./tools; every change goes through core
+// services with actor kind "claude".
+
+import { McpServer } from "@modelcontextprotocol/server";
+import { SERVER_INSTRUCTIONS } from "./instructions";
+import type { McpSession } from "./session";
+import { registerTools, type ToolDef } from "./tools/common";
+import { formatTools } from "./tools/formats";
+import { mediaTools } from "./tools/media";
+import { scriptTools } from "./tools/script";
+import { videoTools } from "./tools/videos";
+
+export const SERVER_INFO = { name: "shorts-studio", title: "Shorts Studio", version: "0.1.0" };
+
+// Order matters only for how clients list them: read, learn, write, media.
+export const ALL_TOOLS = [...videoTools, ...formatTools, ...scriptTools, ...mediaTools] as ToolDef[];
+
+export function createStudioServer(session: McpSession): McpServer {
+  const server = new McpServer(SERVER_INFO, {
+    instructions: SERVER_INSTRUCTIONS,
+    capabilities: { tools: {} },
+  });
+  registerTools(server, session, ALL_TOOLS);
+  return server;
+}

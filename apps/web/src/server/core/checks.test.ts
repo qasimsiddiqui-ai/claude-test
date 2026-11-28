@@ -6,7 +6,7 @@ function line(over: Partial<LineState> = {}): LineState {
   return { sceneId: "s1", lineId: "l1", text: "Hi", plain: "Hi", inputHash: "h1", clip: { id: "a1" } as never, fresh: true, transcriptScore: 0.97, transcript: "hi", ...over };
 }
 
-function state(over: Partial<VideoState> & { video?: Partial<VideoState["video"]> } = {}): VideoState {
+function state(over: Omit<Partial<VideoState>, "video"> & { video?: Partial<VideoState["video"]> } = {}): VideoState {
   const { video, ...rest } = over;
   return {
     video: { title: "T", formatId: "news", formatVersion: 1, brief: "brief", briefReady: true, spec: {}, approvedAt: null, ...video } as VideoState["video"],

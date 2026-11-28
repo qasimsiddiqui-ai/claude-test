@@ -55,8 +55,10 @@ export async function PUT(request: Request, { params }: Params) {
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (declared > MAX_UPLOAD_BYTES) return Response.json({ error: "File too large" }, { status: 413 });
   if (!request.body) return Response.json({ error: "Empty body" }, { status: 400 });
-  // R2 needs a known length for streams; buffer bodies without content-length.
-  const body = declared > 0 ? request.body : await request.arrayBuffer();
+  // R2 needs a stream of known length. On Workers, FixedLengthStream gives it one
+  // without buffering; elsewhere (next dev on Node) buffer the body.
+  const Fixed = (globalThis as { FixedLengthStream?: new (n: number) => TransformStream }).FixedLengthStream;
+  const body = declared > 0 && Fixed ? request.body.pipeThrough(new Fixed(declared)) : await request.arrayBuffer();
   const stored = await env.MEDIA.put(row.r2Key, body, { httpMetadata: { contentType } });
   await repo.assets.update(row.id, { status: "ready", sizeBytes: stored?.size ?? declared, contentType });
   return Response.json({ ok: true, assetId: row.id, sizeBytes: stored?.size ?? declared });
