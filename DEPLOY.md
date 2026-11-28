@@ -97,7 +97,7 @@ npm run db:migrate:local
 npm run dev                                        # http://localhost:3000
 ```
 
-Local D1 and R2 data live in `apps/web/.wrangler/`. To try the production bundle locally: `npm run preview -w web`.
+Local D1 and R2 data live in `.wrangler/state/` at the repo root (outside `apps/web`, so database writes do not make the dev server reload pages). To try the production bundle locally: `npm run preview -w web`.
 
 ## Updating
 

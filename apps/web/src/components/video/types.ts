@@ -1,0 +1,65 @@
+import type { Issue } from "@studio/video-spec";
+import type { VideoDetailView } from "@/server/core/views";
+
+/** The JSON form of a value (dates become strings), as fetched from the API. */
+export type Jsonify<T> = T extends Date
+  ? string
+  : T extends (infer U)[]
+    ? Jsonify<U>[]
+    : T extends object
+      ? { [K in keyof T]: Jsonify<T[K]> }
+      : T;
+
+export type Detail = Jsonify<VideoDetailView>;
+export type DetailImage = Detail["images"][number];
+export type DetailLine = Detail["lines"][number];
+export type DetailJob = Detail["jobs"][number];
+export type DetailCheck = Detail["checks"][number];
+
+export type { Issue };
+
+export type SceneField = { name: string; description: string | null; required: boolean };
+
+export type SceneTypeInfo = {
+  type: string;
+  description: string | null;
+  /** Allowed `cue` values on this scene type's lines; null when lines take no cue. */
+  cues: string[] | null;
+  fields: SceneField[];
+  /** A starting scene of this type (ids are replaced when added). */
+  template: Record<string, unknown>;
+};
+
+export type FormatInfo = {
+  id: string;
+  version: number;
+  name: string;
+  description: string;
+  lengthSeconds: { min: number; max: number };
+  targetSeconds: { min: number; max: number };
+  guide: string;
+  example: unknown;
+  starter: unknown;
+  sceneTypes: SceneTypeInfo[];
+};
+
+export type VoiceOption = { provider: string; id: string; name: string; language?: string };
+
+export type PageStatic = {
+  videoId: string;
+  currentUserId: string;
+  archived: boolean;
+  format: FormatInfo | null;
+  formats: { id: string; name: string }[];
+  voices: VoiceOption[];
+};
+
+/** Loose shape of a script while it is being edited. */
+export type DraftLine = { id: string; text: string; cue?: string } & Record<string, unknown>;
+export type DraftScene = { id: string; type: string; lines: DraftLine[] } & Record<string, unknown>;
+export type DraftSpec = {
+  specVersion?: number;
+  format?: { id: string; version: number };
+  meta?: Record<string, unknown>;
+  scenes: DraftScene[];
+} & Record<string, unknown>;

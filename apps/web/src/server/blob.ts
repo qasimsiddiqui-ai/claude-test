@@ -34,7 +34,10 @@ export async function signBlobUrl(
   ttlSeconds: number,
   opts: { download?: string } = {},
 ): Promise<string> {
-  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  // Round the expiry up to a bucket so the same file gets the same link for a
+  // while: pages that poll keep stable <img>/<video> URLs and the browser cache works.
+  const bucket = ttlSeconds >= 30 * 60 ? 15 * 60 : 1;
+  const exp = Math.ceil((Math.floor(Date.now() / 1000) + ttlSeconds) / bucket) * bucket;
   const sig = await crypto.subtle.sign("HMAC", await hmacKey(env.BETTER_AUTH_SECRET), message(op, workspaceId, assetId, exp));
   const url = new URL(`${env.APP_URL.replace(/\/$/, "")}/api/blob/${workspaceId}/${assetId}`);
   url.searchParams.set("op", op);
