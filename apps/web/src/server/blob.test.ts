@@ -11,6 +11,9 @@ describe("signed blob links", () => {
     expect(await verifyBlobUrl(env.BETTER_AUTH_SECRET, "put", "ws1", "ast_1", url.searchParams)).toBe(false);
     expect(await verifyBlobUrl(env.BETTER_AUTH_SECRET, "get", "ws2", "ast_1", url.searchParams)).toBe(false);
     expect(await verifyBlobUrl("other".repeat(8), "get", "ws1", "ast_1", url.searchParams)).toBe(false);
+    const garbled = new URLSearchParams(url.searchParams);
+    garbled.set("sig", `${garbled.get("sig")}'`);
+    expect(await verifyBlobUrl(env.BETTER_AUTH_SECRET, "get", "ws1", "ast_1", garbled)).toBe(false);
     const expired = new URL(await signBlobUrl(env, "get", "ws1", "ast_1", -1));
     expect(await verifyBlobUrl(env.BETTER_AUTH_SECRET, "get", "ws1", "ast_1", expired.searchParams)).toBe(false);
   });

@@ -6,6 +6,9 @@ import "./globals.css";
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
+// Every page is per user and needs the request's Cloudflare bindings, so nothing is prerendered.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: { default: "Shorts Studio", template: "%s · Shorts Studio" },
   description: "Production pipeline for short videos.",

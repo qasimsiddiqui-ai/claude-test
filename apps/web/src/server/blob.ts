@@ -57,8 +57,11 @@ export async function verifyBlobUrl(
   const exp = Number(params.get("exp"));
   const sig = params.get("sig");
   if (!sig || !Number.isFinite(exp) || exp < Date.now() / 1000 || params.get("op") !== op) return false;
-  const raw = Uint8Array.from(atob(sig.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((sig.length + 3) % 4)), (c) =>
-    c.charCodeAt(0),
-  );
+  let raw: Uint8Array;
+  try {
+    raw = Uint8Array.from(atob(sig.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((sig.length + 3) % 4)), (c) => c.charCodeAt(0));
+  } catch {
+    return false; // not base64url
+  }
   return crypto.subtle.verify("HMAC", await hmacKey(secret), raw, message(op, workspaceId, assetId, exp));
 }
