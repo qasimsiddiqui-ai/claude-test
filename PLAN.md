@@ -22,7 +22,7 @@ Status: steps 1 to 5 of the build order are implemented on this branch; nothing 
 | Hosting | Cloudflare Workers, Next.js 16 through OpenNext (`@opennextjs/cloudflare`) | You asked for Cloudflare and Next. OpenNext supports every Next 16 release. Create with `npm create cloudflare@latest -- <name> --framework=next --platform=workers`. |
 | Database | D1 (SQLite), with Drizzle for schema and migrations | One database, managed by Cloudflare, reached through a binding. |
 | Files | R2, private bucket | 10 GB free, no download fees. Uploads and playback go through short-lived links signed by the app, which streams bytes through the R2 binding (95 MB per upload, Workers' request limit; renders are 4 to 13 MB). |
-| Auth | Better Auth: Google login, `organization` plugin, `apiKey` plugin, `mcp` plugin | Runs inside the app on D1. The plugins give us workspaces with invitations, a key for the PC worker, and the OAuth sign-in that MCP clients need. |
+| Auth | Better Auth: Google login, `organization` plugin, `apiKey` plugin, `mcp` plugin (built on `oauth-provider`, with `jwt` and `cimd`) | Runs inside the app on D1. The plugins give us workspaces with invitations, keys for the PC worker and for personal MCP access, and the OAuth sign-in that MCP clients need (dynamic registration for Claude Code, client metadata documents for claude.ai). The API-key plugin's default limit of 10 requests a day per key is turned off; the worker makes thousands. |
 | Claude connection | MCP endpoint at `/mcp` in the same app | One deploy, same data rules as the web UI. Claude Code and claude.ai both speak remote MCP over HTTPS. |
 | Dashboard shell | shadcn block `dashboard-01` | Official block: sidebar, header, stat cards, chart, table. `npx shadcn add dashboard-01`. |
 | Kanban | Dice UI kanban, `npx shadcn@latest add @diceui/kanban` | shadcn has no official kanban block. Dice UI's is free, built on dnd-kit, keyboard accessible. |
@@ -77,7 +77,7 @@ packages/db                 Drizzle schema, migrations, and the only code allowe
 - Every ticket, file, job and worker belongs to one workspace (a Better Auth organization).
 - **Team use:** invite people into your workspace by email. They see the same board.
 - **Offering it to someone:** create a workspace for them. They see only their own board and files. Your PC worker can be attached to their workspace so their jobs run on your GPU.
-- **Invite-only:** a Google account can sign in only if its email is on the owner list or has a pending invitation. Everyone else is rejected at sign-in.
+- **Invite-only:** a Google account can sign in only if its email is in `OWNER_EMAILS` (a Cloudflare variable; this is how the first owner gets in), in the `allowed_emails` table, or has a pending invitation. Everyone else is rejected when the account would be created. Only owners can create workspaces.
 - **Roles:** owner, admin, member. Members can create and edit videos; only owners and admins manage people, workers and settings. Better Auth's default `member` role is read-only, so we define our own permission set for it.
 - **Isolation is in our code, not the database.** D1 has no row-level security. All queries therefore live in `packages/db`, every function there takes the workspace id, and a test fails the build if a table is read without it.
 
@@ -89,7 +89,7 @@ A card's column is its current stage. Each stage also has a status: `todo`, `que
 |---|---|---|---|
 | Idea | You, in the app or through Claude | Title, angle, format | Title and format are set |
 | Research | Claude through MCP, with its own web search | Brief: facts, each with a source | Every fact has a source; brief marked ready |
-| Script | Claude through MCP | Scenes and lines in the video spec | Spec is valid for its format; subtitle rules pass; length is in the format's range |
+| Script | Claude through MCP | Scenes and lines in the video spec | Spec is valid for its format; subtitle rules pass (at most 2 lines of about 32 characters, one highlighted word, no emoji, from `shorts-briefs/PRODUCTION.md`); length is in the format's range |
 | Images | Claude through MCP, or you by upload | Image pack | Every image the script uses is stored and has licence and author; credit line is generated |
 | Audio | PC worker | One audio clip per script line | Every line has an up-to-date clip that passed the transcription check; you have listened |
 | Video | PC worker | Stills, then a draft, then the final render | File checks pass (size, frame rate, length, audio present); stills reviewed |
@@ -99,7 +99,7 @@ Rules that keep it from getting messy:
 
 - **Moving a card forward** runs the check for the stage it leaves. A failed check keeps the card where it is and lists what is missing. The same check runs whether you drag the card or Claude moves it.
 - **Dropping a card into Audio or Video** queues the job. Nothing else starts work on the PC.
-- **Editing something upstream never deletes anything.** Every generated file records a hash of the input it was made from. Change one script line and only that line's clip and the render show as out of date.
+- **Editing something upstream never deletes anything.** Every generated file records a hash of the input it was made from. Change one script line and only that line's clip and the render show as out of date. Files are removed only by cleanup after a newer one replaces them (section 11).
 - **Silent preview early.** Before audio exists, line timing falls back to reading pace, so stills can be made at the Script stage.
 
 ## 6. MCP server
@@ -134,14 +134,14 @@ A typical session: "Research ticket 14 and write the script." Claude reads the t
 
 A format is one kind of video: news explainer, versus, and whatever comes next (top-five list, quote, quiz, product promo).
 
-**A format is one folder in `packages/formats/<id>/`:**
+**A format is one folder in `packages/formats/src/<id>/`:**
 
 - `schema.ts`: its scene types and fields (Zod).
-- `guide.md`: how to write for it. Shown in the app and returned by `get_format`.
+- `guide.ts`: how to write for it, as a markdown string (a TS module, because the Worker has no filesystem). Shown in the app and returned by `get_format`.
 - `checks.ts`: its own rules (length range, required scenes, limits).
-- `example.json`: a complete valid script.
+- `example.ts`: a complete valid script.
 
-Its drawing code lives in `packages/renderer-remotion/src/formats/<id>/`.
+Its drawing code lives in `packages/renderer-remotion/src/remotion/formats/<id>/`. `packages/formats/README.md` has the steps.
 
 **What is shared by every format** (`packages/video-spec`): the envelope (`specVersion`, format id and version, size, frame rate, theme, voice), scenes made of lines with stable ids, line timing, subtitles, audio, asset references. Voice, timing, subtitles, checks, the board and MCP therefore work for a new format without changes.
 
@@ -149,7 +149,7 @@ Its drawing code lives in `packages/renderer-remotion/src/formats/<id>/`.
 
 - The script editor in the app is generic: a scene and line editor for the shared part, and a form generated from the format's schema for the rest. No hand-built editor per format.
 - A format has a version. Old tickets keep rendering with the version they were written for.
-- The worker reports which formats and versions it can render. The app refuses to queue a render the online worker cannot do and says the worker needs updating.
+- Each worker reports in its heartbeat which renderers, formats and versions and which voice providers it has. Jobs are always queued (the PC may be off); the app hands a job only to a worker whose last report says it can run it, and warns when queueing if no online worker can.
 - Formats can be switched on per workspace, so a client sees only the ones meant for them.
 
 News and versus are moved over first, from `shorts-remotion`.
@@ -177,7 +177,7 @@ type RenderInput = {
 ```
 
 1. `apps/web` never imports Remotion. Previews are the stills and the draft MP4 the worker made.
-2. The database has no Remotion-specific column. A render row records the renderer id and version that made it.
+2. The database has no Remotion-specific column. A render job's payload names its renderer by id (`remotion` today; per workspace later through `workspace_settings.default_renderer`), the worker picks that renderer from what it has loaded, and the render file records the renderer id and version that made it.
 3. Line timing is computed in `packages/video-spec`, so any renderer shows the same subtitles at the same moments.
 
 A second renderer is a new package that implements the interface. Voice works the same way through a `TtsProvider` interface.
@@ -216,11 +216,11 @@ Ours, each with a workspace id:
 | `sources` | Research facts and their source links |
 | `assets` | Every file: kind (image, audio, still, render), R2 key, size, length, input hash; for images licence, author, source link, label |
 | `jobs` | Type, payload, status, progress, attempts, worker, heartbeat, error, result |
-| `workers` | Name, last seen, formats and voices it offers, workspaces it serves |
+| `workers` | Name, last seen, capabilities from the heartbeat (renderers with their formats and versions, voices), workspaces it serves |
 | `events` | Activity log: who or what did what to which video |
 | `comments` | Notes on a ticket |
 
-R2: one private bucket, keys start with `ws/<workspace>/videos/<video>/`. Only the latest draft and the approved final render are kept; older drafts are deleted.
+R2: one private bucket, keys start with `ws/<workspace>/videos/<video>/`. After each finished job, cleanup keeps the newest stills, the newest draft, the current and approved finals and each line's current clip; files these replaced are deleted. Images are never deleted automatically.
 
 ## 12. Screens
 
@@ -249,7 +249,7 @@ MCP comes before rendering because research and scripting are where the work sta
 
 ## 14. Running cost
 
-- **Workers Paid: $5 a month.** Includes 10 million requests; the worker's polling uses about half a million. The free plan's 10 ms of CPU per request is too little for a Next.js app.
+- **Workers Paid: $5 a month.** Includes 10 million requests and 30 million CPU-milliseconds. A running worker makes about 650,000 a month (claims every 5 s, heartbeats every 20 s); each open board polls every 4 s, about 650,000 a month per person who keeps it open all day. Four people stay well inside the included amount. The free plan's 10 ms of CPU per request is too little for a Next.js app, and the app bundle (4 MiB compressed) is over the free plan's 3 MiB.
 - **D1:** inside what Workers Paid includes (5 GB, 25 billion row reads a month). One database can grow to 10 GB.
 - **R2:** 10 GB free, then $0.015 per GB a month, no download fees. Today's renders are 4 to 13 MB.
 - **Voice and rendering:** your PC's electricity.
