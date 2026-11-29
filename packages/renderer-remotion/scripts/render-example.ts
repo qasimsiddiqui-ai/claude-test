@@ -9,15 +9,13 @@
 //   ... --final     full resolution stills / final-quality video instead of draft
 //
 // Output: packages/renderer-remotion/out/<format>/ (stills, draft.mp4, audio/).
-// Headless Chrome on the dev machine needs extra libraries: the script uses
-// $STUDIO_CHROMIUM_LIBS, else ~/.local/share/hyperframes-syslibs/usr/lib/x86_64-linux-gnu if present.
-// ffmpeg/ffprobe for --audio: $FFMPEG_DIR, else ~/.local/share/hyperframes-syslibs/bin, else PATH.
+// Headless Chrome's system libraries and ffmpeg come from the OS (see apps/worker/README.md).
+// Overrides: $STUDIO_CHROMIUM_LIBS (extra library folder), $FFMPEG_DIR (folder with ffmpeg/ffprobe).
 
 import { execFileSync } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getFormat, listFormats } from "@studio/formats";
@@ -35,10 +33,9 @@ const value = (name: string) => {
 const target = args.find((a) => !a.startsWith("--") && a !== value("frames")) ?? "all";
 const ids = target === "all" ? listFormats().map((f) => f.id) : [target];
 
-const home = os.homedir();
-const libs = process.env.STUDIO_CHROMIUM_LIBS ?? path.join(home, ".local/share/hyperframes-syslibs/usr/lib/x86_64-linux-gnu");
-const ffDir = process.env.FFMPEG_DIR ?? path.join(home, ".local/share/hyperframes-syslibs/bin");
-const ff = (bin: string) => (existsSync(path.join(ffDir, bin)) ? path.join(ffDir, bin) : bin);
+const libs = process.env.STUDIO_CHROMIUM_LIBS;
+const ffDir = process.env.FFMPEG_DIR;
+const ff = (bin: string) => (ffDir && existsSync(path.join(ffDir, bin)) ? path.join(ffDir, bin) : bin);
 
 const TYPES: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".wav": "audio/wav", ".mp3": "audio/mpeg" };
 

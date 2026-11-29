@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Renderer, RenderInput, RenderOutput, StillOutput, VideoSpec } from "@studio/video-spec";
 import { StudioApi } from "../api";
@@ -9,13 +9,10 @@ import { createLogger, type Logger } from "../log";
 import { abortReason } from "../retry";
 import type { FakeStudio } from "./fake-studio";
 
-/**
- * Point FFMPEG_PATH/FFPROBE_PATH at a usable ffmpeg. On the dev box the only
- * copy lives in ~/.local/share/hyperframes-syslibs/bin. Returns false if none.
- */
+/** Point FFMPEG_PATH/FFPROBE_PATH at a usable ffmpeg on PATH. Returns false if none. */
 export function ensureFfmpeg(): boolean {
   if (process.env.FFMPEG_PATH && process.env.FFPROBE_PATH) return true;
-  const dirs = (process.env.PATH ?? "").split(path.delimiter).concat(path.join(homedir(), ".local/share/hyperframes-syslibs/bin"));
+  const dirs = (process.env.PATH ?? "").split(path.delimiter);
   for (const d of dirs) {
     const f = path.join(d, process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
     const p = path.join(d, process.platform === "win32" ? "ffprobe.exe" : "ffprobe");

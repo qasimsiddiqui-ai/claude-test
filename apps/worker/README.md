@@ -37,14 +37,17 @@ You need:
 ### Linux (Ubuntu/Debian)
 
 ```bash
-# Node 22 (nvm, fnm or NodeSource), then:
-sudo apt install ffmpeg
-# Libraries Chrome Headless Shell needs:
-sudo apt install libnss3 libdbus-1-3 libatk1.0-0 libgbm-dev libasound2 libxrandr2 libxkbcommon-dev \
-  libxfixes3 libxcomposite1 libxdamage1 libatk-bridge2.0-0 libpango-1.0-0 libcairo2 libcups2
-# (Ubuntu 24.04+: libasound2t64 instead of libasound2)
+# Node 22 (nvm, fnm or NodeSource), then ffmpeg, Chrome's libraries and an emoji font
+# (package names for Ubuntu 24.04+; on older releases drop the t64 suffixes):
+sudo apt-get install -y \
+  libnss3 libdbus-1-3 libxrandr2 libxkbcommon0 libxfixes3 libpango-1.0-0 libcairo2 \
+  libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 \
+  libxcomposite1 libxdamage1 libxres1 libgbm1 libasound2t64 libcups2t64 \
+  ffmpeg fonts-noto-color-emoji
 git clone <repo> ~/shorts-studio && cd ~/shorts-studio && npm install
 ```
+
+Without `fonts-noto-color-emoji`, emoji in a script render as empty boxes.
 
 If you cannot install the libraries system-wide (no sudo), unpack them into a folder and point `CHROMIUM_LIB_PATH` at it. The worker prepends it to `LD_LIBRARY_PATH` before it starts Chrome.
 
@@ -145,4 +148,4 @@ npx vitest run apps/worker        # tests: fake Studio API (node:http) + fake TT
 WORKER_TEST_LOGS=1 npx vitest run apps/worker   # also print the worker's log lines
 ```
 
-The tests need ffmpeg. They use `FFMPEG_PATH` / `FFPROBE_PATH` if set, then `PATH`, then `~/.local/share/hyperframes-syslibs/bin`, and are skipped if none is found. `src/test/fake-studio.ts` implements the whole worker API from `@studio/contracts`. It validates every request with the contract schemas and can inject 5xx errors and cancellations, which makes it handy for trying out protocol changes.
+The tests need ffmpeg. They use `FFMPEG_PATH` / `FFPROBE_PATH` if set, then `PATH`, and are skipped if none is found. `src/test/fake-studio.ts` implements the whole worker API from `@studio/contracts`. It validates every request with the contract schemas and can inject 5xx errors and cancellations, which makes it handy for trying out protocol changes.

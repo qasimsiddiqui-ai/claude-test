@@ -20,7 +20,7 @@ await renderer.close();                              // closes the shared browse
 - The spec is validated with its format's schema first (defaults filled in), and every `asset:` id must be in `assets`, else the call throws.
 - `RenderOutput` is measured from the file: duration, size, fps, bytes, and `hasAudio` (an audio stream exists).
 - `signal` aborts a render through Remotion's `makeCancelSignal`.
-- `chromiumLibPath` (or env `STUDIO_CHROMIUM_LIBS`) is prepended to `LD_LIBRARY_PATH` for headless Chrome; on the dev machine that is `~/.local/share/hyperframes-syslibs/usr/lib/x86_64-linux-gnu`.
+- `chromiumLibPath` (or env `STUDIO_CHROMIUM_LIBS`) is prepended to `LD_LIBRARY_PATH` for headless Chrome, for machines where its system libraries cannot be installed (see `apps/worker/README.md`).
 
 Composition props (`ShortProps`): `{ spec, assets: Record<assetId, url>, audio: Record<lineId, { url, durationMs }> }`. `calculateMetadata` sets size, fps and length from `buildTimeline(spec, { lineDurationsMs })`, so a voiced video is as long as its clips. Each clip plays from its line's first frame (`<Audio>` from `@remotion/media`); lines without a clip are silent and timed by reading pace.
 
