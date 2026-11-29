@@ -8,7 +8,7 @@ Kanban pipeline for short videos. `PLAN.md` holds the design and its reasons; `D
 - Pipeline rules live once, in `apps/web/src/server/core/*` (stage checks, moves, job queue, media). Pages, server actions, `/mcp` tools and `/api/worker` routes all call these services; a rule added only in a UI component or a tool is a bug.
 - `packages/contracts` is the wire protocol between app and PC worker. Changing a schema there is a protocol change: bump `PROTOCOL_VERSION` and update both sides.
 - `packages/video-spec` and `packages/formats` run on Cloudflare Workers too: Web APIs only (`crypto.subtle`, no `node:` imports, no React).
-- `packages/renderer-remotion` is Node-only and imported by the worker alone. The web app shows renders as files; it never imports Remotion.
+- `packages/renderer-remotion` has two entries. `.` (the render adapter) is Node-only and imported by the worker alone. `./compositions` is browser-safe: the web app imports it, with `@remotion/player`, only in client components loaded through `next/dynamic` with `ssr: false`, so Remotion never enters the Cloudflare Worker bundle. Server code never imports either.
 - A new video format is a folder in `packages/formats/src/<id>/` plus its compositions in `packages/renderer-remotion/src/remotion/formats/<id>/`; `packages/formats/README.md` has the steps.
 
 ## Gotchas

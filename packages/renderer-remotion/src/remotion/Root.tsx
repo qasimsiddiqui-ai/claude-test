@@ -1,8 +1,8 @@
 import React from "react";
 import { Composition, staticFile, type CalculateMetadataFunction } from "remotion";
-import { buildTimeline } from "@studio/video-spec";
 import { getFormat } from "@studio/formats";
-import { lineDurations, type ShortProps } from "./props";
+import { shortMetadata } from "./compositions";
+import type { ShortProps } from "./props";
 import { Short } from "./Short";
 
 export { COMPOSITION_ID_CONST as COMPOSITION_ID } from "../composition-id";
@@ -10,15 +10,7 @@ import { COMPOSITION_ID_CONST as COMPOSITION_ID } from "../composition-id";
 
 // Size, frame rate and length all come from the spec; the length from the
 // timeline, so it follows the audio clip lengths when there are clips.
-export const calculateMetadata: CalculateMetadataFunction<ShortProps> = ({ props }) => {
-  const t = buildTimeline(props.spec, { lineDurationsMs: lineDurations(props.audio) });
-  return {
-    durationInFrames: Math.max(1, t.totalFrames),
-    fps: t.fps,
-    width: props.spec.meta.width ?? 1080,
-    height: props.spec.meta.height ?? 1920,
-  };
-};
+export const calculateMetadata: CalculateMetadataFunction<ShortProps> = ({ props }) => shortMetadata(props);
 
 // Studio only: the fixture images (packages/renderer-remotion/fixtures, set as
 // the public dir in remotion.config.ts) under the asset ids the examples use.

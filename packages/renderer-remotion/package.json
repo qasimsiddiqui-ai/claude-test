@@ -3,25 +3,35 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Remotion compositions for every format and the adapter that implements the Renderer interface. Node only: never imported by the web app",
-  "exports": { ".": "./src/index.ts" },
+  "description": "Remotion compositions for every format and the adapter that implements the Renderer interface. The adapter (\".\") is Node only; \"./compositions\" is browser-safe and used by the web app's preview player",
+  "exports": {
+    ".": "./src/index.ts",
+    "./compositions": "./src/remotion/compositions.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p .",
     "studio": "remotion studio src/remotion/index.ts",
     "lint": "tsc -p ."
   },
   "dependencies": {
-    "@studio/video-spec": "*",
-    "@studio/formats": "*",
-    "remotion": "4.0.547",
+    "@react-three/fiber": "^9.8.2",
     "@remotion/bundler": "4.0.547",
-    "@remotion/renderer": "4.0.547",
+    "@remotion/captions": "4.0.547",
     "@remotion/cli": "4.0.547",
     "@remotion/google-fonts": "4.0.547",
-    "@remotion/captions": "4.0.547",
     "@remotion/media": "4.0.547",
+    "@remotion/renderer": "4.0.547",
+    "@remotion/three": "4.0.547",
+    "@studio/formats": "*",
+    "@studio/video-spec": "*",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "remotion": "4.0.547",
+    "three": "^0.187.0"
   },
-  "devDependencies": { "@types/react": "19.3.0", "@types/react-dom": "19.3.0" }
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "^0.187.0"
+  }
 }
