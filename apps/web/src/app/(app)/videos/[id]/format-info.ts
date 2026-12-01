@@ -3,21 +3,12 @@
 
 import "server-only";
 import { formatJsonSchema, getFormat } from "@studio/formats";
+import { fieldsOf, type JsonSchema } from "@/components/video/script/schema-fields";
 import type { FormatInfo, SceneTypeInfo } from "@/components/video/types";
 
-type JsonSchema = {
-  type?: string;
-  const?: unknown;
-  enum?: unknown[];
-  description?: string;
-  properties?: Record<string, JsonSchema>;
-  required?: string[];
-  items?: JsonSchema;
-  oneOf?: JsonSchema[];
-  anyOf?: JsonSchema[];
-};
-
 const SHARED = new Set(["id", "type", "lines"]);
+/** Meta fields left out of the settings form (still in its JSON): size and frame rate are fixed per format, the voice is chosen on the Audio tab. */
+const META_HIDDEN = new Set(["width", "height", "fps", "voice"]);
 
 function scenesOf(spec: unknown): Record<string, unknown>[] {
   const scenes = (spec as { scenes?: unknown })?.scenes;
@@ -31,10 +22,12 @@ export function formatInfo(id: string, version: number, title: string): FormatIn
   const samples = [...scenesOf(starter), ...scenesOf(f.example)];
 
   let variants: JsonSchema[] = [];
+  let meta: JsonSchema | undefined;
   try {
     const schema = formatJsonSchema(f.id, f.version) as JsonSchema;
-    const items = schema.properties?.scenes?.items;
+    const items = schema.properties?.scenes?.items || undefined;
     variants = items?.oneOf ?? items?.anyOf ?? (items ? [items] : []);
+    meta = schema.properties?.meta;
   } catch {
     variants = [];
   }
@@ -43,13 +36,9 @@ export function formatInfo(id: string, version: number, title: string): FormatIn
     .map((v): SceneTypeInfo | null => {
       const type = v.properties?.type?.const;
       if (typeof type !== "string") return null;
-      const cueSchema = v.properties?.lines?.items?.properties?.cue;
+      const cueSchema = (v.properties?.lines?.items || undefined)?.properties?.cue;
       const cues = Array.isArray(cueSchema?.enum) ? cueSchema.enum.map(String) : null;
-      const required = new Set(v.required ?? []);
-      const fields = Object.entries(v.properties ?? {})
-        .filter(([name]) => !SHARED.has(name))
-        .map(([name, p]) => ({ name, description: p.description ?? null, required: required.has(name) }))
-        .sort((a, b) => Number(b.required) - Number(a.required));
+      const fields = fieldsOf(v, SHARED);
       const sample = samples.find((s) => s.type === type);
       const template: Record<string, unknown> = sample
         ? structuredClone(sample)
@@ -69,5 +58,6 @@ export function formatInfo(id: string, version: number, title: string): FormatIn
     example: f.example,
     starter,
     sceneTypes,
+    metaFields: fieldsOf(meta, META_HIDDEN),
   };
 }

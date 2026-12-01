@@ -3,6 +3,8 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { STAGES, STAGE_LABELS, type Stage } from "@studio/contracts";
+import { moveVideoToAction } from "@/server/actions/video";
 import type { Detail, Issue, PageStatic } from "./types";
 
 type Result = { ok: true } | { ok: false; error: string; issues?: Issue[]; blockedAt?: string };
@@ -17,8 +19,21 @@ type VideoCtx = PageStatic & {
   /** Names of actions in flight, for pending states. */
   pending: Set<string>;
   track: <T>(key: string, p: Promise<T>) => Promise<T>;
-  /** Switch the page to a tab (used by issue links and the stepper). */
+  /** The stage tab being viewed. */
+  tab: Stage;
+  /** Switch the page to a tab (used by issue links and the stage navigation). */
   setTab: (tab: string) => void;
+  /** Move the card to the next stage; shared by the header button and the tab's status block. */
+  move: MoveState;
+};
+
+type MoveState = {
+  next: Stage | null;
+  moving: boolean;
+  /** Why the last move was refused, until dismissed. */
+  blocked: { at: Stage; issues: Issue[] } | null;
+  moveNext: () => Promise<void>;
+  dismiss: () => void;
 };
 
 const Ctx = createContext<VideoCtx | null>(null);
@@ -38,11 +53,13 @@ export function hasActiveJob(d: Detail) {
 export function VideoProvider({
   initial,
   statics,
+  tab,
   setTab,
   children,
 }: {
   initial: Detail;
   statics: PageStatic;
+  tab: Stage;
   setTab: (tab: string) => void;
   children: React.ReactNode;
 }) {
@@ -101,6 +118,8 @@ export function VideoProvider({
     [refresh],
   );
 
+  const move = useMoveNext(query.data, statics.videoId, run);
+
   const value: VideoCtx = {
     ...statics,
     data: query.data,
@@ -110,9 +129,36 @@ export function VideoProvider({
     run,
     pending,
     track,
+    tab,
     setTab,
+    move,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+function useMoveNext(data: Detail, videoId: string, run: VideoCtx["run"]): MoveState {
+  const stage = data.video.stage;
+  const next = (STAGES[STAGES.indexOf(stage) + 1] as Stage | undefined) ?? null;
+  const [moving, setMoving] = useState(false);
+  const [blocked, setBlocked] = useState<MoveState["blocked"]>(null);
+
+  const moveNext = useCallback(async () => {
+    if (!next) return;
+    setMoving(true);
+    setBlocked(null);
+    const r = await run(() => moveVideoToAction(videoId, next), {
+      quiet: true,
+      success: (res) => `Moved to ${STAGE_LABELS[next]}${res.queued ? `; ${res.queued} job${res.queued > 1 ? "s" : ""} queued for the PC` : ""}.`,
+    });
+    setMoving(false);
+    if (!r.ok) {
+      if (r.issues?.length) setBlocked({ at: (r.blockedAt as Stage) ?? stage, issues: r.issues });
+      else setBlocked({ at: stage, issues: [{ severity: "error", code: "move", message: r.error }] });
+    }
+  }, [next, run, videoId, stage]);
+
+  const dismiss = useCallback(() => setBlocked(null), []);
+  return { next, moving, blocked, moveNext, dismiss };
 }
 
 // ---------------------------------------------------------------------------

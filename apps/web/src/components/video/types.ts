@@ -18,7 +18,34 @@ export type DetailCheck = Detail["checks"][number];
 
 export type { Issue };
 
-export type SceneField = { name: string; description: string | null; required: boolean };
+/** How the script editor draws a field, derived from the format's JSON schema (see script/schema-fields.ts). */
+export type FieldType =
+  | { kind: "text"; multiline: boolean; maxLength: number | null }
+  | { kind: "number"; integer: boolean; min: number | null; max: number | null }
+  | { kind: "boolean" }
+  | { kind: "enum"; options: string[] }
+  /** "asset:<id>" of one of the video's images. */
+  | { kind: "asset" }
+  /** "#rrggbb" */
+  | { kind: "color" }
+  /** Array of strings. */
+  | { kind: "texts"; min: number | null; max: number | null }
+  /** Array or fixed tuple of numbers. */
+  | { kind: "numbers"; min: number | null; max: number | null }
+  | { kind: "object"; fields: SceneField[] }
+  /** Array of objects whose fields are all simple inputs. */
+  | { kind: "list"; fields: SceneField[]; min: number | null; max: number | null }
+  /** Anything the form cannot express: edited as JSON. */
+  | { kind: "json" };
+
+export type SceneField = {
+  name: string;
+  description: string | null;
+  required: boolean;
+  type: FieldType;
+  /** The schema's default for a primitive field, shown as a placeholder. */
+  default?: string | number | boolean;
+};
 
 export type SceneTypeInfo = {
   type: string;
@@ -41,6 +68,8 @@ export type FormatInfo = {
   example: unknown;
   starter: unknown;
   sceneTypes: SceneTypeInfo[];
+  /** Fields of `meta` (video settings) the form shows. */
+  metaFields: SceneField[];
 };
 
 export type VoiceOption = { provider: string; id: string; name: string; language?: string };

@@ -40,5 +40,6 @@ export const RemotionRoot: React.FC = () => (
     />
     <Composition id="Versus-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("versus")} calculateMetadata={calculateMetadata} />
     <Composition id="Listicle-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("listicle")} calculateMetadata={calculateMetadata} />
+    <Composition id="Explainer3d-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("explainer3d")} calculateMetadata={calculateMetadata} />
   </>
 );

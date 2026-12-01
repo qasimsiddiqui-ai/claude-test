@@ -201,6 +201,8 @@ export const comments = sqliteTable(
     authorId: text("author_id").notNull(),
     body: text("body").notNull(),
     viaClaude: integer("via_claude", { mode: "boolean" }).notNull().default(false),
+    /** The stage tab the comment was written on, if any. */
+    stage: text("stage"),
     createdAt: createdAt(),
   },
   (t) => [index("comments_video_idx").on(t.workspaceId, t.videoId, t.createdAt)],

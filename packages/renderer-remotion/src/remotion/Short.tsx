@@ -1,12 +1,13 @@
 import React, { useMemo } from "react";
 import { AbsoluteFill } from "remotion";
 import { buildTimeline } from "@studio/video-spec";
-import type { listicleFormat, newsFormat, versusFormat } from "@studio/formats";
+import type { explainer3dFormat, listicleFormat, newsFormat, versusFormat } from "@studio/formats";
 import { lineDurations, type ShortProps } from "./props";
 import { AssetsProvider } from "./shared/assets";
 import { AudioTrack } from "./shared/AudioTrack";
 import { BODY } from "./shared/fonts";
 import { toSceneTimeline } from "./shared/timeline";
+import { Explainer3dShort } from "./formats/explainer3d/Explainer3dShort";
 import { ListicleShort } from "./formats/listicle/ListicleShort";
 import { NewsShort } from "./formats/news/NewsShort";
 import { VersusShort } from "./formats/versus/VersusShort";
@@ -30,6 +31,9 @@ export const Short: React.FC<ShortProps> = ({ spec, assets, audio }) => {
       break;
     case "listicle":
       body = <ListicleShort content={spec as listicleFormat.ListicleSpec} timeline={scenes as never} />;
+      break;
+    case "explainer3d":
+      body = <Explainer3dShort content={spec as explainer3dFormat.Explainer3dSpec} timeline={scenes as never} />;
       break;
     default:
       body = (

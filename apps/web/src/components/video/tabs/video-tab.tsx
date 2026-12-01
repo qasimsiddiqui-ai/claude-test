@@ -212,7 +212,7 @@ function RenderLog({ jobs }: { jobs: DetailJob[] }) {
                     </TableCell>
                     <TableCell className="align-top">
                       <Badge variant="outline" className={style.className}>
-                        {j.status === "cancelled" ? "Cancelled" : style.label}
+                        {j.status === "cancelled" ? "Cancelled" : j.status === "done" ? "Finished" : style.label}
                       </Badge>
                     </TableCell>
                     <TableCell className="align-top">

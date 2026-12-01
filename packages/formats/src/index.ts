@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { assetRefs, EnvelopeSchema, ensureIds, type Issue, type TimelineOptions, type VideoSpec } from "@studio/video-spec";
 import { checkSubtitles } from "@studio/video-spec";
+import { explainer3d } from "./explainer3d";
 import { listicle } from "./listicle";
 import { news } from "./news";
 import type { AnyFormatDefinition, FormatDefinition } from "./types";
@@ -12,11 +13,12 @@ export type { FormatDefinition } from "./types";
 export * as newsFormat from "./news";
 export * as versusFormat from "./versus";
 export * as listicleFormat from "./listicle";
+export * as explainer3dFormat from "./explainer3d";
 export { migrateLegacyContent, defaultImageMap, isLegacyContent, type MigrateOptions } from "./legacy/migrate";
 export { AssetRefSchema, ImageSchema, type Image } from "./shared/schema";
 
 /** Every format version. Add a new format or version here (and only here). */
-const ALL: AnyFormatDefinition[] = [news, versus, listicle];
+const ALL: AnyFormatDefinition[] = [news, versus, listicle, explainer3d];
 
 /** Latest version of each format. */
 export function listFormats(): FormatDefinition[] {

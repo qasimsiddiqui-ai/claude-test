@@ -2,7 +2,7 @@
 
 The registry of video formats. A format is one folder: its Zod schema (the full spec of that format), a writing guide for Claude, its checks and a complete example. Runtime-light: safe for Cloudflare Workers.
 
-Formats: `news` v1 (news explainer), `versus` v1 (two contenders, rounds, verdict), `listicle` v1 ("top N" countdown).
+Formats: `news` v1 (news explainer), `versus` v1 (two contenders, rounds, verdict), `listicle` v1 ("top N" countdown), `explainer3d` v1 (3D explainer: extruded-type hook, images on lit 3D cards, exploded layer stacks, 3D column charts, a globe with a pin and an orbit). The 3D format is drawn with WebGL, so its render machine needs a working Chromium GL backend (see `packages/renderer-remotion/README.md`, "WebGL"); its spec is plain data like the others.
 
 ## Public API
 
@@ -14,7 +14,7 @@ validateSpec(input, { lineDurationsMs?, fillIds? }): { ok; spec?; issues: Issue[
 formatJsonSchema(id, version?): object            // JSON Schema (input shape) for MCP and generated forms
 imageRefs(spec): string[]                         // asset ids of every image used
 migrateLegacyContent(json, { imageMap?, ids? }): VideoSpec   // old shorts-remotion content/*.json -> v1 spec
-newsFormat, versusFormat, listicleFormat          // namespaces: schemas, scene types, examples, checks
+newsFormat, versusFormat, listicleFormat, explainer3dFormat   // namespaces: schemas, scene types, examples, checks
 AssetRefSchema, ImageSchema, type Image
 ```
 

@@ -51,6 +51,19 @@ Without `fonts-noto-color-emoji`, emoji in a script render as empty boxes.
 
 If you cannot install the libraries system-wide (no sudo), unpack them into a folder and point `CHROMIUM_LIB_PATH` at it. The worker prepends it to `LD_LIBRARY_PATH` before it starts Chrome.
 
+### WebGL for the 3D format (`CHROMIUM_GL`)
+
+The 3D explainer format (`explainer3d`) draws its scenes with WebGL in Remotion's headless Chrome. `CHROMIUM_GL` picks Chrome's OpenGL backend:
+
+| Value | Use it on |
+| --- | --- |
+| empty / `angle` (default) | A Linux or Windows PC with a GPU and working drivers: WebGL runs on the GPU through ANGLE. |
+| `swangle` | A machine without a GPU (VM, server, CI): SwiftShader, Chrome's software WebGL, through ANGLE. Works everywhere; 3D scenes render several times slower. |
+| `egl`, `angle-egl`, `vulkan` | Linux GPU machines where `angle` fails (try `angle-egl`, then `egl`). |
+| `swiftshader` | Older software path; prefer `swangle`. |
+
+The worker hands the value to the renderer as `STUDIO_CHROMIUM_GL`. The other formats are 2D and render with any backend. To check a backend, render the example's stills: `npx tsx packages/renderer-remotion/scripts/render-example.ts explainer3d --gl angle --frames 40` and look at the PNG in `packages/renderer-remotion/out/explainer3d/`. If WebGL cannot start, the render fails with `THREE.WebGLRenderer: Error creating WebGL context` (that is what `angle` does on a machine without a GPU).
+
 ### Windows
 
 1. Install Node 22 from nodejs.org.
@@ -124,6 +137,35 @@ Run the service as your own user (`nssm set ShortsWorker ObjectName .\you passwo
 
 Create a task with the trigger **At log on**, action **Start a program**, program `C:\Program Files\nodejs\npx.cmd`, arguments `tsx apps/worker/src/main.ts`, and start in `C:\shorts-studio`. Tick **Run only when user is logged on** so it runs in your session with GPU access. Task Scheduler stops tasks hard, without Ctrl+C. A job cut off that way returns to the queue when its 2-minute lease runs out.
 
+## Tweak a video in Remotion Studio
+
+Any machine with this repository and `npm install` done can open one video from the app in Remotion Studio, play it with its real images and voice clips, change the script there and send the change back. No worker key and no GPU are needed.
+
+```bash
+# In apps/worker/.env or the environment:
+#   STUDIO_URL=https://studio.example.com
+#   STUDIO_MCP_KEY=ss_...      # personal key: Settings → Connect Claude → Personal key → Create personal key
+npm run studio -- 8           # the video's number (or "#8", or its vid_ id); same as npm run studio -w worker -- 8
+```
+
+1. **Pull.** It reads the video through the MCP tool `get_preview_props` (the spec, plus signed links to every image of the video and each line's up-to-date clip), downloads the files into the worker's cache (`CACHE_DIR`, default `~/.cache/shorts-studio`) and writes a small Remotion project in `apps/worker/.studio-sessions/<number>/` (git-ignored).
+2. **Studio.** It starts Remotion Studio on that project (port 3100 or the next free one) and opens the browser. The first start bundles the compositions, which takes a minute.
+3. **Edit.** Select the composition and use the **Default Props** panel on the right. It is a form generated from the format's schema: scene and line text, titles, details, facts, `image.src` (any `asset:` id the command lists when it starts), focus, zoom, theme colours. Studio saves a field when it loses focus. Lines without an up-to-date clip play silent, timed by reading pace; new images and new voice clips still come from the app.
+4. **Push.** Each save is sent to the app with `save_script`, so it is validated against the format and shows in the activity log under your name. The terminal shows what changed, or why the app refused it.
+
+```
+10:36:21 PM ✓ Saved → pushed to the app as #8 (1 change)
+    scenes[1].title: "Three *modules*" → "Three *big* modules"
+    Saved the script on #8 (0 error(s), 0 warning(s)). …
+```
+
+- **Refused by the app** (for example a title over its length limit): the edit stays in Studio and nothing is saved. Fix the field and save again. `--allow-errors` saves a draft that breaks the format's rules, as the app's editor can; schema errors are always refused.
+- **Changed in the app meanwhile** (someone else saved the script after you pulled): the push is refused and the terminal lists what changed there. Type `force` and Enter to overwrite it with your version, or press Ctrl+C and start again from the app's version. `--force` overwrites without asking for the whole session.
+- **Ctrl+C** pushes the last saved edit, then stops Studio. An edit that could not be pushed is written to `unpushed-<time>.json` in the session folder; `npm run studio -- 8 --resume` reopens it (add `--force` to overwrite a newer app version). Nothing you saved in Studio is dropped silently.
+- Other options: `--port <n>`, `--no-open`, `--verbose` (Studio's own log), `--env-file <path>`. `npm run studio -- --help` lists them.
+
+Remotion is free for individuals and for companies of up to three people; larger teams need a company licence (see [remotion.dev/license](https://www.remotion.dev/license)).
+
 ## Troubleshooting
 
 | Symptom | Cause / fix |
@@ -136,6 +178,7 @@ Create a task with the trigger **At log on**, action **Start a program**, progra
 | `voice provider "chatterbox" is not available on this worker` | The app asked for a different engine than the server runs. Change `TTS_ENGINE`, or the voice in the app. |
 | `renderer failed to load` | Remotion is missing or broken. Run `npm install` at the root. The worker keeps doing `tts` only. |
 | Render fails with `error while loading shared libraries` | Chrome's system libraries are missing. Install them (see above) or set `CHROMIUM_LIB_PATH`. |
+| `explainer3d` render fails with `Error creating WebGL context` | WebGL did not start in headless Chrome. On a PC without a GPU set `CHROMIUM_GL=swangle`; with a GPU try `angle-egl` or `egl` (see above). |
 | `spawn ffmpeg ENOENT` | Install ffmpeg or set `FFMPEG_PATH` / `FFPROBE_PATH`. |
 | Disk filling up | Downloads accumulate in `CACHE_DIR/files`. Deleting that folder is safe while the worker is stopped. |
 | Need more detail | Set `LOG_LEVEL=debug`. |

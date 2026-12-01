@@ -18,6 +18,7 @@
     "test": "vitest run",
     "lint": "npm run lint --workspaces --if-present",
     "worker": "npm run start -w worker",
+    "studio": "tsx apps/worker/src/studio/main.ts",
     "db:generate": "npm run db:generate -w @studio/db",
     "db:migrate:local": "npm run db:migrate:local -w web",
     "db:migrate:remote": "npm run db:migrate:remote -w web",

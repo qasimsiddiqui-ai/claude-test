@@ -8,13 +8,15 @@
     "start": "tsx src/main.ts",
     "dev": "tsx watch src/main.ts",
     "check": "tsx src/main.ts --check",
+    "studio": "tsx src/studio/main.ts",
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@remotion/codemods": "4.0.547",
     "@studio/contracts": "*",
-    "@studio/video-spec": "*",
     "@studio/formats": "*",
     "@studio/renderer-remotion": "*",
+    "@studio/video-spec": "*",
     "zod": "4.6.7"
   }
 }

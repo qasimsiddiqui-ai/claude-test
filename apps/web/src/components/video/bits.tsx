@@ -61,13 +61,14 @@ export function IssueIcon({ severity, className }: { severity: Issue["severity"]
   );
 }
 
-export function IssueList({ issues, className }: { issues: Issue[]; className?: string }) {
+/** Issues with their severity icon; `muted` lists them as plain notes (for stages the card has not reached). */
+export function IssueList({ issues, className, muted }: { issues: Issue[]; className?: string; muted?: boolean }) {
   if (!issues.length) return null;
   return (
-    <ul className={cn("space-y-1.5", className)}>
+    <ul className={cn("space-y-1.5", muted && "text-muted-foreground", className)}>
       {issues.map((i, n) => (
         <li key={n} className="flex gap-2 text-sm">
-          <IssueIcon severity={i.severity} className="mt-0.5" />
+          {muted ? <span className="mt-2 size-1 shrink-0 rounded-full bg-muted-foreground/60" aria-hidden /> : <IssueIcon severity={i.severity} className="mt-0.5" />}
           <span className="min-w-0 break-words">{i.message}</span>
         </li>
       ))}

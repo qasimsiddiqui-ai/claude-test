@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { STAGES, STAGE_LABELS, type Stage } from "@studio/contracts";
+import { STAGE_LABELS } from "@studio/contracts";
 import {
   ArchiveIcon,
   ArrowLeftIcon,
@@ -33,40 +33,22 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { stageStatusStyle } from "@/lib/stage-style";
-import { archiveVideoAction, moveVideoToAction, updateIdeaAction } from "@/server/actions/video";
+import { stageStatusLabel, stageStatusStyle } from "@/lib/stage-style";
+import { archiveVideoAction, updateIdeaAction } from "@/server/actions/video";
 import { initials, IssueList, TimeAgo } from "./bits";
-import type { Issue } from "./types";
+import { DiscussionToggle } from "./sidebar";
 import { useVideo } from "./video-context";
 
 export function VideoHeader() {
-  const { data, videoId, run, format, archived } = useVideo();
+  const { data, videoId, run, format, archived, move } = useVideo();
   const v = data.video;
   const router = useRouter();
-  const stageIdx = STAGES.indexOf(v.stage);
-  const next = STAGES[stageIdx + 1] as Stage | undefined;
-  const style = stageStatusStyle(v.stageStatus);
-  const [moving, setMoving] = useState(false);
-  const [blocked, setBlocked] = useState<{ at: Stage; issues: Issue[] } | null>(null);
+  const { next, moving, blocked, moveNext, dismiss } = move;
+  const approved = Boolean(v.approvedAt);
+  const style = stageStatusStyle(approved ? "done" : v.stageStatus);
   const [archiveOpen, setArchiveOpen] = useState(false);
-
-  async function moveNext() {
-    if (!next) return;
-    setMoving(true);
-    setBlocked(null);
-    const r = await run(() => moveVideoToAction(videoId, next), {
-      quiet: true,
-      success: (res) => `Moved to ${STAGE_LABELS[next]}${res.queued ? `; ${res.queued} job${res.queued > 1 ? "s" : ""} queued for the PC` : ""}.`,
-    });
-    setMoving(false);
-    if (!r.ok) {
-      if (r.issues?.length) setBlocked({ at: (r.blockedAt as Stage) ?? v.stage, issues: r.issues });
-      else setBlocked({ at: v.stage, issues: [{ severity: "error", code: "move", message: r.error }] });
-    }
-  }
 
   return (
     <header className="flex flex-col gap-4">
@@ -78,26 +60,21 @@ export function VideoHeader() {
         <span className="font-mono text-xs tabular-nums">#{v.number}</span>
         <Badge variant="outline">{format ? format.name : `${v.formatId} v${v.formatVersion}`}</Badge>
         <Badge variant="outline" className={style.className}>
-          <span className={cn("size-1.5 rounded-full", style.dotClassName)} aria-hidden />
-          {STAGE_LABELS[v.stage]} · {style.label}
+          {approved ? <CircleCheckBigIcon data-icon="inline-start" /> : <span className={cn("size-1.5 rounded-full", style.dotClassName)} aria-hidden />}
+          {STAGE_LABELS[v.stage]} · {stageStatusLabel(v.stageStatus, approved)}
         </Badge>
-        {v.approvedAt ? (
-          <Badge className="bg-emerald-600 text-white dark:bg-emerald-500">
-            <CircleCheckBigIcon data-icon="inline-start" />
-            Approved
-          </Badge>
-        ) : null}
         <span className="hidden text-xs sm:inline">
           In {STAGE_LABELS[v.stage]} since <TimeAgo iso={v.stageEnteredAt} />
         </span>
       </div>
 
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+      <div className="flex flex-col gap-3 @4xl/main:flex-row @4xl/main:items-start @4xl/main:justify-between">
         <TitleEditor />
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <AssigneePicker className="min-w-0 flex-1 sm:min-w-40 sm:flex-none" />
-          {next && !v.approvedAt ? (
-            <Button onClick={moveNext} disabled={moving || archived}>
+          <DiscussionToggle />
+          {next && !approved ? (
+            <Button onClick={() => void moveNext()} disabled={moving || archived}>
               {moving ? <Spinner data-icon="inline-start" /> : null}
               <span className="hidden sm:inline">Move to</span>
               <span className="sm:hidden">Next:</span> {STAGE_LABELS[next]}
@@ -118,8 +95,6 @@ export function VideoHeader() {
         </div>
       </div>
 
-      <StageStepper />
-
       {blocked ? (
         <Alert variant="destructive" className="pr-10">
           <CircleAlertIcon />
@@ -127,7 +102,7 @@ export function VideoHeader() {
           <AlertDescription>
             <IssueList issues={blocked.issues} className="mt-1.5 text-foreground" />
           </AlertDescription>
-          <Button variant="ghost" size="icon-xs" className="absolute top-2 right-2" aria-label="Dismiss" onClick={() => setBlocked(null)}>
+          <Button variant="ghost" size="icon-xs" className="absolute top-2 right-2" aria-label="Dismiss" onClick={dismiss}>
             <XIcon />
           </Button>
         </Alert>
@@ -273,108 +248,5 @@ export function AssigneePicker({ className }: { className?: string }) {
         ))}
       </SelectContent>
     </Select>
-  );
-}
-
-function StageStepper() {
-  const { data, setTab } = useVideo();
-  const current = STAGES.indexOf(data.video.stage);
-  const nav = useRef<HTMLElement>(null);
-  // On narrow screens the stepper scrolls: keep the current stage in view.
-  useEffect(() => {
-    const el = nav.current?.querySelector<HTMLElement>("[aria-current=step]");
-    if (el && nav.current && nav.current.scrollWidth > nav.current.clientWidth) {
-      nav.current.scrollLeft = el.offsetLeft - nav.current.clientWidth / 2 + el.clientWidth / 2;
-    }
-  }, [current]);
-  return (
-    <nav ref={nav} aria-label="Pipeline" className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-      <ol className="flex min-w-max items-center gap-1 md:min-w-0">
-        {STAGES.map((s, i) => {
-          const check = data.checks[i];
-          const isCurrent = i === current;
-          const isPast = i < current || (isCurrent && Boolean(data.video.approvedAt));
-          const openIssues = check?.issues.length ?? 0;
-          const statusStyle = stageStatusStyle(data.video.stageStatus);
-          return (
-            <li key={s} className="flex shrink-0 items-center gap-1 md:min-w-0 md:flex-1 md:shrink">
-              <div
-                className={cn(
-                  "flex w-full min-w-0 items-center gap-1 rounded-lg border py-1 pr-1 pl-1 transition-colors",
-                  isCurrent ? "border-primary/40 bg-primary/5 shadow-xs" : "border-transparent",
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => setTab(s)}
-                  aria-current={isCurrent ? "step" : undefined}
-                  className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  <span
-                    className={cn(
-                      "flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-medium tabular-nums",
-                      isPast && "border-transparent bg-primary text-primary-foreground",
-                      isCurrent && !isPast && "border-primary text-primary",
-                      !isPast && !isCurrent && "text-muted-foreground",
-                    )}
-                  >
-                    {isPast ? <CheckIcon className="size-3" /> : i + 1}
-                  </span>
-                  <span className="min-w-0">
-                    <span className={cn("block truncate font-medium", !isCurrent && !isPast && "text-muted-foreground")}>{STAGE_LABELS[s]}</span>
-                    {isCurrent ? (
-                      <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                        <span className={cn("size-1.5 rounded-full", statusStyle.dotClassName)} aria-hidden />
-                        {data.video.approvedAt ? "Approved" : statusStyle.label}
-                      </span>
-                    ) : null}
-                  </span>
-                </button>
-                {check ? <CheckIndicator stage={s} ok={check.ok} issues={check.issues} count={openIssues} future={i > current} /> : null}
-              </div>
-              {i < STAGES.length - 1 ? <span className="hidden h-px w-2 shrink-0 bg-border lg:block" aria-hidden /> : null}
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-}
-
-function CheckIndicator({ stage, ok, issues, count, future }: { stage: Stage; ok: boolean; issues: Issue[]; count: number; future: boolean }) {
-  const { setTab } = useVideo();
-  if (ok) {
-    return (
-      <span
-        className={cn(
-          "flex size-6 shrink-0 items-center justify-center",
-          future ? "text-muted-foreground/60" : "text-emerald-600 dark:text-emerald-400",
-        )} title={`${STAGE_LABELS[stage]} check passes`}>
-        <CheckIcon className="size-3.5" aria-label={`${STAGE_LABELS[stage]} check passes`} />
-      </span>
-    );
-  }
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <button
-            type="button"
-            className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-muted px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground outline-none hover:bg-muted-foreground/15 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-            aria-label={`${count} open issue${count === 1 ? "" : "s"} in ${STAGE_LABELS[stage]}`}
-          />
-        }
-      >
-        {count}
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-80">
-        <div className="text-sm font-medium">To leave {STAGE_LABELS[stage]}</div>
-        <IssueList issues={issues.slice(0, 8)} />
-        {issues.length > 8 ? <p className="text-xs text-muted-foreground">and {issues.length - 8} more.</p> : null}
-        <Button size="sm" variant="outline" className="self-start" onClick={() => setTab(stage)}>
-          Open {STAGE_LABELS[stage]}
-        </Button>
-      </PopoverContent>
-    </Popover>
   );
 }

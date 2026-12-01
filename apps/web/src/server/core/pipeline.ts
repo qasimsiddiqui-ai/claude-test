@@ -152,11 +152,12 @@ export async function setVoice(ctx: Ctx, videoId: string, voice: { provider: str
   await refreshStageStatus(ctx, video.id);
 }
 
-export async function addComment(ctx: Ctx, videoId: string, body: string) {
+/** A note on the ticket; `stage` tags the stage it is about (the tab it was written on). */
+export async function addComment(ctx: Ctx, videoId: string, body: string, stage?: Stage | null) {
   const video = await getVideoOrThrow(ctx, videoId);
   if (!body.trim()) throw new InputError("Comment is empty.");
-  const c = await ctx.repo.comments.add({ videoId: video.id, authorId: ctx.userId, body: body.trim(), viaClaude: ctx.actor.kind === "claude" });
-  await ctx.repo.events.add(ctx.actor, "comment.added", { commentId: c.id }, video.id);
+  const c = await ctx.repo.comments.add({ videoId: video.id, authorId: ctx.userId, body: body.trim(), viaClaude: ctx.actor.kind === "claude", stage: stage ?? null });
+  await ctx.repo.events.add(ctx.actor, "comment.added", { commentId: c.id, stage: stage ?? null }, video.id);
   return c;
 }
 

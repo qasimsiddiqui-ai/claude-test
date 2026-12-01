@@ -280,3 +280,29 @@ describe("pipeline end to end", () => {
     await updateIdea(ctx, video.id, { assigneeId: "owner" });
   });
 });
+
+describe("comments", () => {
+  it("shows comments from a person and from Claude to anyone who loads the video, oldest first", async () => {
+    const { addComment } = await import("./pipeline");
+    const { videoDetailView } = await import("./views");
+    const video = await createVideo(ctx, { title: "N", formatId: "news" });
+    const claude: Ctx = { ...ctx, actor: { kind: "claude", userId: "owner" } };
+
+    await addComment(ctx, video.id, "  Use the 2024 numbers.  ", "research");
+    await addComment(claude, video.id, "Saved the brief; one fact needs a better source.");
+
+    // What the page's polling (GET /api/videos/[id]) and get_video both read.
+    const view = await videoDetailView(ctx, (await ctx.repo.videos.get(video.id))!);
+    expect(view.comments).toMatchObject([
+      { body: "Use the 2024 numbers.", viaClaude: false, authorName: "owner", stage: "research" },
+      { body: "Saved the brief; one fact needs a better source.", viaClaude: true, authorName: "owner", stage: null },
+    ]);
+    expect(view.events.filter((e) => e.type === "comment.added")).toHaveLength(2);
+  });
+
+  it("refuses an empty comment", async () => {
+    const { addComment } = await import("./pipeline");
+    const video = await createVideo(ctx, { title: "N", formatId: "news" });
+    await expect(addComment(ctx, video.id, "   ")).rejects.toThrow(/empty/);
+  });
+});

@@ -39,3 +39,11 @@ npm run dev          # http://localhost:3000
 npm test             # unit and integration tests
 npm run typecheck
 ```
+
+## Tweak a video in Remotion Studio
+
+```bash
+STUDIO_URL=https://studio.example.com STUDIO_MCP_KEY=ss_... npm run studio -- 8
+```
+
+Opens video #8 in Remotion Studio with its images and voice clips; edits saved in Studio's props panel go back to the app as a new script, under your name. The key is a personal key from Settings → Connect Claude. Details: [apps/worker/README.md](apps/worker/README.md#tweak-a-video-in-remotion-studio).

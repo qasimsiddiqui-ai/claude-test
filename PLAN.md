@@ -124,7 +124,7 @@ The app serves MCP at `https://<your-domain>/mcp` (Streamable HTTP). Sign-in is 
 | `move_video` | Move a card; returns what is missing if the check fails |
 | `queue_job`, `get_job` | Ask for stills, audio or a render; follow progress |
 | `get_stills` | Returns the still images, so Claude can look at the frames and catch clipped text, empty areas or a wrong image before a full render |
-| `add_comment` | Note on the ticket |
+| `add_comment`, `list_comments` | Note on the ticket (optionally tagged with a stage); read every note in full |
 
 Every change made through MCP is written to the activity log with the person and "via Claude", and passes the same permission and validation code as the web UI.
 

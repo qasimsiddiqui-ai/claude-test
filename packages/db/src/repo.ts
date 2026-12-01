@@ -329,7 +329,7 @@ export function workspaceRepo(db: Database, workspaceId: string) {
 
     // ---------------------------------------------------------------- comments
     comments: {
-      async add(input: { videoId: string; authorId: string; body: string; viaClaude?: boolean }) {
+      async add(input: { videoId: string; authorId: string; body: string; viaClaude?: boolean; stage?: string | null }) {
         const [row] = await db
           .insert(comments)
           .values({ id: newId("cmt"), workspaceId: ws, ...input })

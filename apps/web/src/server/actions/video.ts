@@ -331,10 +331,10 @@ export async function archiveVideoAction(videoId: string): Promise<ActionResult>
   });
 }
 
-export async function addCommentAction(videoId: string, body: string): Promise<ActionResult> {
+export async function addCommentAction(videoId: string, body: string, stage?: string | null): Promise<ActionResult> {
   return attempt(async () => {
     const ctx = await requirePageCtx();
-    await addComment(ctx, Id.parse(videoId), z.string().max(10_000).parse(body));
+    await addComment(ctx, Id.parse(videoId), z.string().max(10_000).parse(body), StageSchema.nullish().parse(stage));
     return { ok: true };
   });
 }

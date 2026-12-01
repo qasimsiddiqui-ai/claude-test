@@ -17,10 +17,20 @@ export type WorkerConfig = {
   /** Passed to the renderer; undefined lets it pick. */
   renderConcurrency?: number;
   chromiumLibPath?: string;
+  /** Chromium's OpenGL backend for WebGL (3D formats); undefined lets the renderer pick ("angle"). */
+  chromiumGl?: ChromiumGl;
   logLevel: LogLevel;
   /** Seconds to let the current job finish after SIGINT/SIGTERM before failing it as retryable. */
   shutdownGraceSeconds: number;
 };
+
+/**
+ * Chromium GL backends the renderer accepts (Remotion's chromiumOptions.gl).
+ * Mirrors CHROMIUM_GL_BACKENDS of @studio/renderer-remotion, which the worker
+ * loads lazily and so cannot import here; checked early for a clear config error.
+ */
+export const CHROMIUM_GL_BACKENDS = ["angle", "swangle", "egl", "swiftshader", "vulkan", "angle-egl"] as const;
+export type ChromiumGl = (typeof CHROMIUM_GL_BACKENDS)[number];
 
 export class ConfigError extends Error {}
 
@@ -99,6 +109,11 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
     throw new ConfigError(`LOG_LEVEL must be debug, info, warn or error, got "${logLevel}"`);
   }
 
+  const chromiumGl = (env.CHROMIUM_GL ?? "").trim() || undefined;
+  if (chromiumGl && !(CHROMIUM_GL_BACKENDS as readonly string[]).includes(chromiumGl)) {
+    throw new ConfigError(`CHROMIUM_GL must be one of ${CHROMIUM_GL_BACKENDS.join(", ")}, got "${chromiumGl}"`);
+  }
+
   return {
     studioUrl,
     apiKey,
@@ -109,6 +124,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
     ttsProvider,
     renderConcurrency: positiveInt("RENDER_CONCURRENCY", env.RENDER_CONCURRENCY),
     chromiumLibPath: (env.CHROMIUM_LIB_PATH ?? "").trim() || undefined,
+    chromiumGl: chromiumGl as ChromiumGl | undefined,
     logLevel,
     shutdownGraceSeconds: positiveInt("SHUTDOWN_GRACE_SECONDS", env.SHUTDOWN_GRACE_SECONDS) ?? 60,
   };
@@ -122,6 +138,11 @@ export function applyChromiumLibPath(libPath: string | undefined, env: NodeJS.Pr
   const current = env[key];
   if (current?.split(sep).includes(libPath)) return;
   env[key] = current ? `${libPath}${sep}${current}` : libPath;
+}
+
+/** Hand CHROMIUM_GL to the renderer, which reads STUDIO_CHROMIUM_GL when it starts Chrome. */
+export function applyChromiumGl(gl: ChromiumGl | undefined, env: NodeJS.ProcessEnv = process.env): void {
+  if (gl) env.STUDIO_CHROMIUM_GL = gl;
 }
 
 export function redactedConfig(c: WorkerConfig): Record<string, unknown> {

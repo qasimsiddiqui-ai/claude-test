@@ -13,8 +13,8 @@ const errors = <T extends { severity: string }>(issues: T[]) => issues.filter((i
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 describe("registry", () => {
-  it("lists news, versus and listicle", () => {
-    expect(listFormats().map((f) => f.id).sort()).toEqual(["listicle", "news", "versus"]);
+  it("lists news, versus, listicle and explainer3d", () => {
+    expect(listFormats().map((f) => f.id).sort()).toEqual(["explainer3d", "listicle", "news", "versus"]);
     expect(listAllFormatVersions()).toContainEqual({ id: "news", versions: [1] });
     expect(getFormat("news")?.version).toBe(1);
     expect(getFormat("news", 2)).toBeUndefined();

@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpenIcon,
   BotIcon,
   BracesIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
   CircleCheckIcon,
   FileTextIcon,
   ImagesIcon,
   ListIcon,
   PlusIcon,
   SparklesIcon,
+  TextIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
@@ -26,14 +29,18 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { queueJobAction, saveScriptAction, validateScriptAction } from "@/server/actions/video";
 import { ActiveJob, IssueIcon, Section } from "../bits";
 import { Markdown } from "../markdown";
-import { JsonField } from "../script/json-field";
+import { usePreview, VideoPreview, type Playhead, type PreviewController, type PreviewState } from "../preview";
+import { FieldsForm } from "../script/fields-form";
+import { JsonDisclosure } from "../script/json-field";
 import { changeType, countBySeverity, indexIssues, move, newScene, pathLabel, pretty, toDraft } from "../script/model";
-import { SceneCard } from "../script/scene-card";
+import { ReadView } from "../script/read-view";
+import { SceneCard, type LineClips, type ScenePlayback } from "../script/scene-card";
 import { StageCheck } from "../stage-check";
 import type { DraftScene, DraftSpec, FormatInfo, Issue } from "../types";
 import { useVideo } from "../video-context";
 
 type Validation = { issues: Issue[]; estimatedSeconds: number | null; checking: boolean; failed?: string };
+type Mode = "scenes" | "read" | "json";
 
 export function ScriptTab() {
   const { data, format } = useVideo();
@@ -58,7 +65,7 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
   const [base, setBase] = useState(savedKey);
   const [draft, setDraft] = useState<DraftSpec | null>(() => toDraft(saved));
   const [dirty, setDirty] = useState(false);
-  const [mode, setMode] = useState<"scenes" | "json">("scenes");
+  const [mode, setMode] = useState<Mode>("scenes");
   const [jsonText, setJsonText] = useState("");
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -95,6 +102,15 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
     return () => clearTimeout(t);
   }, [draftKey, videoId]);
 
+  // Live preview of the draft, unsaved edits included.
+  const preview = usePreview(draft);
+  const controller = useRef<PreviewController | null>(null);
+  const [head, setHead] = useState<Playhead>({ frame: 0, sceneId: null, lineId: null, playing: false });
+  const [previewOpen, setPreviewOpen] = useState(true);
+  const lineClips = useLineClips(preview.clips);
+  const timeline = preview.stale ? null : (preview.playable?.timeline ?? null);
+  const seek = useCallback((frame: number, opts?: { play?: boolean }) => controller.current?.seek(frame, opts), []);
+
   const edit = (next: DraftSpec) => {
     setDraft(next);
     setDirty(true);
@@ -114,7 +130,7 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
     edit(d);
   }
 
-  function switchMode(next: "scenes" | "json") {
+  function switchMode(next: Mode) {
     if (next === mode) return;
     if (next === "json") {
       setJsonText(pretty(draft ?? {}));
@@ -122,11 +138,11 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
       setMode("json");
       return;
     }
-    if (jsonError) {
-      toast.error("Fix the JSON first, then switch back to scenes.");
+    if (mode === "json" && jsonError) {
+      toast.error("Fix the JSON first, then switch views.");
       return;
     }
-    setMode("scenes");
+    setMode(next);
   }
 
   async function save(allowErrors = false) {
@@ -150,15 +166,36 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
     }
   }
 
+  // Ctrl/Cmd+S saves (when there is something to save).
+  const saveRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    saveRef.current = () => {
+      if (dirty && !saving) void save(false);
+    };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   async function previewStills() {
     await run(() => queueJobAction(videoId, { type: "stills" }), { success: (r) => r.message });
   }
 
   function focusIssue(i: Issue) {
     if (mode !== "scenes") switchMode("scenes");
-    const target = i.lineId ? document.getElementById(`line-${i.lineId}`) : i.sceneId ? document.getElementById(`scene-${i.sceneId}`) : null;
-    target?.scrollIntoView({ behavior: "smooth", block: "center" });
-    target?.querySelector<HTMLElement>("textarea, input")?.focus({ preventScroll: true });
+    // After a mode switch the cards render on the next frame.
+    requestAnimationFrame(() => {
+      const target = i.lineId ? document.getElementById(`line-${i.lineId}`) : i.sceneId ? document.getElementById(`scene-${i.sceneId}`) : null;
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+      target?.querySelector<HTMLElement>("textarea, input")?.focus({ preventScroll: true });
+    });
   }
 
   if (!draft) {
@@ -195,19 +232,33 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
     );
   }
 
+  const staleHint = errors ? `Fix ${errors} error${errors === 1 ? "" : "s"} to update it.` : undefined;
+  const playback = (sceneId: string): ScenePlayback => ({
+    timing: timeline?.scenes.find((s) => s.sceneId === sceneId) ?? null,
+    fps: timeline?.fps ?? 30,
+    active: head.sceneId === sceneId && (head.playing || head.frame > 0),
+    lineId: head.sceneId === sceneId ? head.lineId : null,
+    playing: head.playing,
+    seek,
+  });
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
       <StageCheck stage="script" />
 
       <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-2 rounded-xl border bg-background/95 px-3 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <ToggleGroup value={[mode]} onValueChange={(v) => v[0] && switchMode(v[0] as "scenes" | "json")} variant="outline" size="sm" aria-label="Editor mode">
-          <ToggleGroupItem value="scenes" aria-label="Scene editor">
+        <ToggleGroup value={[mode]} onValueChange={(v) => v[0] && switchMode(v[0] as Mode)} variant="outline" size="sm" aria-label="Editor view">
+          <ToggleGroupItem value="scenes" aria-label="Scene editor" title="Scenes">
             <ListIcon />
-            Scenes
+            <span className="hidden @5xl:inline">Scenes</span>
           </ToggleGroupItem>
-          <ToggleGroupItem value="json" aria-label="Whole script as JSON">
+          <ToggleGroupItem value="read" aria-label="Read the narration" title="Read">
+            <TextIcon />
+            <span className="hidden @5xl:inline">Read</span>
+          </ToggleGroupItem>
+          <ToggleGroupItem value="json" aria-label="Whole script as JSON" title="JSON">
             <BracesIcon />
-            JSON
+            <span className="hidden @5xl:inline">JSON</span>
           </ToggleGroupItem>
         </ToggleGroup>
         {mode === "scenes" ? (
@@ -218,20 +269,20 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-72">
               <DropdownMenuGroup>
-              <DropdownMenuLabel>Scene type</DropdownMenuLabel>
-              {format.sceneTypes.map((t) => (
-                <DropdownMenuItem key={t.type} onClick={() => setScenes((s) => [...s, newScene(t, t.type)])} className="flex-col items-start gap-0">
-                  <span className="font-medium">{t.type}</span>
-                  {t.description ? <span className="text-xs text-muted-foreground">{t.description}</span> : null}
-                </DropdownMenuItem>
-              ))}
+                <DropdownMenuLabel>Scene type</DropdownMenuLabel>
+                {format.sceneTypes.map((t) => (
+                  <DropdownMenuItem key={t.type} onClick={() => setScenes((s) => [...s, newScene(t, t.type)])} className="flex-col items-start gap-0">
+                    <span className="font-medium">{t.type}</span>
+                    {t.description ? <span className="text-xs text-muted-foreground">{t.description}</span> : null}
+                  </DropdownMenuItem>
+                ))}
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
         <Button variant="ghost" size="sm" onClick={() => setGuideOpen((o) => !o)} aria-expanded={guideOpen}>
           <BookOpenIcon data-icon="inline-start" />
-          Writing guide
+          Guide
         </Button>
         <Button
           variant="ghost"
@@ -241,7 +292,7 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
           title={dirty ? "Save the script first" : errors ? "Fix the errors first" : "Render one still per scene on the PC"}
         >
           <ImagesIcon data-icon="inline-start" />
-          Preview stills
+          Stills
         </Button>
         <div className="ml-auto flex items-center gap-2">
           <ValidationStatus checking={validation.checking} errors={errors} warnings={warnings} failed={validation.failed} />
@@ -260,7 +311,7 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
               Discard
             </Button>
           ) : null}
-          <Button size="sm" onClick={() => save(false)} disabled={saving || !dirty}>
+          <Button size="sm" onClick={() => save(false)} disabled={saving || !dirty} title="Save (Ctrl+S or ⌘S)">
             {saving ? <Spinner data-icon="inline-start" /> : null}
             {dirty ? "Save script" : "Saved"}
           </Button>
@@ -287,81 +338,183 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
 
       <ActiveJob jobs={data.jobs} types={["stills"]} />
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <LengthMeter format={format} seconds={validation.estimatedSeconds} />
-        <IssuesPanel issues={issues} draft={draft} onPick={focusIssue} />
-      </div>
+      <div className="grid items-start gap-4 @2xl:grid-cols-[minmax(0,1fr)_200px] @4xl:grid-cols-[minmax(0,1fr)_280px] @6xl:grid-cols-[minmax(0,1fr)_340px]">
+        <PreviewPanel
+          preview={preview}
+          open={previewOpen}
+          onOpenChange={setPreviewOpen}
+          controller={controller}
+          onPlayhead={setHead}
+          staleHint={staleHint}
+          dirty={dirty}
+        />
 
-      <GuidePanel format={format} open={guideOpen} onOpenChange={setGuideOpen} />
-
-      {mode === "json" ? (
-        <Section title="Whole script as JSON" description="The full spec. Changes apply as soon as the JSON parses; ids keep audio clips attached to their lines.">
-          <Textarea
-            value={jsonText}
-            spellCheck={false}
-            aria-label="Script JSON"
-            aria-invalid={Boolean(jsonError)}
-            className="min-h-[480px] font-mono text-xs leading-relaxed"
-            onChange={(e) => {
-              const t = e.target.value;
-              setJsonText(t);
-              try {
-                const parsed = toDraft(JSON.parse(t));
-                if (!parsed) {
-                  setJsonError('The script needs a "scenes" array.');
-                  return;
-                }
-                setJsonError(null);
-                edit(parsed);
-              } catch (err) {
-                setJsonError((err as Error).message);
-              }
-            }}
-          />
-          {jsonError ? (
-            <p className="mt-1.5 font-mono text-xs text-destructive" role="alert">
-              {jsonError}
-            </p>
-          ) : null}
-        </Section>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {draft.scenes.map((scene, i) => (
-            <SceneCard
-              key={scene.id}
-              scene={scene}
-              index={i}
-              count={draft.scenes.length}
-              sceneTypes={format.sceneTypes}
-              issues={index}
-              onChange={(s) => setScenes((all) => all.map((x) => (x.id === scene.id ? s : x)))}
-              onTypeChange={(type) => setScenes((all) => all.map((x) => (x.id === scene.id ? changeType(x, format.sceneTypes.find((t) => t.type === type), type) : x)))}
-              onMove={(dir) => setScenes((all) => move(all, i, i + dir))}
-              onRemove={() => setScenes((all) => all.filter((x) => x.id !== scene.id))}
-            />
-          ))}
-          <Collapsible className="rounded-xl border bg-card">
-            <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-medium outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50">
-              <BracesIcon className="size-4 text-muted-foreground" />
-              Video settings
-              <span className="text-xs font-normal text-muted-foreground">meta: title, size, frame rate, timing, theme and format fields</span>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <div className="px-4 pb-4">
-                <JsonField label="Video settings (JSON)" value={draft.meta ?? {}} rows={12} onChange={(meta) => edit({ ...draft, meta })} />
-                {index.general.length ? (
-                  <p className="mt-2 text-xs text-muted-foreground">Issues outside scenes are listed in the issues panel above.</p>
-                ) : null}
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <BotIcon className="size-3.5" />
-            Claude can rewrite the script through MCP; your unsaved edits here are kept until you save or discard them.
+        <div className="@container flex min-w-0 flex-col gap-4">
+          <div className="grid items-start gap-4 @2xl:grid-cols-2">
+            <LengthMeter format={format} seconds={validation.estimatedSeconds} />
+            <IssuesPanel issues={issues} draft={draft} onPick={focusIssue} />
           </div>
+
+          <GuidePanel format={format} open={guideOpen} onOpenChange={setGuideOpen} />
+
+          {mode === "json" ? (
+            <Section title="Whole script as JSON" description="The full spec. Changes apply as soon as the JSON parses; ids keep audio clips attached to their lines.">
+              <Textarea
+                value={jsonText}
+                spellCheck={false}
+                aria-label="Script JSON"
+                aria-invalid={Boolean(jsonError)}
+                className="min-h-[480px] font-mono text-xs leading-relaxed"
+                onChange={(e) => {
+                  const t = e.target.value;
+                  setJsonText(t);
+                  try {
+                    const parsed = toDraft(JSON.parse(t));
+                    if (!parsed) {
+                      setJsonError('The script needs a "scenes" array.');
+                      return;
+                    }
+                    setJsonError(null);
+                    edit(parsed);
+                  } catch (err) {
+                    setJsonError((err as Error).message);
+                  }
+                }}
+              />
+              {jsonError ? (
+                <p className="mt-1.5 font-mono text-xs text-destructive" role="alert">
+                  {jsonError}
+                </p>
+              ) : null}
+            </Section>
+          ) : mode === "read" ? (
+            <ReadView draft={draft} timeline={timeline} lineId={head.lineId} playing={head.playing} onPickLine={(f) => seek(f + 1, { play: true })} />
+          ) : (
+            <div className="flex flex-col gap-3">
+              {draft.scenes.map((scene, i) => (
+                <SceneCard
+                  key={scene.id}
+                  scene={scene}
+                  index={i}
+                  count={draft.scenes.length}
+                  sceneTypes={format.sceneTypes}
+                  issues={index}
+                  playback={playback(scene.id)}
+                  clips={lineClips}
+                  onChange={(s) => setScenes((all) => all.map((x) => (x.id === scene.id ? s : x)))}
+                  onTypeChange={(type) => setScenes((all) => all.map((x) => (x.id === scene.id ? changeType(x, format.sceneTypes.find((t) => t.type === type), type) : x)))}
+                  onMove={(dir) => setScenes((all) => move(all, i, i + dir))}
+                  onRemove={() => setScenes((all) => all.filter((x) => x.id !== scene.id))}
+                />
+              ))}
+              <VideoSettings format={format} draft={draft} generalIssues={index.general.length} onChange={(meta) => edit({ ...draft, meta })} />
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <BotIcon className="size-3.5 shrink-0" />
+                Claude can rewrite the script through MCP; your unsaved edits here are kept until you save or discard them.
+              </div>
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
+  );
+}
+
+/**
+ * The live preview. Beside the editor (sticky) when the tab is wide enough;
+ * above it and collapsible when it is not (phones, or a narrow main area).
+ */
+function PreviewPanel({
+  preview,
+  open,
+  onOpenChange,
+  controller,
+  onPlayhead,
+  staleHint,
+  dirty,
+}: {
+  preview: PreviewState;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  controller: React.RefObject<PreviewController | null>;
+  onPlayhead: (p: Playhead) => void;
+  staleHint?: string;
+  dirty: boolean;
+}) {
+  const what = dirty ? "includes unsaved edits" : "the saved script";
+  return (
+    <aside className="rounded-xl border bg-card @2xl:sticky @2xl:top-16 @2xl:order-last @2xl:border-0 @2xl:bg-transparent" aria-label="Preview">
+      <button
+        type="button"
+        onClick={() => onOpenChange(!open)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 rounded-xl px-4 py-2.5 text-left text-sm font-medium outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 @2xl:hidden"
+      >
+        {open ? <ChevronDownIcon className="size-4" /> : <ChevronRightIcon className="size-4" />}
+        Preview
+        <span className="truncate text-xs font-normal text-muted-foreground">{what}</span>
+      </button>
+      <div className={cn("px-4 pb-4 @2xl:block @2xl:p-0", open ? "block" : "hidden")}>
+        <div className="mx-auto w-full max-w-[240px] @2xl:max-w-none">
+          <h3 className="mb-2 hidden flex-wrap items-baseline justify-between gap-x-2 text-sm font-medium @2xl:flex">
+            Preview
+            <span className="text-xs font-normal text-muted-foreground">{what}</span>
+          </h3>
+          <VideoPreview preview={preview} controllerRef={controller} onPlayhead={onPlayhead} staleHint={staleHint} />
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+/** Plays one line's voice clip at a time. */
+function useLineClips(clips: Record<string, { url: string }>): LineClips {
+  const [playing, setPlaying] = useState<string | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => () => audio.current?.pause(), []);
+  const toggle = useCallback(
+    (lineId: string) => {
+      const url = clips[lineId]?.url;
+      const el = (audio.current ??= new Audio());
+      el.onended = () => setPlaying(null);
+      if (playing === lineId || !url) {
+        el.pause();
+        setPlaying(null);
+        return;
+      }
+      el.src = url;
+      el.currentTime = 0;
+      el.play().then(
+        () => setPlaying(lineId),
+        () => {
+          setPlaying(null);
+          toast.error("Could not play the clip.");
+        },
+      );
+    },
+    [clips, playing],
+  );
+  return useMemo(() => ({ has: (id: string) => id in clips, playing, toggle }), [clips, playing, toggle]);
+}
+
+function VideoSettings({ format, draft, generalIssues, onChange }: { format: FormatInfo; draft: DraftSpec; generalIssues: number; onChange: (meta: Record<string, unknown>) => void }) {
+  const meta = draft.meta ?? {};
+  const fields = format.metaFields;
+  return (
+    <Collapsible className="@container rounded-xl border bg-card">
+      <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-medium outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50">
+        <BracesIcon className="size-4 shrink-0 text-muted-foreground" />
+        Video settings
+        <span className="truncate text-xs font-normal text-muted-foreground">title, theme and other fields of the whole video</span>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="flex flex-col gap-3 px-4 pb-4">
+          {fields.length ? <FieldsForm fields={fields} value={meta} onChange={onChange} idPrefix="meta" /> : null}
+          <JsonDisclosure hint="every setting, including size, frame rate, timing and voice" label="Video settings (JSON)" value={meta} rows={12} onChange={onChange} />
+          {generalIssues ? <p className="text-xs text-muted-foreground">Issues outside scenes are listed in the issues panel above.</p> : null}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

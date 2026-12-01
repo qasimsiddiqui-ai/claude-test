@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { StageStatusBadge } from "@/components/stage-status-badge";
 import { daysSince, initials, jobLabel } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
-import { stageStatusStyle } from "@/lib/stage-style";
+import { stageStatusLabel, stageStatusStyle } from "@/lib/stage-style";
 import { cn } from "@/lib/utils";
 import type { BoardCard as Card } from "@/server/core/views";
 
@@ -78,7 +78,7 @@ export function BoardCardBody({
           </Link>
         )}
         <div className="flex items-center gap-2">
-          <StageStatusBadge status={status} label={card.approved ? "Approved" : undefined} />
+          <StageStatusBadge status={status} label={stageStatusLabel(card.stageStatus, card.approved)} />
           {card.job && card.job.status === "queued" && status !== "queued" ? (
             <span className="text-[11px] text-muted-foreground">{jobLabel(card.job.type)} queued</span>
           ) : null}

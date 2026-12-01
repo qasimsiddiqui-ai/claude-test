@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { StudioApi } from "./api";
-import { applyChromiumLibPath, ConfigError, loadDotenv, readConfig, redactedConfig } from "./config";
+import { applyChromiumGl, applyChromiumLibPath, ConfigError, loadDotenv, readConfig, redactedConfig } from "./config";
 import { ffmpegPath, ffmpegVersion, ffprobePath, run } from "./ffmpeg";
 import { describeHost } from "./host";
 import { createLogger, errorMessage } from "./log";
@@ -33,6 +33,7 @@ Settings (environment variables or the .env file; see apps/worker/.env.example):
   TTS_URL               Voice server URL (default: http://127.0.0.1:8765)
   RENDER_CONCURRENCY    Frames rendered in parallel (default: renderer decides)
   CHROMIUM_LIB_PATH     Extra library dir for headless Chrome (prepended to LD_LIBRARY_PATH)
+  CHROMIUM_GL           WebGL backend for 3D formats: angle (GPU, default) or swangle (no GPU, software)
   FFMPEG_PATH, FFPROBE_PATH   ffmpeg binaries if not on PATH
   SHUTDOWN_GRACE_SECONDS      Time a running job gets to finish on Ctrl+C (default: 60)
   LOG_LEVEL             debug, info, warn or error (default: info)
@@ -79,6 +80,7 @@ async function main(): Promise<number> {
   }
   const log = createLogger({ level: config.logLevel });
   applyChromiumLibPath(config.chromiumLibPath);
+  applyChromiumGl(config.chromiumGl);
 
   const tts = createTtsProvider(config, log);
   const wantsRenderer = config.jobTypes.some((t) => t !== "tts");

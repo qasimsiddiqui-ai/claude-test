@@ -40,6 +40,19 @@ export type { ShortProps } from "./remotion/props";
 export const RENDERER_ID = "remotion";
 export const RENDERER_VERSION = "0.1.0+remotion.4.0.547";
 
+/** Chromium's OpenGL backends (Remotion's `chromiumOptions.gl`). WebGL, and so the 3D formats, need one that works on the machine. */
+export const CHROMIUM_GL_BACKENDS = ["angle", "swangle", "egl", "swiftshader", "vulkan", "angle-egl"] as const satisfies readonly NonNullable<ChromiumOptions["gl"]>[];
+export type ChromiumGl = (typeof CHROMIUM_GL_BACKENDS)[number];
+export const DEFAULT_CHROMIUM_GL: ChromiumGl = "angle";
+
+/** Reads a backend name (e.g. env STUDIO_CHROMIUM_GL); empty means undefined, an unknown name throws. */
+export function parseChromiumGl(value: string | undefined): ChromiumGl | undefined {
+  const v = value?.trim();
+  if (!v) return undefined;
+  if (!(CHROMIUM_GL_BACKENDS as readonly string[]).includes(v)) throw new Error(`Unknown Chromium GL backend "${v}". Use one of: ${CHROMIUM_GL_BACKENDS.join(", ")}.`);
+  return v as ChromiumGl;
+}
+
 export type RemotionRendererOptions = {
   /** Render threads. Default: Remotion's default (half the CPU cores). */
   concurrency?: number | null;
@@ -48,6 +61,13 @@ export type RemotionRendererOptions = {
    * (prepended to LD_LIBRARY_PATH). Default: env STUDIO_CHROMIUM_LIBS.
    */
   chromiumLibPath?: string;
+  /**
+   * Chromium's OpenGL backend, used for WebGL (the 3D formats draw with it).
+   * Default: env STUDIO_CHROMIUM_GL, else "angle" (the GPU through ANGLE: right
+   * for a Linux or Windows PC with a GPU). On a machine without a GPU use
+   * "swangle" (SwiftShader, software WebGL through ANGLE): slower, but it works.
+   */
+  gl?: ChromiumGl;
   /** Use this Chrome / Chrome Headless Shell instead of the one Remotion downloads. */
   browserExecutable?: string | null;
   /** CRF for final renders (default 18) and drafts (default 28). */
@@ -68,7 +88,8 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
     process.env.LD_LIBRARY_PATH = [libs, process.env.LD_LIBRARY_PATH].filter(Boolean).join(":");
   }
   const logLevel: LogLevel = opts.logLevel ?? "error";
-  const chromiumOptions: ChromiumOptions = { gl: "swiftshader" };
+  const gl = opts.gl ?? parseChromiumGl(process.env.STUDIO_CHROMIUM_GL) ?? DEFAULT_CHROMIUM_GL;
+  const chromiumOptions: ChromiumOptions = { gl };
   const browserExecutable = opts.browserExecutable ?? null;
 
   let serveUrl: Promise<string> | null = null;

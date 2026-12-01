@@ -6,7 +6,7 @@ import type { VideoRow } from "@studio/db";
 import type { Ctx } from "../../context";
 import { addComment, checkStageExit, createVideo, enabledFormats, moveVideo, updateIdea } from "../../core/pipeline";
 import { loadVideoState, stageIndex } from "../../core/state";
-import { videoDetailView, type VideoDetailView } from "../../core/views";
+import { commentViews, videoDetailView, type VideoDetailView } from "../../core/views";
 import { clip, countIssues, issuesMarkdown, seconds } from "../refs";
 import { fail, issuesJson, ok } from "../results";
 import type { McpSession } from "../session";
@@ -178,11 +178,24 @@ function detailMarkdown(d: VideoDetailView, session: McpSession, includeScript: 
     }
   }
   if (d.comments.length) {
-    out.push("\n## Recent comments");
-    for (const c of d.comments.slice(-6)) out.push(`- ${c.authorName ?? "someone"}${c.viaClaude ? " (via Claude)" : ""}, ${c.createdAt}: ${clip(c.body, 300)}`);
+    out.push("\n## Comments (oldest first)");
+    const older = d.comments.length - RECENT_COMMENTS;
+    if (older > 0) out.push(`${older} older comment(s) not shown; list_comments has them all.`);
+    for (const c of d.comments.slice(-RECENT_COMMENTS)) out.push(commentLine(c, 300));
   }
   return out.join("\n");
 }
+
+const RECENT_COMMENTS = 6;
+
+type CommentView = VideoDetailView["comments"][number];
+
+function commentLine(c: CommentView, max: number) {
+  const tag = c.stage ? ` [${STAGE_LABELS[c.stage]}]` : "";
+  return `- ${c.authorName ?? "someone"}${c.viaClaude ? " (via Claude)" : ""}, ${c.createdAt}${tag}: ${clip(c.body, max)}`;
+}
+
+const commentJson = ({ authorImage: _i, ...c }: CommentView) => c;
 
 export const getVideo = defineTool({
   name: "get_video",
@@ -212,7 +225,8 @@ export const getVideo = defineTool({
       final: d.final ? { id: d.final.id, fresh: d.final.fresh } : null,
       checks: d.checks.map((c) => ({ stage: c.stage, ok: c.ok, issues: issuesJson(c.issues) })),
       jobs: d.jobs.slice(0, 5),
-      comments: d.comments.slice(-6).map(({ authorImage: _i, ...c }) => c),
+      comments: d.comments.slice(-RECENT_COMMENTS).map(commentJson),
+      commentCount: d.comments.length,
     };
     return ok(detailMarkdown(d, session, args.includeScript ?? true), structured);
   },
@@ -310,13 +324,34 @@ export const addCommentTool = defineTool({
     workspace: workspaceArg,
     video: videoArg,
     body: z.string().min(1).max(5000).describe("Markdown text."),
+    stage: StageSchema.optional().describe("The stage the note is about (e.g. research when it concerns the sources). Shown as a tag on the comment."),
   }),
   annotations: WRITE,
   async run(args, session) {
     const { ctx, video } = await session.video(args.workspace, args.video);
-    const c = await addComment(ctx, video.id, args.body);
-    return ok(`Comment added to #${video.number}.`, { commentId: c.id });
+    const c = await addComment(ctx, video.id, args.body, args.stage);
+    return ok(`Comment added to #${video.number}${args.stage ? ` (${STAGE_LABELS[args.stage]})` : ""}.`, { commentId: c.id });
   },
 });
 
-export const videoTools = [listWorkspaces, listVideos, getVideo, createVideoTool, updateIdeaTool, moveVideoTool, addCommentTool];
+export const listCommentsTool = defineTool({
+  name: "list_comments",
+  title: "List comments",
+  description:
+    "Every comment on a ticket in full, oldest first, with author, \"via Claude\" marker and the stage it is tagged with. get_video shows only the newest few, shortened; read this when people may have left instructions earlier in the thread.",
+  input: z.object({
+    workspace: workspaceArg,
+    video: videoArg,
+  }),
+  annotations: READ_ONLY,
+  async run(args, session) {
+    const { ctx, video } = await session.video(args.workspace, args.video);
+    const comments = await commentViews(ctx, video.id);
+    if (comments.length === 0) return ok(`No comments on #${video.number} yet.`, { comments: [] });
+    return ok(`${comments.length} comment(s) on #${video.number}, oldest first:\n${comments.map((c) => commentLine(c, Infinity)).join("\n")}`, {
+      comments: comments.map(commentJson),
+    });
+  },
+});
+
+export const videoTools = [listWorkspaces, listVideos, getVideo, createVideoTool, updateIdeaTool, moveVideoTool, addCommentTool, listCommentsTool];

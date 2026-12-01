@@ -83,7 +83,8 @@ failures list every issue with its path (`scenes[2].lines[0].text`).
 | `queue_job` | `stills`, `tts` or `render` (draft/final) on the PC |
 | `get_job` | Job status, progress, error, whether the PC is online |
 | `get_stills` | Latest stills as MCP image content (up to 10, evenly spread; ~3.5 MB per image cap), with frame, time and scene, and whether they match the current script |
-| `add_comment` | Note on the ticket, marked "via Claude" |
+| `add_comment` | Note on the ticket, marked "via Claude"; optional `stage` tag |
+| `list_comments` | Every comment in full, oldest first, with author and stage tag (`get_video` shows the newest six) |
 
 The server instructions teach the order of work: read the ticket and the
 format guide → research with sources → `save_research` → write the script →

@@ -7,31 +7,54 @@
 //   npx tsx packages/renderer-remotion/scripts/render-example.ts versus --video            # + draft MP4
 //   npx tsx packages/renderer-remotion/scripts/render-example.ts news --video --audio      # + tone clip per line
 //   ... --final     full resolution stills / final-quality video instead of draft
+//   ... --spec my.json   render this spec instead of the format's example (output: out/<format>-<file name>/)
+//   ... --gl swangle   Chromium GL backend (default: $STUDIO_CHROMIUM_GL, else "angle").
+//                      The 3D format (explainer3d) needs WebGL: use swangle on a machine without a GPU.
 //
 // Output: packages/renderer-remotion/out/<format>/ (stills, draft.mp4, audio/).
 // Headless Chrome's system libraries and ffmpeg come from the OS (see apps/worker/README.md).
 // Overrides: $STUDIO_CHROMIUM_LIBS (extra library folder), $FFMPEG_DIR (folder with ffmpeg/ffprobe).
 
 import { execFileSync } from "node:child_process";
-import { createReadStream, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getFormat, listFormats } from "@studio/formats";
+import { parseArgs } from "node:util";
+import { getFormat, listFormats, validateSpec } from "@studio/formats";
 import { buildTimeline, scriptLines, type VideoSpec } from "@studio/video-spec";
-import { createRemotionRenderer } from "../src/index";
+import { createRemotionRenderer, parseChromiumGl } from "../src/index";
 
 const pkg = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fixtures = path.join(pkg, "fixtures");
-const args = process.argv.slice(2);
-const flag = (name: string) => args.includes(`--${name}`);
-const value = (name: string) => {
-  const i = args.indexOf(`--${name}`);
-  return i >= 0 ? args[i + 1] : undefined;
+const { values: opt, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    frames: { type: "string" },
+    gl: { type: "string" },
+    spec: { type: "string" },
+    video: { type: "boolean" },
+    audio: { type: "boolean" },
+    final: { type: "boolean" },
+  },
+});
+
+/** What to render: a spec file, or the example of one format (or of all). */
+const jobs = (): { name: string; spec: VideoSpec; outDir: string }[] => {
+  if (opt.spec) {
+    const v = validateSpec(JSON.parse(readFileSync(opt.spec, "utf8")), { fillIds: true });
+    for (const i of v.issues) console.log(`  spec ${i.severity} ${i.code}: ${i.message}`);
+    if (!v.spec) throw new Error(`${opt.spec} is not a valid spec`);
+    return [{ name: opt.spec, spec: v.spec, outDir: path.join(pkg, "out", `${v.spec.format.id}-${path.basename(opt.spec).replace(/\.json$/, "")}`) }];
+  }
+  const target = positionals[0] ?? "all";
+  return (target === "all" ? listFormats().map((f) => f.id) : [target]).map((id) => {
+    const format = getFormat(id);
+    if (!format) throw new Error(`Unknown format ${id}`);
+    return { name: id, spec: format.example, outDir: path.join(pkg, "out", id) };
+  });
 };
-const target = args.find((a) => !a.startsWith("--") && a !== value("frames")) ?? "all";
-const ids = target === "all" ? listFormats().map((f) => f.id) : [target];
 
 const libs = process.env.STUDIO_CHROMIUM_LIBS;
 const ffDir = process.env.FFMPEG_DIR;
@@ -84,29 +107,26 @@ const makeAudio = (spec: VideoSpec, dir: string, base: string) => {
 };
 
 const main = async () => {
-  const renderer = createRemotionRenderer({ chromiumLibPath: libs, logLevel: "error", onBundleProgress: (p) => p === 1 && console.log("bundled") });
+  const gl = parseChromiumGl(opt.gl);
+  const renderer = createRemotionRenderer({ chromiumLibPath: libs, gl, logLevel: "error", onBundleProgress: (p) => p === 1 && console.log("bundled") });
   try {
-    for (const id of ids) {
-      const format = getFormat(id);
-      if (!format) throw new Error(`Unknown format ${id}`);
-      const spec = format.example;
-      const outDir = path.join(pkg, "out", id);
+    for (const { name, spec, outDir } of jobs()) {
       const audioDir = path.join(outDir, "audio");
       const server = await serve([fixtures, outDir]);
       try {
         const assets = Object.fromEntries(readdirSync(fixtures).filter((f) => f !== "CREDITS.md").map((f) => [f.replace(/\.[^.]+$/, ""), `${server.base}/${f}`]));
-        const audio = flag("audio") ? makeAudio(spec, audioDir, server.base) : {};
-        const quality = flag("final") ? "final" : "draft";
+        const audio = opt.audio ? makeAudio(spec, audioDir, server.base) : {};
+        const quality = opt.final ? "final" : "draft";
         const input = { spec, assets, audio, outDir, quality } as const;
         const t = buildTimeline(spec, { lineDurationsMs: Object.fromEntries(Object.entries(audio).map(([k, a]) => [k, a.durationMs])) });
-        console.log(`${id}: ${t.totalFrames} frames (${(t.totalFrames / t.fps).toFixed(2)} s), ${Object.keys(audio).length} audio clips`);
+        console.log(`${name}: ${t.totalFrames} frames (${(t.totalFrames / t.fps).toFixed(2)} s), ${Object.keys(audio).length} audio clips`);
         for (const i of renderer.check(spec)) console.log(`  check ${i.severity} ${i.code}: ${i.message}`);
-        const frames = value("frames")?.split(",").map(Number);
+        const frames = opt.frames?.split(",").map(Number);
         const t0 = Date.now();
         const stills = await renderer.stills(input, frames);
         console.log(`  ${stills.length} stills in ${((Date.now() - t0) / 1000).toFixed(1)} s:`);
         for (const s of stills) console.log(`    frame ${s.frame}: ${s.file}`);
-        if (flag("video")) {
+        if (opt.video) {
           const t1 = Date.now();
           let last = -1;
           const out = await renderer.render(input, (p) => {

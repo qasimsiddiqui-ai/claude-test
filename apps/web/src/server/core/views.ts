@@ -90,11 +90,25 @@ export async function boardView(ctx: Ctx) {
 
 export type BoardView = Awaited<ReturnType<typeof boardView>>;
 
+/** A video's comments, oldest first. */
+export async function commentViews(ctx: Ctx, videoId: string) {
+  const rows = await ctx.repo.comments.list(videoId);
+  return rows.map((c) => ({
+    id: c.comment.id,
+    body: c.comment.body,
+    viaClaude: c.comment.viaClaude,
+    stage: (c.comment.stage as Stage | null) ?? null,
+    authorName: c.authorName,
+    authorImage: c.authorImage,
+    createdAt: c.comment.createdAt.toISOString(),
+  }));
+}
+
 export async function videoDetailView(ctx: Ctx, video: VideoRow) {
   const state = await loadVideoState(ctx, video);
   const [jobs, comments, events, members] = await Promise.all([
     ctx.repo.jobs.listForVideo(video.id, 15),
-    ctx.repo.comments.list(video.id),
+    commentViews(ctx, video.id),
     ctx.repo.events.list({ videoId: video.id, limit: 40 }),
     ctx.repo.members.list(),
   ]);
@@ -164,14 +178,7 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
     checklist: FINAL_CHECKLIST.map((i) => ({ ...i, done: Boolean(state.checklist.items?.[i.id]) })),
     checks: STAGES.map((st) => checkStageExit(st, state)),
     jobs: jobs.map(jobView),
-    comments: comments.map((c) => ({
-      id: c.comment.id,
-      body: c.comment.body,
-      viaClaude: c.comment.viaClaude,
-      authorName: c.authorName,
-      authorImage: c.authorImage,
-      createdAt: c.comment.createdAt.toISOString(),
-    })),
+    comments,
     events: events.map((e) => ({
       id: e.event.id,
       type: e.event.type,
