@@ -1,0 +1,1355 @@
+[
+  {
+    "index": 1,
+    "text": "In twenty twenty-one, one headline spread fast.",
+    "file": "line-01.wav",
+    "durationMs": 2895,
+    "words": [
+      {
+        "word": "In",
+        "startMs": 0,
+        "endMs": 110
+      },
+      {
+        "word": "twenty",
+        "startMs": 110,
+        "endMs": 410
+      },
+      {
+        "word": "twenty-one",
+        "startMs": 410,
+        "endMs": 960
+      },
+      {
+        "word": "one",
+        "startMs": 1280,
+        "endMs": 1510
+      },
+      {
+        "word": "headline",
+        "startMs": 1510,
+        "endMs": 1985
+      },
+      {
+        "word": "spread",
+        "startMs": 1985,
+        "endMs": 2322
+      },
+      {
+        "word": "fast",
+        "startMs": 2322,
+        "endMs": 2895
+      }
+    ]
+  },
+  {
+    "index": 2,
+    "text": "Bill Gates was America's largest private farmland owner.",
+    "file": "line-02.wav",
+    "durationMs": 3235,
+    "words": [
+      {
+        "word": "Bill",
+        "startMs": 0,
+        "endMs": 180
+      },
+      {
+        "word": "Gates",
+        "startMs": 180,
+        "endMs": 555
+      },
+      {
+        "word": "was",
+        "startMs": 555,
+        "endMs": 680
+      },
+      {
+        "word": "America's",
+        "startMs": 680,
+        "endMs": 1318
+      },
+      {
+        "word": "largest",
+        "startMs": 1318,
+        "endMs": 1740
+      },
+      {
+        "word": "private",
+        "startMs": 1850,
+        "endMs": 2192
+      },
+      {
+        "word": "farmland",
+        "startMs": 2192,
+        "endMs": 2792
+      },
+      {
+        "word": "owner",
+        "startMs": 2792,
+        "endMs": 3235
+      }
+    ]
+  },
+  {
+    "index": 3,
+    "text": "Soon, posts claimed he owned most of it.",
+    "file": "line-03.wav",
+    "durationMs": 2000,
+    "words": [
+      {
+        "word": "Soon",
+        "startMs": 45,
+        "endMs": 320
+      },
+      {
+        "word": "posts",
+        "startMs": 370,
+        "endMs": 745
+      },
+      {
+        "word": "claimed",
+        "startMs": 800,
+        "endMs": 1032
+      },
+      {
+        "word": "he",
+        "startMs": 1032,
+        "endMs": 1158
+      },
+      {
+        "word": "owned",
+        "startMs": 1158,
+        "endMs": 1420
+      },
+      {
+        "word": "most",
+        "startMs": 1420,
+        "endMs": 1708
+      },
+      {
+        "word": "of",
+        "startMs": 1708,
+        "endMs": 1820
+      },
+      {
+        "word": "it",
+        "startMs": 1820,
+        "endMs": 2000
+      }
+    ]
+  },
+  {
+    "index": 4,
+    "text": "So what does he own, and why?",
+    "file": "line-04.wav",
+    "durationMs": 1475,
+    "words": [
+      {
+        "word": "So",
+        "startMs": 30,
+        "endMs": 180
+      },
+      {
+        "word": "what",
+        "startMs": 180,
+        "endMs": 317
+      },
+      {
+        "word": "does",
+        "startMs": 317,
+        "endMs": 442
+      },
+      {
+        "word": "he",
+        "startMs": 442,
+        "endMs": 592
+      },
+      {
+        "word": "own",
+        "startMs": 592,
+        "endMs": 905
+      },
+      {
+        "word": "and",
+        "startMs": 942,
+        "endMs": 1068
+      },
+      {
+        "word": "why",
+        "startMs": 1068,
+        "endMs": 1475
+      }
+    ]
+  },
+  {
+    "index": 5,
+    "text": "None of it is in his name.",
+    "file": "line-05.wav",
+    "durationMs": 1495,
+    "words": [
+      {
+        "word": "None",
+        "startMs": 20,
+        "endMs": 245
+      },
+      {
+        "word": "of",
+        "startMs": 245,
+        "endMs": 370
+      },
+      {
+        "word": "it",
+        "startMs": 370,
+        "endMs": 490
+      },
+      {
+        "word": "is",
+        "startMs": 600,
+        "endMs": 758
+      },
+      {
+        "word": "in",
+        "startMs": 758,
+        "endMs": 883
+      },
+      {
+        "word": "his",
+        "startMs": 883,
+        "endMs": 1045
+      },
+      {
+        "word": "name",
+        "startMs": 1045,
+        "endMs": 1495
+      }
+    ]
+  },
+  {
+    "index": 6,
+    "text": "It's held by Cascade Investment, his private investment firm, through dozens of companies.",
+    "file": "line-06.wav",
+    "durationMs": 5555,
+    "words": [
+      {
+        "word": "It's",
+        "startMs": 0,
+        "endMs": 130
+      },
+      {
+        "word": "held",
+        "startMs": 130,
+        "endMs": 405
+      },
+      {
+        "word": "by",
+        "startMs": 405,
+        "endMs": 618
+      },
+      {
+        "word": "Cascade",
+        "startMs": 618,
+        "endMs": 1192
+      },
+      {
+        "word": "Investment",
+        "startMs": 1192,
+        "endMs": 1760
+      },
+      {
+        "word": "his",
+        "startMs": 2240,
+        "endMs": 2360
+      },
+      {
+        "word": "private",
+        "startMs": 2440,
+        "endMs": 2805
+      },
+      {
+        "word": "investment",
+        "startMs": 2805,
+        "endMs": 3367
+      },
+      {
+        "word": "firm",
+        "startMs": 3367,
+        "endMs": 3770
+      },
+      {
+        "word": "through",
+        "startMs": 4080,
+        "endMs": 4268
+      },
+      {
+        "word": "dozens",
+        "startMs": 4268,
+        "endMs": 4718
+      },
+      {
+        "word": "of",
+        "startMs": 4718,
+        "endMs": 4830
+      },
+      {
+        "word": "companies",
+        "startMs": 4890,
+        "endMs": 5555
+      }
+    ]
+  },
+  {
+    "index": 7,
+    "text": "The Land Report counts about two hundred seventy-five thousand acres, mostly farmland, in seventeen states.",
+    "file": "line-07.wav",
+    "durationMs": 6970,
+    "words": [
+      {
+        "word": "The",
+        "startMs": 0,
+        "endMs": 75
+      },
+      {
+        "word": "Land",
+        "startMs": 75,
+        "endMs": 450
+      },
+      {
+        "word": "Report",
+        "startMs": 450,
+        "endMs": 840
+      },
+      {
+        "word": "counts",
+        "startMs": 930,
+        "endMs": 1188
+      },
+      {
+        "word": "about",
+        "startMs": 1188,
+        "endMs": 1470
+      },
+      {
+        "word": "two",
+        "startMs": 1590,
+        "endMs": 1750
+      },
+      {
+        "word": "hundred",
+        "startMs": 1750,
+        "endMs": 2088
+      },
+      {
+        "word": "seventy-five",
+        "startMs": 2088,
+        "endMs": 2738
+      },
+      {
+        "word": "thousand",
+        "startMs": 2820,
+        "endMs": 3150
+      },
+      {
+        "word": "acres",
+        "startMs": 3150,
+        "endMs": 3680
+      },
+      {
+        "word": "mostly",
+        "startMs": 4130,
+        "endMs": 4500
+      },
+      {
+        "word": "farmland",
+        "startMs": 4500,
+        "endMs": 5240
+      },
+      {
+        "word": "in",
+        "startMs": 5570,
+        "endMs": 5688
+      },
+      {
+        "word": "seventeen",
+        "startMs": 5688,
+        "endMs": 6363
+      },
+      {
+        "word": "states",
+        "startMs": 6363,
+        "endMs": 6970
+      }
+    ]
+  },
+  {
+    "index": 8,
+    "text": "A Cascade unit, Cottonwood Ag, manages it; farmers grow soybeans, rice and potatoes.",
+    "file": "line-08.wav",
+    "durationMs": 5420,
+    "words": [
+      {
+        "word": "A",
+        "startMs": 0,
+        "endMs": 50
+      },
+      {
+        "word": "Cascade",
+        "startMs": 110,
+        "endMs": 625
+      },
+      {
+        "word": "unit",
+        "startMs": 625,
+        "endMs": 870
+      },
+      {
+        "word": "Cottonwood",
+        "startMs": 970,
+        "endMs": 1388
+      },
+      {
+        "word": "Ag",
+        "startMs": 1388,
+        "endMs": 1675
+      },
+      {
+        "word": "manages",
+        "startMs": 1750,
+        "endMs": 2275
+      },
+      {
+        "word": "it",
+        "startMs": 2275,
+        "endMs": 2350
+      },
+      {
+        "word": "farmers",
+        "startMs": 2830,
+        "endMs": 3225
+      },
+      {
+        "word": "grow",
+        "startMs": 3320,
+        "endMs": 3512
+      },
+      {
+        "word": "soybeans",
+        "startMs": 3512,
+        "endMs": 4125
+      },
+      {
+        "word": "rice",
+        "startMs": 4250,
+        "endMs": 4588
+      },
+      {
+        "word": "and",
+        "startMs": 4588,
+        "endMs": 4700
+      },
+      {
+        "word": "potatoes",
+        "startMs": 4700,
+        "endMs": 5420
+      }
+    ]
+  },
+  {
+    "index": 9,
+    "text": "In North Dakota, how it's farmed became a legal question.",
+    "file": "line-09.wav",
+    "durationMs": 3290,
+    "words": [
+      {
+        "word": "In",
+        "startMs": 0,
+        "endMs": 90
+      },
+      {
+        "word": "North",
+        "startMs": 90,
+        "endMs": 360
+      },
+      {
+        "word": "Dakota",
+        "startMs": 420,
+        "endMs": 920
+      },
+      {
+        "word": "how",
+        "startMs": 1240,
+        "endMs": 1328
+      },
+      {
+        "word": "it's",
+        "startMs": 1328,
+        "endMs": 1502
+      },
+      {
+        "word": "farmed",
+        "startMs": 1502,
+        "endMs": 1915
+      },
+      {
+        "word": "became",
+        "startMs": 1915,
+        "endMs": 2290
+      },
+      {
+        "word": "a",
+        "startMs": 2290,
+        "endMs": 2390
+      },
+      {
+        "word": "legal",
+        "startMs": 2390,
+        "endMs": 2715
+      },
+      {
+        "word": "question",
+        "startMs": 2715,
+        "endMs": 3290
+      }
+    ]
+  },
+  {
+    "index": 10,
+    "text": "A Gates-linked trust paid thirteen and a half million dollars for twenty-one hundred acres, and some locals were livid.",
+    "file": "line-10.wav",
+    "durationMs": 6545,
+    "words": [
+      {
+        "word": "A",
+        "startMs": 0,
+        "endMs": 73
+      },
+      {
+        "word": "Gates-linked",
+        "startMs": 73,
+        "endMs": 660
+      },
+      {
+        "word": "trust",
+        "startMs": 770,
+        "endMs": 1060
+      },
+      {
+        "word": "paid",
+        "startMs": 1150,
+        "endMs": 1350
+      },
+      {
+        "word": "thirteen",
+        "startMs": 1420,
+        "endMs": 1948
+      },
+      {
+        "word": "and",
+        "startMs": 1948,
+        "endMs": 2048
+      },
+      {
+        "word": "a",
+        "startMs": 2048,
+        "endMs": 2110
+      },
+      {
+        "word": "half",
+        "startMs": 2110,
+        "endMs": 2448
+      },
+      {
+        "word": "million",
+        "startMs": 2448,
+        "endMs": 2835
+      },
+      {
+        "word": "dollars",
+        "startMs": 2835,
+        "endMs": 3335
+      },
+      {
+        "word": "for",
+        "startMs": 3335,
+        "endMs": 3472
+      },
+      {
+        "word": "twenty-one",
+        "startMs": 3472,
+        "endMs": 4010
+      },
+      {
+        "word": "hundred",
+        "startMs": 4010,
+        "endMs": 4310
+      },
+      {
+        "word": "acres",
+        "startMs": 4310,
+        "endMs": 4840
+      },
+      {
+        "word": "and",
+        "startMs": 5220,
+        "endMs": 5322
+      },
+      {
+        "word": "some",
+        "startMs": 5322,
+        "endMs": 5585
+      },
+      {
+        "word": "locals",
+        "startMs": 5585,
+        "endMs": 5985
+      },
+      {
+        "word": "were",
+        "startMs": 5985,
+        "endMs": 6135
+      },
+      {
+        "word": "livid",
+        "startMs": 6135,
+        "endMs": 6545
+      }
+    ]
+  },
+  {
+    "index": 11,
+    "text": "State law bars most corporations from owning farmland.",
+    "file": "line-11.wav",
+    "durationMs": 3235,
+    "words": [
+      {
+        "word": "State",
+        "startMs": 5,
+        "endMs": 305
+      },
+      {
+        "word": "law",
+        "startMs": 305,
+        "endMs": 530
+      },
+      {
+        "word": "bars",
+        "startMs": 530,
+        "endMs": 968
+      },
+      {
+        "word": "most",
+        "startMs": 968,
+        "endMs": 1250
+      },
+      {
+        "word": "corporations",
+        "startMs": 1310,
+        "endMs": 2005
+      },
+      {
+        "word": "from",
+        "startMs": 2005,
+        "endMs": 2193
+      },
+      {
+        "word": "owning",
+        "startMs": 2270,
+        "endMs": 2542
+      },
+      {
+        "word": "farmland",
+        "startMs": 2542,
+        "endMs": 3235
+      }
+    ]
+  },
+  {
+    "index": 12,
+    "text": "The attorney general cleared it, because the land was leased back to farmers.",
+    "file": "line-12.wav",
+    "durationMs": 4325,
+    "words": [
+      {
+        "word": "The",
+        "startMs": 0,
+        "endMs": 80
+      },
+      {
+        "word": "attorney",
+        "startMs": 80,
+        "endMs": 618
+      },
+      {
+        "word": "general",
+        "startMs": 618,
+        "endMs": 1080
+      },
+      {
+        "word": "cleared",
+        "startMs": 1150,
+        "endMs": 1480
+      },
+      {
+        "word": "it",
+        "startMs": 1480,
+        "endMs": 1560
+      },
+      {
+        "word": "because",
+        "startMs": 1980,
+        "endMs": 2230
+      },
+      {
+        "word": "the",
+        "startMs": 2230,
+        "endMs": 2367
+      },
+      {
+        "word": "land",
+        "startMs": 2367,
+        "endMs": 2730
+      },
+      {
+        "word": "was",
+        "startMs": 2730,
+        "endMs": 2918
+      },
+      {
+        "word": "leased",
+        "startMs": 2918,
+        "endMs": 3190
+      },
+      {
+        "word": "back",
+        "startMs": 3300,
+        "endMs": 3460
+      },
+      {
+        "word": "to",
+        "startMs": 3550,
+        "endMs": 3642
+      },
+      {
+        "word": "farmers",
+        "startMs": 3642,
+        "endMs": 4325
+      }
+    ]
+  },
+  {
+    "index": 13,
+    "text": "Now, zoom out.",
+    "file": "line-13.wav",
+    "durationMs": 945,
+    "words": [
+      {
+        "word": "Now",
+        "startMs": 15,
+        "endMs": 240
+      },
+      {
+        "word": "zoom",
+        "startMs": 290,
+        "endMs": 565
+      },
+      {
+        "word": "out",
+        "startMs": 565,
+        "endMs": 945
+      }
+    ]
+  },
+  {
+    "index": 14,
+    "text": "America has about eight hundred seventy-four million acres of farmland.",
+    "file": "line-14.wav",
+    "durationMs": 4145,
+    "words": [
+      {
+        "word": "America",
+        "startMs": 0,
+        "endMs": 530
+      },
+      {
+        "word": "has",
+        "startMs": 680,
+        "endMs": 772
+      },
+      {
+        "word": "about",
+        "startMs": 772,
+        "endMs": 1060
+      },
+      {
+        "word": "eight",
+        "startMs": 1280,
+        "endMs": 1410
+      },
+      {
+        "word": "hundred",
+        "startMs": 1410,
+        "endMs": 1773
+      },
+      {
+        "word": "seventy-four",
+        "startMs": 1773,
+        "endMs": 2385
+      },
+      {
+        "word": "million",
+        "startMs": 2385,
+        "endMs": 2798
+      },
+      {
+        "word": "acres",
+        "startMs": 2860,
+        "endMs": 3272
+      },
+      {
+        "word": "of",
+        "startMs": 3272,
+        "endMs": 3398
+      },
+      {
+        "word": "farmland",
+        "startMs": 3398,
+        "endMs": 4145
+      }
+    ]
+  },
+  {
+    "index": 15,
+    "text": "Gates' share: about three hundredths of one percent.",
+    "file": "line-15.wav",
+    "durationMs": 2750,
+    "words": [
+      {
+        "word": "Gates'",
+        "startMs": 0,
+        "endMs": 282
+      },
+      {
+        "word": "share",
+        "startMs": 282,
+        "endMs": 600
+      },
+      {
+        "word": "about",
+        "startMs": 910,
+        "endMs": 1140
+      },
+      {
+        "word": "three",
+        "startMs": 1250,
+        "endMs": 1445
+      },
+      {
+        "word": "hundredths",
+        "startMs": 1445,
+        "endMs": 1908
+      },
+      {
+        "word": "of",
+        "startMs": 1908,
+        "endMs": 2020
+      },
+      {
+        "word": "one",
+        "startMs": 2020,
+        "endMs": 2245
+      },
+      {
+        "word": "percent",
+        "startMs": 2245,
+        "endMs": 2750
+      }
+    ]
+  },
+  {
+    "index": 16,
+    "text": "Why buy it? On Reddit, Gates wrote: \"My investment group chose to do this. It is not connected to climate.\"",
+    "file": "line-16.wav",
+    "durationMs": 6360,
+    "words": [
+      {
+        "word": "Why",
+        "startMs": 0,
+        "endMs": 198
+      },
+      {
+        "word": "buy",
+        "startMs": 198,
+        "endMs": 510
+      },
+      {
+        "word": "it",
+        "startMs": 510,
+        "endMs": 630
+      },
+      {
+        "word": "On",
+        "startMs": 890,
+        "endMs": 1035
+      },
+      {
+        "word": "Reddit",
+        "startMs": 1035,
+        "endMs": 1360
+      },
+      {
+        "word": "Gates",
+        "startMs": 1410,
+        "endMs": 1735
+      },
+      {
+        "word": "wrote",
+        "startMs": 1735,
+        "endMs": 1990
+      },
+      {
+        "word": "My",
+        "startMs": 2460,
+        "endMs": 2635
+      },
+      {
+        "word": "investment",
+        "startMs": 2635,
+        "endMs": 3210
+      },
+      {
+        "word": "group",
+        "startMs": 3210,
+        "endMs": 3497
+      },
+      {
+        "word": "chose",
+        "startMs": 3497,
+        "endMs": 3835
+      },
+      {
+        "word": "to",
+        "startMs": 3835,
+        "endMs": 3972
+      },
+      {
+        "word": "do",
+        "startMs": 3972,
+        "endMs": 4160
+      },
+      {
+        "word": "this",
+        "startMs": 4160,
+        "endMs": 4490
+      },
+      {
+        "word": "It",
+        "startMs": 4790,
+        "endMs": 4860
+      },
+      {
+        "word": "is",
+        "startMs": 4860,
+        "endMs": 5010
+      },
+      {
+        "word": "not",
+        "startMs": 5010,
+        "endMs": 5240
+      },
+      {
+        "word": "connected",
+        "startMs": 5300,
+        "endMs": 5710
+      },
+      {
+        "word": "to",
+        "startMs": 5710,
+        "endMs": 5835
+      },
+      {
+        "word": "climate",
+        "startMs": 5835,
+        "endMs": 6360
+      }
+    ]
+  },
+  {
+    "index": 17,
+    "text": "Economists give a plainer reason: farmland tends to hold its value when stocks fall.",
+    "file": "line-17.wav",
+    "durationMs": 5215,
+    "words": [
+      {
+        "word": "Economists",
+        "startMs": 0,
+        "endMs": 690
+      },
+      {
+        "word": "give",
+        "startMs": 760,
+        "endMs": 878
+      },
+      {
+        "word": "a",
+        "startMs": 878,
+        "endMs": 952
+      },
+      {
+        "word": "plainer",
+        "startMs": 1090,
+        "endMs": 1365
+      },
+      {
+        "word": "reason",
+        "startMs": 1365,
+        "endMs": 1690
+      },
+      {
+        "word": "farmland",
+        "startMs": 2270,
+        "endMs": 2828
+      },
+      {
+        "word": "tends",
+        "startMs": 2828,
+        "endMs": 3165
+      },
+      {
+        "word": "to",
+        "startMs": 3220,
+        "endMs": 3290
+      },
+      {
+        "word": "hold",
+        "startMs": 3290,
+        "endMs": 3578
+      },
+      {
+        "word": "its",
+        "startMs": 3578,
+        "endMs": 3752
+      },
+      {
+        "word": "value",
+        "startMs": 3752,
+        "endMs": 4190
+      },
+      {
+        "word": "when",
+        "startMs": 4190,
+        "endMs": 4377
+      },
+      {
+        "word": "stocks",
+        "startMs": 4377,
+        "endMs": 4802
+      },
+      {
+        "word": "fall",
+        "startMs": 4910,
+        "endMs": 5215
+      }
+    ]
+  },
+  {
+    "index": 18,
+    "text": "For a fortune built on Microsoft, that's a hedge.",
+    "file": "line-18.wav",
+    "durationMs": 2810,
+    "words": [
+      {
+        "word": "For",
+        "startMs": 0,
+        "endMs": 93
+      },
+      {
+        "word": "a",
+        "startMs": 93,
+        "endMs": 167
+      },
+      {
+        "word": "fortune",
+        "startMs": 167,
+        "endMs": 630
+      },
+      {
+        "word": "built",
+        "startMs": 630,
+        "endMs": 867
+      },
+      {
+        "word": "on",
+        "startMs": 867,
+        "endMs": 1030
+      },
+      {
+        "word": "Microsoft",
+        "startMs": 1030,
+        "endMs": 1650
+      },
+      {
+        "word": "that's",
+        "startMs": 1980,
+        "endMs": 2205
+      },
+      {
+        "word": "a",
+        "startMs": 2205,
+        "endMs": 2305
+      },
+      {
+        "word": "hedge",
+        "startMs": 2305,
+        "endMs": 2810
+      }
+    ]
+  },
+  {
+    "index": 19,
+    "text": "And it continues: in twenty twenty-five, a Gates-linked firm paid one hundred thirty-one million dollars for eight thousand more Washington acres.",
+    "file": "line-19.wav",
+    "durationMs": 8415,
+    "words": [
+      {
+        "word": "And",
+        "startMs": 0,
+        "endMs": 88
+      },
+      {
+        "word": "it",
+        "startMs": 88,
+        "endMs": 175
+      },
+      {
+        "word": "continues",
+        "startMs": 175,
+        "endMs": 900
+      },
+      {
+        "word": "in",
+        "startMs": 1340,
+        "endMs": 1425
+      },
+      {
+        "word": "twenty",
+        "startMs": 1425,
+        "endMs": 1725
+      },
+      {
+        "word": "twenty-five",
+        "startMs": 1725,
+        "endMs": 2350
+      },
+      {
+        "word": "a",
+        "startMs": 2610,
+        "endMs": 2688
+      },
+      {
+        "word": "Gates-linked",
+        "startMs": 2688,
+        "endMs": 3338
+      },
+      {
+        "word": "firm",
+        "startMs": 3338,
+        "endMs": 3675
+      },
+      {
+        "word": "paid",
+        "startMs": 3675,
+        "endMs": 3950
+      },
+      {
+        "word": "one",
+        "startMs": 3950,
+        "endMs": 4100
+      },
+      {
+        "word": "hundred",
+        "startMs": 4100,
+        "endMs": 4440
+      },
+      {
+        "word": "thirty-one",
+        "startMs": 4550,
+        "endMs": 5062
+      },
+      {
+        "word": "million",
+        "startMs": 5062,
+        "endMs": 5450
+      },
+      {
+        "word": "dollars",
+        "startMs": 5450,
+        "endMs": 5975
+      },
+      {
+        "word": "for",
+        "startMs": 5975,
+        "endMs": 6130
+      },
+      {
+        "word": "eight",
+        "startMs": 6210,
+        "endMs": 6350
+      },
+      {
+        "word": "thousand",
+        "startMs": 6500,
+        "endMs": 6900
+      },
+      {
+        "word": "more",
+        "startMs": 6900,
+        "endMs": 7162
+      },
+      {
+        "word": "Washington",
+        "startMs": 7162,
+        "endMs": 7750
+      },
+      {
+        "word": "acres",
+        "startMs": 7750,
+        "endMs": 8415
+      }
+    ]
+  },
+  {
+    "index": 20,
+    "text": "Gates' own summary: \"There isn't some grand scheme involved.\"",
+    "file": "line-20.wav",
+    "durationMs": 3165,
+    "words": [
+      {
+        "word": "Gates'",
+        "startMs": 0,
+        "endMs": 270
+      },
+      {
+        "word": "own",
+        "startMs": 270,
+        "endMs": 483
+      },
+      {
+        "word": "summary",
+        "startMs": 483,
+        "endMs": 940
+      },
+      {
+        "word": "There",
+        "startMs": 1270,
+        "endMs": 1332
+      },
+      {
+        "word": "isn't",
+        "startMs": 1332,
+        "endMs": 1570
+      },
+      {
+        "word": "some",
+        "startMs": 1570,
+        "endMs": 1783
+      },
+      {
+        "word": "grand",
+        "startMs": 1783,
+        "endMs": 2145
+      },
+      {
+        "word": "scheme",
+        "startMs": 2145,
+        "endMs": 2482
+      },
+      {
+        "word": "involved",
+        "startMs": 2482,
+        "endMs": 3165
+      }
+    ]
+  },
+  {
+    "index": 21,
+    "text": "The paper trail suggests a quieter story: a fortune looking for somewhere steady to sit.",
+    "file": "line-21.wav",
+    "durationMs": 5245,
+    "words": [
+      {
+        "word": "The",
+        "startMs": 0,
+        "endMs": 55
+      },
+      {
+        "word": "paper",
+        "startMs": 55,
+        "endMs": 405
+      },
+      {
+        "word": "trail",
+        "startMs": 405,
+        "endMs": 818
+      },
+      {
+        "word": "suggests",
+        "startMs": 818,
+        "endMs": 1318
+      },
+      {
+        "word": "a",
+        "startMs": 1318,
+        "endMs": 1418
+      },
+      {
+        "word": "quieter",
+        "startMs": 1470,
+        "endMs": 1968
+      },
+      {
+        "word": "story",
+        "startMs": 1968,
+        "endMs": 2380
+      },
+      {
+        "word": "a",
+        "startMs": 2920,
+        "endMs": 3005
+      },
+      {
+        "word": "fortune",
+        "startMs": 3005,
+        "endMs": 3480
+      },
+      {
+        "word": "looking",
+        "startMs": 3480,
+        "endMs": 3805
+      },
+      {
+        "word": "for",
+        "startMs": 3805,
+        "endMs": 3968
+      },
+      {
+        "word": "somewhere",
+        "startMs": 3968,
+        "endMs": 4405
+      },
+      {
+        "word": "steady",
+        "startMs": 4405,
+        "endMs": 4780
+      },
+      {
+        "word": "to",
+        "startMs": 4780,
+        "endMs": 4930
+      },
+      {
+        "word": "sit",
+        "startMs": 4930,
+        "endMs": 5245
+      }
+    ]
+  }
+]

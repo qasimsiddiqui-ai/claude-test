@@ -1,0 +1,1283 @@
+[
+  {
+    "index": 1,
+    "text": "In October, gold fell seven percent.",
+    "file": "line-01.wav",
+    "durationMs": 2115,
+    "words": [
+      {
+        "word": "In",
+        "startMs": 0,
+        "endMs": 85
+      },
+      {
+        "word": "October",
+        "startMs": 85,
+        "endMs": 610
+      },
+      {
+        "word": "gold",
+        "startMs": 685,
+        "endMs": 1035
+      },
+      {
+        "word": "fell",
+        "startMs": 1035,
+        "endMs": 1272
+      },
+      {
+        "word": "seven",
+        "startMs": 1272,
+        "endMs": 1635
+      },
+      {
+        "word": "percent",
+        "startMs": 1635,
+        "endMs": 2115
+      }
+    ]
+  },
+  {
+    "index": 2,
+    "text": "That month, China's central bank made its biggest purchase in three years.",
+    "file": "line-02.wav",
+    "durationMs": 3880,
+    "words": [
+      {
+        "word": "That",
+        "startMs": 0,
+        "endMs": 210
+      },
+      {
+        "word": "month",
+        "startMs": 210,
+        "endMs": 460
+      },
+      {
+        "word": "China's",
+        "startMs": 700,
+        "endMs": 1048
+      },
+      {
+        "word": "central",
+        "startMs": 1048,
+        "endMs": 1460
+      },
+      {
+        "word": "bank",
+        "startMs": 1460,
+        "endMs": 1740
+      },
+      {
+        "word": "made",
+        "startMs": 1820,
+        "endMs": 1948
+      },
+      {
+        "word": "its",
+        "startMs": 1948,
+        "endMs": 2122
+      },
+      {
+        "word": "biggest",
+        "startMs": 2122,
+        "endMs": 2470
+      },
+      {
+        "word": "purchase",
+        "startMs": 2560,
+        "endMs": 2935
+      },
+      {
+        "word": "in",
+        "startMs": 2935,
+        "endMs": 3098
+      },
+      {
+        "word": "three",
+        "startMs": 3160,
+        "endMs": 3360
+      },
+      {
+        "word": "years",
+        "startMs": 3360,
+        "endMs": 3880
+      }
+    ]
+  },
+  {
+    "index": 3,
+    "text": "Why buy while it's falling? Rewind to twenty twenty-two.",
+    "file": "line-03.wav",
+    "durationMs": 3155,
+    "words": [
+      {
+        "word": "Why",
+        "startMs": 0,
+        "endMs": 188
+      },
+      {
+        "word": "buy",
+        "startMs": 188,
+        "endMs": 425
+      },
+      {
+        "word": "while",
+        "startMs": 425,
+        "endMs": 612
+      },
+      {
+        "word": "it's",
+        "startMs": 612,
+        "endMs": 788
+      },
+      {
+        "word": "falling",
+        "startMs": 788,
+        "endMs": 1180
+      },
+      {
+        "word": "Rewind",
+        "startMs": 1600,
+        "endMs": 2075
+      },
+      {
+        "word": "to",
+        "startMs": 2075,
+        "endMs": 2200
+      },
+      {
+        "word": "twenty",
+        "startMs": 2200,
+        "endMs": 2525
+      },
+      {
+        "word": "twenty-two",
+        "startMs": 2525,
+        "endMs": 3155
+      }
+    ]
+  },
+  {
+    "index": 4,
+    "text": "After Russia invaded Ukraine, the West froze about three hundred billion dollars of Russian assets.",
+    "file": "line-04.wav",
+    "durationMs": 6285,
+    "words": [
+      {
+        "word": "After",
+        "startMs": 0,
+        "endMs": 267
+      },
+      {
+        "word": "Russia",
+        "startMs": 267,
+        "endMs": 692
+      },
+      {
+        "word": "invaded",
+        "startMs": 692,
+        "endMs": 1205
+      },
+      {
+        "word": "Ukraine",
+        "startMs": 1205,
+        "endMs": 1700
+      },
+      {
+        "word": "the",
+        "startMs": 2300,
+        "endMs": 2355
+      },
+      {
+        "word": "West",
+        "startMs": 2355,
+        "endMs": 2655
+      },
+      {
+        "word": "froze",
+        "startMs": 2655,
+        "endMs": 3080
+      },
+      {
+        "word": "about",
+        "startMs": 3080,
+        "endMs": 3360
+      },
+      {
+        "word": "three",
+        "startMs": 3490,
+        "endMs": 3655
+      },
+      {
+        "word": "hundred",
+        "startMs": 3655,
+        "endMs": 4018
+      },
+      {
+        "word": "billion",
+        "startMs": 4018,
+        "endMs": 4468
+      },
+      {
+        "word": "dollars",
+        "startMs": 4468,
+        "endMs": 5005
+      },
+      {
+        "word": "of",
+        "startMs": 5005,
+        "endMs": 5167
+      },
+      {
+        "word": "Russian",
+        "startMs": 5167,
+        "endMs": 5592
+      },
+      {
+        "word": "assets",
+        "startMs": 5592,
+        "endMs": 6285
+      }
+    ]
+  },
+  {
+    "index": 5,
+    "text": "Money held abroad could be frozen. Gold in your own vault couldn't.",
+    "file": "line-05.wav",
+    "durationMs": 4070,
+    "words": [
+      {
+        "word": "Money",
+        "startMs": 0,
+        "endMs": 260
+      },
+      {
+        "word": "held",
+        "startMs": 260,
+        "endMs": 510
+      },
+      {
+        "word": "abroad",
+        "startMs": 510,
+        "endMs": 980
+      },
+      {
+        "word": "could",
+        "startMs": 1030,
+        "endMs": 1098
+      },
+      {
+        "word": "be",
+        "startMs": 1098,
+        "endMs": 1248
+      },
+      {
+        "word": "frozen",
+        "startMs": 1248,
+        "endMs": 1730
+      },
+      {
+        "word": "Gold",
+        "startMs": 2270,
+        "endMs": 2735
+      },
+      {
+        "word": "in",
+        "startMs": 2735,
+        "endMs": 2822
+      },
+      {
+        "word": "your",
+        "startMs": 2822,
+        "endMs": 2970
+      },
+      {
+        "word": "own",
+        "startMs": 3040,
+        "endMs": 3260
+      },
+      {
+        "word": "vault",
+        "startMs": 3260,
+        "endMs": 3500
+      },
+      {
+        "word": "couldn't",
+        "startMs": 3620,
+        "endMs": 4070
+      }
+    ]
+  },
+  {
+    "index": 6,
+    "text": "So central banks bought over a thousand tonnes a year, twenty twenty-two through twenty twenty-four: double their old pace.",
+    "file": "line-06.wav",
+    "durationMs": 7155,
+    "words": [
+      {
+        "word": "So",
+        "startMs": 5,
+        "endMs": 192
+      },
+      {
+        "word": "central",
+        "startMs": 192,
+        "endMs": 605
+      },
+      {
+        "word": "banks",
+        "startMs": 605,
+        "endMs": 992
+      },
+      {
+        "word": "bought",
+        "startMs": 992,
+        "endMs": 1255
+      },
+      {
+        "word": "over",
+        "startMs": 1255,
+        "endMs": 1505
+      },
+      {
+        "word": "a",
+        "startMs": 1505,
+        "endMs": 1610
+      },
+      {
+        "word": "thousand",
+        "startMs": 1740,
+        "endMs": 2093
+      },
+      {
+        "word": "tonnes",
+        "startMs": 2093,
+        "endMs": 2505
+      },
+      {
+        "word": "a",
+        "startMs": 2505,
+        "endMs": 2617
+      },
+      {
+        "word": "year",
+        "startMs": 2617,
+        "endMs": 2910
+      },
+      {
+        "word": "twenty",
+        "startMs": 3330,
+        "endMs": 3580
+      },
+      {
+        "word": "twenty-two",
+        "startMs": 3580,
+        "endMs": 4168
+      },
+      {
+        "word": "through",
+        "startMs": 4168,
+        "endMs": 4392
+      },
+      {
+        "word": "twenty",
+        "startMs": 4450,
+        "endMs": 4705
+      },
+      {
+        "word": "twenty-four",
+        "startMs": 4705,
+        "endMs": 5220
+      },
+      {
+        "word": "double",
+        "startMs": 5730,
+        "endMs": 6055
+      },
+      {
+        "word": "their",
+        "startMs": 6055,
+        "endMs": 6268
+      },
+      {
+        "word": "old",
+        "startMs": 6340,
+        "endMs": 6570
+      },
+      {
+        "word": "pace",
+        "startMs": 6650,
+        "endMs": 7155
+      }
+    ]
+  },
+  {
+    "index": 7,
+    "text": "Investors piled in. In January, gold peaked near five thousand six hundred dollars.",
+    "file": "line-07.wav",
+    "durationMs": 5525,
+    "words": [
+      {
+        "word": "Investors",
+        "startMs": 0,
+        "endMs": 570
+      },
+      {
+        "word": "piled",
+        "startMs": 640,
+        "endMs": 1015
+      },
+      {
+        "word": "in",
+        "startMs": 1015,
+        "endMs": 1190
+      },
+      {
+        "word": "In",
+        "startMs": 1730,
+        "endMs": 1852
+      },
+      {
+        "word": "January",
+        "startMs": 1852,
+        "endMs": 2560
+      },
+      {
+        "word": "gold",
+        "startMs": 2680,
+        "endMs": 2980
+      },
+      {
+        "word": "peaked",
+        "startMs": 3060,
+        "endMs": 3200
+      },
+      {
+        "word": "near",
+        "startMs": 3300,
+        "endMs": 3515
+      },
+      {
+        "word": "five",
+        "startMs": 3515,
+        "endMs": 3890
+      },
+      {
+        "word": "thousand",
+        "startMs": 3890,
+        "endMs": 4302
+      },
+      {
+        "word": "six",
+        "startMs": 4302,
+        "endMs": 4528
+      },
+      {
+        "word": "hundred",
+        "startMs": 4528,
+        "endMs": 4865
+      },
+      {
+        "word": "dollars",
+        "startMs": 4865,
+        "endMs": 5525
+      }
+    ]
+  },
+  {
+    "index": 8,
+    "text": "Now it's about three thousand six hundred and sixty: down a third.",
+    "file": "line-08.wav",
+    "durationMs": 3680,
+    "words": [
+      {
+        "word": "Now",
+        "startMs": 10,
+        "endMs": 235
+      },
+      {
+        "word": "it's",
+        "startMs": 235,
+        "endMs": 373
+      },
+      {
+        "word": "about",
+        "startMs": 373,
+        "endMs": 640
+      },
+      {
+        "word": "three",
+        "startMs": 700,
+        "endMs": 910
+      },
+      {
+        "word": "thousand",
+        "startMs": 910,
+        "endMs": 1260
+      },
+      {
+        "word": "six",
+        "startMs": 1260,
+        "endMs": 1485
+      },
+      {
+        "word": "hundred",
+        "startMs": 1485,
+        "endMs": 1822
+      },
+      {
+        "word": "and",
+        "startMs": 1822,
+        "endMs": 1948
+      },
+      {
+        "word": "sixty",
+        "startMs": 1948,
+        "endMs": 2450
+      },
+      {
+        "word": "down",
+        "startMs": 2860,
+        "endMs": 3022
+      },
+      {
+        "word": "a",
+        "startMs": 3022,
+        "endMs": 3135
+      },
+      {
+        "word": "third",
+        "startMs": 3135,
+        "endMs": 3680
+      }
+    ]
+  },
+  {
+    "index": 9,
+    "text": "The People's Bank of China kept buying, twenty-four months straight.",
+    "file": "line-09.wav",
+    "durationMs": 3555,
+    "words": [
+      {
+        "word": "The",
+        "startMs": 0,
+        "endMs": 50
+      },
+      {
+        "word": "People's",
+        "startMs": 50,
+        "endMs": 475
+      },
+      {
+        "word": "Bank",
+        "startMs": 475,
+        "endMs": 762
+      },
+      {
+        "word": "of",
+        "startMs": 762,
+        "endMs": 888
+      },
+      {
+        "word": "China",
+        "startMs": 888,
+        "endMs": 1250
+      },
+      {
+        "word": "kept",
+        "startMs": 1250,
+        "endMs": 1460
+      },
+      {
+        "word": "buying",
+        "startMs": 1550,
+        "endMs": 2000
+      },
+      {
+        "word": "twenty-four",
+        "startMs": 2320,
+        "endMs": 2800
+      },
+      {
+        "word": "months",
+        "startMs": 2800,
+        "endMs": 3100
+      },
+      {
+        "word": "straight",
+        "startMs": 3100,
+        "endMs": 3555
+      }
+    ]
+  },
+  {
+    "index": 10,
+    "text": "Officially, two thousand four hundred and thirty-five tonnes. Only eight percent of its reserves.",
+    "file": "line-10.wav",
+    "durationMs": 5530,
+    "words": [
+      {
+        "word": "Officially",
+        "startMs": 0,
+        "endMs": 555
+      },
+      {
+        "word": "two",
+        "startMs": 680,
+        "endMs": 830
+      },
+      {
+        "word": "thousand",
+        "startMs": 830,
+        "endMs": 1218
+      },
+      {
+        "word": "four",
+        "startMs": 1218,
+        "endMs": 1480
+      },
+      {
+        "word": "hundred",
+        "startMs": 1480,
+        "endMs": 1905
+      },
+      {
+        "word": "and",
+        "startMs": 1905,
+        "endMs": 2043
+      },
+      {
+        "word": "thirty-five",
+        "startMs": 2120,
+        "endMs": 2600
+      },
+      {
+        "word": "tonnes",
+        "startMs": 2660,
+        "endMs": 3100
+      },
+      {
+        "word": "Only",
+        "startMs": 3570,
+        "endMs": 3830
+      },
+      {
+        "word": "eight",
+        "startMs": 3910,
+        "endMs": 4070
+      },
+      {
+        "word": "percent",
+        "startMs": 4160,
+        "endMs": 4518
+      },
+      {
+        "word": "of",
+        "startMs": 4518,
+        "endMs": 4592
+      },
+      {
+        "word": "its",
+        "startMs": 4592,
+        "endMs": 4755
+      },
+      {
+        "word": "reserves",
+        "startMs": 4755,
+        "endMs": 5530
+      }
+    ]
+  },
+  {
+    "index": 11,
+    "text": "But most central-bank buying goes unreported, the World Gold Council estimates.",
+    "file": "line-11.wav",
+    "durationMs": 5015,
+    "words": [
+      {
+        "word": "But",
+        "startMs": 0,
+        "endMs": 80
+      },
+      {
+        "word": "most",
+        "startMs": 80,
+        "endMs": 368
+      },
+      {
+        "word": "central-bank",
+        "startMs": 368,
+        "endMs": 1018
+      },
+      {
+        "word": "buying",
+        "startMs": 1018,
+        "endMs": 1430
+      },
+      {
+        "word": "goes",
+        "startMs": 1430,
+        "endMs": 1818
+      },
+      {
+        "word": "unreported",
+        "startMs": 1890,
+        "endMs": 2540
+      },
+      {
+        "word": "the",
+        "startMs": 3050,
+        "endMs": 3105
+      },
+      {
+        "word": "World",
+        "startMs": 3105,
+        "endMs": 3455
+      },
+      {
+        "word": "Gold",
+        "startMs": 3455,
+        "endMs": 3760
+      },
+      {
+        "word": "Council",
+        "startMs": 3810,
+        "endMs": 4240
+      },
+      {
+        "word": "estimates",
+        "startMs": 4300,
+        "endMs": 5015
+      }
+    ]
+  },
+  {
+    "index": 12,
+    "text": "Goldman Sachs estimated China bought nearly five times its official figure in May. An estimate, not a disclosure.",
+    "file": "line-12.wav",
+    "durationMs": 7335,
+    "words": [
+      {
+        "word": "Goldman",
+        "startMs": 50,
+        "endMs": 488
+      },
+      {
+        "word": "Sachs",
+        "startMs": 488,
+        "endMs": 862
+      },
+      {
+        "word": "estimated",
+        "startMs": 930,
+        "endMs": 1512
+      },
+      {
+        "word": "China",
+        "startMs": 1512,
+        "endMs": 1962
+      },
+      {
+        "word": "bought",
+        "startMs": 1962,
+        "endMs": 2250
+      },
+      {
+        "word": "nearly",
+        "startMs": 2250,
+        "endMs": 2600
+      },
+      {
+        "word": "five",
+        "startMs": 2600,
+        "endMs": 2980
+      },
+      {
+        "word": "times",
+        "startMs": 3030,
+        "endMs": 3362
+      },
+      {
+        "word": "its",
+        "startMs": 3362,
+        "endMs": 3488
+      },
+      {
+        "word": "official",
+        "startMs": 3488,
+        "endMs": 3912
+      },
+      {
+        "word": "figure",
+        "startMs": 3912,
+        "endMs": 4325
+      },
+      {
+        "word": "in",
+        "startMs": 4325,
+        "endMs": 4475
+      },
+      {
+        "word": "May",
+        "startMs": 4475,
+        "endMs": 4770
+      },
+      {
+        "word": "An",
+        "startMs": 5380,
+        "endMs": 5488
+      },
+      {
+        "word": "estimate",
+        "startMs": 5550,
+        "endMs": 5980
+      },
+      {
+        "word": "not",
+        "startMs": 6350,
+        "endMs": 6488
+      },
+      {
+        "word": "a",
+        "startMs": 6488,
+        "endMs": 6550
+      },
+      {
+        "word": "disclosure",
+        "startMs": 6550,
+        "endMs": 7335
+      }
+    ]
+  },
+  {
+    "index": 13,
+    "text": "China isn't alone. Poland just hit seven hundred tonnes; its governor sees no reason to stop.",
+    "file": "line-13.wav",
+    "durationMs": 6165,
+    "words": [
+      {
+        "word": "China",
+        "startMs": 10,
+        "endMs": 335
+      },
+      {
+        "word": "isn't",
+        "startMs": 335,
+        "endMs": 585
+      },
+      {
+        "word": "alone",
+        "startMs": 585,
+        "endMs": 980
+      },
+      {
+        "word": "Poland",
+        "startMs": 1580,
+        "endMs": 1910
+      },
+      {
+        "word": "just",
+        "startMs": 1910,
+        "endMs": 2135
+      },
+      {
+        "word": "hit",
+        "startMs": 2135,
+        "endMs": 2310
+      },
+      {
+        "word": "seven",
+        "startMs": 2372,
+        "endMs": 2735
+      },
+      {
+        "word": "hundred",
+        "startMs": 2735,
+        "endMs": 3100
+      },
+      {
+        "word": "tonnes",
+        "startMs": 3160,
+        "endMs": 3600
+      },
+      {
+        "word": "its",
+        "startMs": 3900,
+        "endMs": 4072
+      },
+      {
+        "word": "governor",
+        "startMs": 4072,
+        "endMs": 4498
+      },
+      {
+        "word": "sees",
+        "startMs": 4498,
+        "endMs": 4848
+      },
+      {
+        "word": "no",
+        "startMs": 4848,
+        "endMs": 5098
+      },
+      {
+        "word": "reason",
+        "startMs": 5098,
+        "endMs": 5510
+      },
+      {
+        "word": "to",
+        "startMs": 5510,
+        "endMs": 5648
+      },
+      {
+        "word": "stop",
+        "startMs": 5648,
+        "endMs": 6165
+      }
+    ]
+  },
+  {
+    "index": 14,
+    "text": "Kazakhstan, Uzbekistan and the Czech Republic kept buying. Russia sold.",
+    "file": "line-14.wav",
+    "durationMs": 4685,
+    "words": [
+      {
+        "word": "Kazakhstan",
+        "startMs": 0,
+        "endMs": 820
+      },
+      {
+        "word": "Uzbekistan",
+        "startMs": 920,
+        "endMs": 1608
+      },
+      {
+        "word": "and",
+        "startMs": 1608,
+        "endMs": 1708
+      },
+      {
+        "word": "the",
+        "startMs": 1708,
+        "endMs": 1808
+      },
+      {
+        "word": "Czech",
+        "startMs": 1808,
+        "endMs": 2020
+      },
+      {
+        "word": "Republic",
+        "startMs": 2120,
+        "endMs": 2560
+      },
+      {
+        "word": "kept",
+        "startMs": 2640,
+        "endMs": 2800
+      },
+      {
+        "word": "buying",
+        "startMs": 2900,
+        "endMs": 3230
+      },
+      {
+        "word": "Russia",
+        "startMs": 3790,
+        "endMs": 4120
+      },
+      {
+        "word": "sold",
+        "startMs": 4120,
+        "endMs": 4685
+      }
+    ]
+  },
+  {
+    "index": 15,
+    "text": "By end of twenty twenty-five, the European Central Bank found gold outweighed the euro and U.S. Treasuries in reserves.",
+    "file": "line-15.wav",
+    "durationMs": 7290,
+    "words": [
+      {
+        "word": "By",
+        "startMs": 0,
+        "endMs": 170
+      },
+      {
+        "word": "end",
+        "startMs": 250,
+        "endMs": 412
+      },
+      {
+        "word": "of",
+        "startMs": 412,
+        "endMs": 500
+      },
+      {
+        "word": "twenty",
+        "startMs": 500,
+        "endMs": 800
+      },
+      {
+        "word": "twenty-five",
+        "startMs": 800,
+        "endMs": 1330
+      },
+      {
+        "word": "the",
+        "startMs": 1850,
+        "endMs": 1950
+      },
+      {
+        "word": "European",
+        "startMs": 1950,
+        "endMs": 2562
+      },
+      {
+        "word": "Central",
+        "startMs": 2562,
+        "endMs": 2975
+      },
+      {
+        "word": "Bank",
+        "startMs": 2975,
+        "endMs": 3312
+      },
+      {
+        "word": "found",
+        "startMs": 3312,
+        "endMs": 3713
+      },
+      {
+        "word": "gold",
+        "startMs": 3713,
+        "endMs": 4200
+      },
+      {
+        "word": "outweighed",
+        "startMs": 4250,
+        "endMs": 4638
+      },
+      {
+        "word": "the",
+        "startMs": 4638,
+        "endMs": 4775
+      },
+      {
+        "word": "euro",
+        "startMs": 4775,
+        "endMs": 5280
+      },
+      {
+        "word": "and",
+        "startMs": 5340,
+        "endMs": 5438
+      },
+      {
+        "word": "U.S",
+        "startMs": 5438,
+        "endMs": 5850
+      },
+      {
+        "word": "Treasuries",
+        "startMs": 5920,
+        "endMs": 6400
+      },
+      {
+        "word": "in",
+        "startMs": 6400,
+        "endMs": 6525
+      },
+      {
+        "word": "reserves",
+        "startMs": 6525,
+        "endMs": 7290
+      }
+    ]
+  },
+  {
+    "index": 16,
+    "text": "A Federal Reserve paper calls that misleading: much of it is price, not new buying.",
+    "file": "line-16.wav",
+    "durationMs": 5195,
+    "words": [
+      {
+        "word": "A",
+        "startMs": 0,
+        "endMs": 90
+      },
+      {
+        "word": "Federal",
+        "startMs": 90,
+        "endMs": 565
+      },
+      {
+        "word": "Reserve",
+        "startMs": 565,
+        "endMs": 1010
+      },
+      {
+        "word": "paper",
+        "startMs": 1080,
+        "endMs": 1415
+      },
+      {
+        "word": "calls",
+        "startMs": 1415,
+        "endMs": 1790
+      },
+      {
+        "word": "that",
+        "startMs": 1790,
+        "endMs": 1990
+      },
+      {
+        "word": "misleading",
+        "startMs": 1990,
+        "endMs": 2540
+      },
+      {
+        "word": "much",
+        "startMs": 3050,
+        "endMs": 3252
+      },
+      {
+        "word": "of",
+        "startMs": 3252,
+        "endMs": 3328
+      },
+      {
+        "word": "it",
+        "startMs": 3328,
+        "endMs": 3415
+      },
+      {
+        "word": "is",
+        "startMs": 3415,
+        "endMs": 3570
+      },
+      {
+        "word": "price",
+        "startMs": 3650,
+        "endMs": 4060
+      },
+      {
+        "word": "not",
+        "startMs": 4310,
+        "endMs": 4515
+      },
+      {
+        "word": "new",
+        "startMs": 4515,
+        "endMs": 4690
+      },
+      {
+        "word": "buying",
+        "startMs": 4690,
+        "endMs": 5195
+      }
+    ]
+  },
+  {
+    "index": 17,
+    "text": "What's clear: central banks want an asset nobody can freeze. What's not: how much gold China really holds.",
+    "file": "line-17.wav",
+    "durationMs": 6850,
+    "words": [
+      {
+        "word": "What's",
+        "startMs": 0,
+        "endMs": 230
+      },
+      {
+        "word": "clear",
+        "startMs": 280,
+        "endMs": 650
+      },
+      {
+        "word": "central",
+        "startMs": 910,
+        "endMs": 1295
+      },
+      {
+        "word": "banks",
+        "startMs": 1295,
+        "endMs": 1620
+      },
+      {
+        "word": "want",
+        "startMs": 1620,
+        "endMs": 1808
+      },
+      {
+        "word": "an",
+        "startMs": 1808,
+        "endMs": 1945
+      },
+      {
+        "word": "asset",
+        "startMs": 2000,
+        "endMs": 2420
+      },
+      {
+        "word": "nobody",
+        "startMs": 2420,
+        "endMs": 2770
+      },
+      {
+        "word": "can",
+        "startMs": 2770,
+        "endMs": 2958
+      },
+      {
+        "word": "freeze",
+        "startMs": 2958,
+        "endMs": 3480
+      },
+      {
+        "word": "What's",
+        "startMs": 3890,
+        "endMs": 4095
+      },
+      {
+        "word": "not",
+        "startMs": 4095,
+        "endMs": 4350
+      },
+      {
+        "word": "how",
+        "startMs": 4800,
+        "endMs": 4920
+      },
+      {
+        "word": "much",
+        "startMs": 4920,
+        "endMs": 5208
+      },
+      {
+        "word": "gold",
+        "startMs": 5208,
+        "endMs": 5582
+      },
+      {
+        "word": "China",
+        "startMs": 5582,
+        "endMs": 5932
+      },
+      {
+        "word": "really",
+        "startMs": 5932,
+        "endMs": 6245
+      },
+      {
+        "word": "holds",
+        "startMs": 6245,
+        "endMs": 6850
+      }
+    ]
+  }
+]
