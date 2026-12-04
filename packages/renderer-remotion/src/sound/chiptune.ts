@@ -11,8 +11,25 @@ export const SAMPLE_RATE = 44100;
 
 export type Soundtrack = { left: Float32Array; right: Float32Array; sampleRate: number };
 
+/** Which parts of the soundtrack to generate, and at what gain. */
+export type ChiptuneParts = {
+  /** The music bed: bass, arpeggio, drums, lead and the motor hum (default true). */
+  bed?: boolean;
+  /** Which effect cues to synthesise (default all). */
+  effects?: (kind: pm.SfxKind) => boolean;
+  /** A fixed output gain instead of normalising the peak to 0.89 (so stems of one recipe keep their balance). */
+  gain?: number;
+};
+
+/** The gain chiptune() applies to the whole recipe's mix: stems generated apart use it to keep the balance. */
+export function chiptuneGain(recipe: pm.SoundRecipe, s: pm.VideoSchedule): number {
+  return chiptune(recipe, s).gain;
+}
+
 /** A deterministic generator: the same recipe and schedule always give the same samples. */
-export function chiptune(recipe: pm.SoundRecipe, s: pm.VideoSchedule): Soundtrack {
+export function chiptune(recipe: pm.SoundRecipe, s: pm.VideoSchedule, parts: ChiptuneParts = {}): Soundtrack & { gain: number } {
+  const withBed = parts.bed !== false;
+  const wantFx = parts.effects ?? (() => true);
   const SR = SAMPLE_RATE;
   const duration = s.total / s.fps;
   const LEN = Math.max(1, Math.round(duration * SR));
@@ -46,7 +63,7 @@ export function chiptune(recipe: pm.SoundRecipe, s: pm.VideoSchedule): Soundtrac
   const chordFor = (b: number) => (b === bars - 1 && bars > 1 ? recipe.turnaround : recipe.progression[b % recipe.progression.length]!);
   const quiet = (t: number) => s.quiet.some(([a, b]) => t * s.fps >= a && t * s.fps < b);
 
-  for (let b = 0; b < bars; b++) {
+  for (let b = 0; b < (withBed ? bars : 0); b++) {
     const ch = chordFor(b);
     for (let st = 0; st < 16; st++) {
       const t = b * bar + st * (beat / 4);
@@ -76,7 +93,7 @@ export function chiptune(recipe: pm.SoundRecipe, s: pm.VideoSchedule): Soundtrac
   }
 
   // The motor hum follows the HUD gauge: a step down per slowdown, up per ×2.
-  {
+  if (withBed) {
     let ph = 0;
     for (let i = 0; i < LEN; i++) {
       const frame = (i / SR) * s.fps;
@@ -103,6 +120,7 @@ export function chiptune(recipe: pm.SoundRecipe, s: pm.VideoSchedule): Soundtrac
   };
 
   for (const c of s.sfx) {
+    if (!wantFx(c.kind)) continue;
     const t = c.frame / s.fps;
     switch (c.kind) {
       case "card":
@@ -186,12 +204,12 @@ export function chiptune(recipe: pm.SoundRecipe, s: pm.VideoSchedule): Soundtrac
 
   let peak = 0;
   for (let i = 0; i < LEN; i++) peak = Math.max(peak, Math.abs(L[i]!), Math.abs(R[i]!));
-  const gain = peak > 0 ? 0.89 / peak : 1;
+  const gain = parts.gain ?? (peak > 0 ? 0.89 / peak : 1);
   for (let i = 0; i < LEN; i++) {
     L[i] = L[i]! * gain;
     R[i] = R[i]! * gain;
   }
-  return { left: L, right: R, sampleRate: SR };
+  return { left: L, right: R, sampleRate: SR, gain };
 }
 
 /** 16-bit stereo PCM WAV bytes. */

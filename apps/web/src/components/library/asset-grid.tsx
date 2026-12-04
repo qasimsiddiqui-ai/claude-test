@@ -18,20 +18,20 @@ export function KindIcon({ kind, className }: { kind: string; className?: string
 }
 
 /**
- * A thumbnail: the SVG or image itself (an SVG in an <img> cannot run script),
- * a parts object's newest preview still, or a placeholder (3D models get a
- * still from preview_asset later).
+ * A thumbnail: the newest preview still of a parts object, a model or an SVG
+ * (restyled, from preview_asset), else the SVG or image itself (an SVG in an
+ * <img> cannot run script), or a placeholder.
  */
-export function Thumb({ kind, url, name }: { kind: string; url: string | null; name: string }) {
+export function Thumb({ kind, url, name, still = false }: { kind: string; url: string | null; name: string; still?: boolean }) {
   return (
     <div className="relative aspect-[4/3] bg-muted bg-[linear-gradient(45deg,var(--color-muted)_25%,transparent_25%,transparent_75%,var(--color-muted)_75%),linear-gradient(45deg,var(--color-muted)_25%,transparent_25%,transparent_75%,var(--color-muted)_75%)] bg-[length:16px_16px] bg-[position:0_0,8px_8px]">
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived links
-        <img src={url} alt={name} loading="lazy" className="absolute inset-0 size-full object-contain p-3" />
+        <img src={url} alt={name} loading="lazy" className={still ? "absolute inset-0 size-full object-cover" : "absolute inset-0 size-full object-contain p-3"} />
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-muted text-xs text-muted-foreground">
           <KindIcon kind={kind} className="size-6" />
-          {kind === "model" ? "No still yet" : kind === "parts" ? "Preview it with preview_asset" : "No preview"}
+          {kind === "model" || kind === "parts" || kind === "svg" ? "Preview it with preview_asset" : "No preview"}
         </div>
       )}
     </div>
@@ -45,7 +45,7 @@ export function AssetGrid({ assets, removable, showStyle = true }: { assets: Lib
     <ul className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
       {assets.map((a) => (
         <li key={a.id} className="flex flex-col overflow-hidden rounded-xl border bg-card">
-          <Thumb kind={a.kind} url={a.thumbUrl} name={a.name} />
+          <Thumb kind={a.kind} url={a.thumbUrl} name={a.name} still={a.thumbIsStill} />
           <div className="flex flex-1 flex-col gap-1.5 p-3 text-xs">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">

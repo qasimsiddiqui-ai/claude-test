@@ -44,6 +44,8 @@ export const GLINT_SECONDS = 0.45;
 export type Card = { at: number; until: number; title: string; number: number | null };
 export type Ribbon = { at: number; until: number; text: string; red: boolean };
 export type PlaqueCue = { at: number; until: number; part: string; head: string; dy: number; /** Each step from its frame on; `sub` already carried over. */ steps: { frame: number; value: string; sub: string }[] };
+/** A picture (an SVG asset) on a plate: `x` is its centre across the frame (0..1), `y` its centre in the safe area (0..1), `width` a share of the frame's width. */
+export type PictureCue = { at: number; until: number; svg: string; head: string | null; side: "left" | "center" | "right"; y: number; width: number };
 export type LabelCue = { at: number; until: number; text: string; part: string; side?: "left" | "right"; dy: number };
 export type Change = { from: number; to: number; at: number; frames: number; easing: Easing };
 /** An explode change: `parts` null means every part of the object's explode description. */
@@ -63,6 +65,7 @@ export type SceneSchedule = {
   wipe: number | null;
   labels: LabelCue[];
   plaques: PlaqueCue[];
+  pictures: PictureCue[];
   explode: ExplodeChange | null;
   xray: Change;
   workshop: Change;
@@ -192,6 +195,13 @@ export function buildSchedule(spec: PixelMachineSpec, timeline: Timeline): Video
       return { at: a, until: end, part: pq.part, head: pq.head, dy: pq.dy ?? 0, steps };
     });
 
+    // Pictures pop in like cards.
+    const pictures: PictureCue[] = (scene.pictures ?? []).map((p) => {
+      const a = p.at !== undefined ? at(p.at) : Math.min(end - 1, (card?.at ?? start) + sec(0.6, fps));
+      sfx.push({ frame: a, kind: "card" });
+      return { at: a, until: p.until !== undefined ? Math.max(a + 1, at(p.until)) : end, svg: p.svg, head: p.head ?? null, side: p.side ?? "center", y: p.y ?? 0.25, width: p.width ?? 0.62 };
+    });
+
     // State that carries from scene to scene.
     const changeOf = (v: boolean | { to: boolean; at?: Beat; seconds?: number } | undefined, current: number, defSeconds: number): Change => {
       if (v === undefined) return { from: current, to: current, at: start, frames: 0, easing: "linear" };
@@ -307,6 +317,7 @@ export function buildSchedule(spec: PixelMachineSpec, timeline: Timeline): Video
       wipe,
       labels,
       plaques,
+      pictures,
       explode: ex,
       xray: xr,
       workshop: ws,

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PROTOCOL_VERSION } from "@studio/contracts";
 import { pixelMachineStyle as pm } from "@studio/formats";
 import type { Ctx } from "../../context";
+import { cubeGltf, glb, toBase64 } from "../../../../../../packages/assets/src/fixtures";
 import { registerWorker, runNextJob, setupStudio } from "../../core/test-kit";
 
 vi.mock("server-only", () => ({}));
@@ -52,6 +53,61 @@ describe("upload_asset and preview_asset", () => {
     const shown = await previewAssetTool.run({ video: v.number, asset: ref }, session());
     expect(shown.content.filter((c) => c.type === "image")).toHaveLength(2);
     expect(shown.structuredContent).toMatchObject({ fresh: true });
+  });
+
+  it("previews a model (assembled and exploded) and an SVG (on its plate), and says how the style restyles them", async () => {
+    const v = await createVideo(ctx, { title: "Lock", styleId: "pixel-machine", size: "9:16" });
+    const { json, bin } = cubeGltf();
+    json.nodes = [{ name: "Lock", children: [1, 2] }, { name: "Body", mesh: 0 }, { name: "Key", mesh: 0, translation: [3, 0, 0] }];
+    json.materials = [{ name: "Red plastic", pbrMetallicRoughness: { baseColorFactor: [0.8, 0.05, 0.05, 1], metallicFactor: 0 } }];
+    const model = await uploadAssetTool.run({ video: v.number, kind: "model", name: "Lock", contentBase64: toBase64(glb(json, bin)) }, session());
+    expect(model.isError).toBeFalsy();
+    expect(text(model)).toMatch(/Part ids .*: lock, body, key/);
+    expect(text(model)).toMatch(/Red plastic → accent/);
+    expect(text(model)).toMatch(/Explodes by node: .*key/);
+    expect(text(model)).toMatch(/preview_asset/);
+    const svg = await uploadAssetTool.run({ video: v.number, kind: "svg", name: "Key profile", content: '<svg viewBox="0 0 20 10"><rect width="20" height="10" fill="#c33"/></svg>' }, session());
+    expect(text(svg)).toMatch(/pictures/);
+    const data = await uploadAssetTool.run({ video: v.number, kind: "data", name: "Table", content: "a,b\n1,2" }, session());
+
+    const worker = await registerWorker(ctx, {
+      protocol: PROTOCOL_VERSION,
+      jobTypes: ["asset_still"],
+      renderers: [{ id: "remotion", version: "t", styles: [{ id: "pixel-machine", versions: [1] }], assets: [{ id: "pixel-machine", versions: [1], kinds: ["parts", "model", "svg"] }] }],
+      voices: [],
+    });
+    for (const [up, kind, views] of [
+      [model, "model", ["assembled", "exploded"]],
+      [svg, "svg", ["plate"]],
+    ] as const) {
+      const ref = (up.structuredContent as { ref: string }).ref;
+      const queued = await previewAssetTool.run({ video: v.number, asset: ref }, session());
+      expect(queued.structuredContent).toMatchObject({ queued: true });
+      const payload = await runNextJob(ctx, worker);
+      expect(payload).toMatchObject({ type: "asset_still", kind, size: "9:16", style: { id: "pixel-machine", version: 1 } });
+      const stills = (await ctx.repo.assets.list(v.id, "preview")).filter((a) => (a.meta as { of?: string }).of === ref.slice(6));
+      expect(stills.map((a) => (a.meta as { view?: string }).view).sort()).toEqual([...views].sort());
+      for (const a of stills) await r2.put(a.r2Key, new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+      const shown = await previewAssetTool.run({ video: v.number, asset: ref }, session());
+      expect(shown.content.filter((c) => c.type === "image")).toHaveLength(views.length);
+    }
+    // Data tables have no still.
+    await expect(previewAssetTool.run({ video: v.number, asset: (data.structuredContent as { ref: string }).ref }, session())).rejects.toThrow(/draws parts-kit objects, 3D models and SVGs/);
+  });
+
+  it("a worker that previews only parts-kit objects is not handed a model's preview", async () => {
+    const v = await createVideo(ctx, { title: "Lock", styleId: "pixel-machine", size: "9:16" });
+    const { json, bin } = cubeGltf();
+    const model = await uploadAssetTool.run({ video: v.number, kind: "model", name: "Cube", contentBase64: toBase64(glb(json, bin)) }, session());
+    await previewAssetTool.run({ video: v.number, asset: (model.structuredContent as { ref: string }).ref }, session());
+    const old = await registerWorker(ctx, {
+      protocol: PROTOCOL_VERSION,
+      jobTypes: ["asset_still"],
+      renderers: [{ id: "remotion", version: "t", styles: [{ id: "pixel-machine", versions: [1] }], assets: [{ id: "pixel-machine", versions: [1], kinds: ["parts"] }] }],
+      voices: [],
+    });
+    const { claimJob } = await import("../../core/jobs");
+    expect(await claimJob(old, ["asset_still"])).toBeNull();
   });
 
   it("validate_script counts an uploaded object as the script's asset, not as a missing image", async () => {

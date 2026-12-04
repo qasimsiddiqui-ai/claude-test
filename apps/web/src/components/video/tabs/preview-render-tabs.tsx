@@ -193,7 +193,8 @@ function RenderCard({
                 <TimeAgo iso={String(render.createdAt)} />
               </span>
             </div>
-            {!render.fresh ? <p className="text-xs text-amber-700 dark:text-amber-300">The script or voice changed after this render. Render again to see the changes.</p> : null}
+            {render.sounds ? <SoundsLine sounds={render.sounds} /> : null}
+            {!render.fresh ? <p className="text-xs text-amber-700 dark:text-amber-300">The script, voice or sound changed after this render. Render again to see the changes.</p> : null}
           </>
         ) : (
           <div className="flex h-48 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-center text-sm text-muted-foreground">
@@ -204,6 +205,26 @@ function RenderCard({
         <div className="flex flex-wrap items-center gap-2">{action}</div>
       </div>
     </Section>
+  );
+}
+
+/** What the render mixed in: the music's source and the effects (recorded by the worker). */
+function SoundsLine({ sounds }: { sounds: NonNullable<Render["sounds"]> }) {
+  const music =
+    sounds.music.source === "file"
+      ? `${sounds.music.name ?? "a sound file"}${sounds.music.library ? " (Library)" : ""}`
+      : sounds.music.source === "recipe"
+        ? `generated from ${sounds.music.name ?? "the video's recipe"}`
+        : sounds.music.source === "style"
+          ? "generated from the style's recipe"
+          : "none";
+  const files = sounds.effects.filter((e) => e.source === "file");
+  const generated = sounds.effects.filter((e) => e.source === "generated").reduce((n, e) => n + e.count, 0);
+  return (
+    <p className="text-xs text-muted-foreground">
+      Music: {music}. Effects: {files.length ? `${files.map((e) => `${e.name ?? e.assetId} at ${e.cue} (${e.count}×)`).join(", ")}; ` : ""}
+      {generated} generated. {sounds.loudnessLufs} LUFS{sounds.ducked ? ", ducked under the voice" : ""}.
+    </p>
   );
 }
 

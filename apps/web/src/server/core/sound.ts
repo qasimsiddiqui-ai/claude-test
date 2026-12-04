@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 import type { WorkerCapabilities } from "@studio/contracts";
-import type { VideoRow } from "@studio/db";
+import type { AssetRow, VideoRow } from "@studio/db";
 import type { StyleDefinition } from "@studio/formats";
 import { VoiceSchema, type Voice } from "@studio/video-spec";
 import type { Ctx } from "../context";
@@ -27,6 +27,12 @@ export const SoundPickSchema = z.strictObject({
     .describe('A specific sound: "library:<id>" for a Library sound (list_library), or "asset:<id>" for this video\'s own audio file or sound recipe (upload_asset). Leave out to describe it by tags.'),
   tags: z.array(z.string().trim().min(1).max(40)).max(10).optional().describe('Mood and genre tags, e.g. ["chiptune", "upbeat"]. Start from the style\'s default tags.'),
   description: z.string().trim().max(300).optional().describe("What it should sound like."),
+  cue: z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9_-]{0,31}$/, "A cue name of the style, e.g. whoosh")
+    .optional()
+    .describe('Effects only: the style\'s effect cue this sound plays at (get_style lists them under sound.effectCues, e.g. "whoosh", "clunk", "card"). The file plays at every cue of that name in place of the generated effect. Without it, a tag that names a cue is used.'),
   reason,
 });
 export type SoundPick = z.infer<typeof SoundPickSchema> & {
@@ -94,3 +100,76 @@ export async function workspaceVoices(ctx: Ctx): Promise<VoiceOption[]> {
 }
 
 export const voiceKey = (v: Pick<Voice, "provider" | "voiceId"> | null) => (v ? `${v.provider}/${v.voiceId}` : "none");
+
+// ---------------------------------------------------------------------------
+// What the render mixes in (PLAN.md section 9)
+
+export type SoundPlanEntry = { source: "file" | "recipe"; assetId: string; name?: string; library?: string };
+export type SoundPlan = {
+  /** The music: a file or a recipe; null: generated from the style's recipe. */
+  music: SoundPlanEntry | null;
+  /** Effect files and the style cue each plays at; every other cue is generated. */
+  effects: (SoundPlanEntry & { source: "file"; cue: string })[];
+  /** Picks that could not be used, and why. */
+  notes: string[];
+};
+
+/**
+ * Resolves the video's picks into what the render mixes in. Music, in the
+ * order of what was picked: a Library sound or the video's own audio file is
+ * used as it is; a sound recipe (the video's own) is generated; nothing
+ * usable means the style's recipe. Effects: a picked audio file plays at its
+ * cue (`cue`, else the first tag that names one of the style's cues); the
+ * other cues are generated. Pure: the caller passes the video's assets and
+ * the style's cue names.
+ */
+export function resolveSoundPlan(sound: VideoSound | null, assets: Pick<AssetRow, "id" | "kind" | "status" | "label">[], cues: readonly string[]): SoundPlan {
+  const notes: string[] = [];
+  const byId = new Map(assets.filter((a) => a.status === "ready").map((a) => [a.id, a]));
+  const entry = (p: SoundPick, what: string): SoundPlanEntry | null => {
+    if (!p.ref) return null;
+    const id = p.ref.replace(/^(asset|library):/, "");
+    if (p.ref.startsWith("library:")) {
+      notes.push(`The ${what} names ${p.ref}, which was never taken into the video; save the sound pick again.`);
+      return null;
+    }
+    const a = byId.get(id);
+    if (!a) {
+      notes.push(`The ${what} names asset:${id}, which is not a ready asset of this video.`);
+      return null;
+    }
+    const name = p.name ?? a.label ?? undefined;
+    if (a.kind === "sound") return { source: "file", assetId: a.id, ...(name ? { name } : {}), ...(p.library ? { library: p.library } : {}) };
+    if (a.kind === "sound_recipe") return { source: "recipe", assetId: a.id, ...(name ? { name } : {}), ...(p.library ? { library: p.library } : {}) };
+    notes.push(`The ${what} names asset:${id}, a ${a.kind}, not a sound or a sound recipe.`);
+    return null;
+  };
+  const music = sound?.music ? entry(sound.music, "music") : null;
+  const effects: SoundPlan["effects"] = [];
+  const taken = new Set<string>();
+  for (const [i, p] of (sound?.effects ?? []).entries()) {
+    if (!p.ref) continue;
+    const e = entry(p, `effect ${i + 1}`);
+    if (!e) continue;
+    if (e.source !== "file") {
+      notes.push(`Effect ${i + 1} is a recipe: the style generates effects at its own cues, so it is not used.`);
+      continue;
+    }
+    const cue = p.cue && cues.includes(p.cue) ? p.cue : (p.tags ?? []).map((t) => t.toLowerCase()).find((t) => cues.includes(t));
+    if (!cue) {
+      notes.push(`Effect ${i + 1} (${e.name ?? e.assetId}) names no cue of the style${cues.length ? ` (${cues.join(", ")})` : ""}, so it is not placed.`);
+      continue;
+    }
+    if (taken.has(cue)) {
+      notes.push(`Effect ${i + 1} is a second sound for the cue "${cue}"; the first one is used.`);
+      continue;
+    }
+    taken.add(cue);
+    effects.push({ ...e, source: "file", cue });
+  }
+  return { music, effects, notes };
+}
+
+/** The part of a sound plan a render's identity depends on (null when nothing is chosen, so old render hashes still hold). */
+export const soundPlanKey = (plan: SoundPlan) =>
+  plan.music || plan.effects.length ? { music: plan.music ? [plan.music.source, plan.music.assetId] : null, effects: plan.effects.map((e) => [e.cue, e.assetId]) } : null;

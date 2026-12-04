@@ -4,7 +4,7 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import type { AssetStillPayload, JobResult, RenderPayload, StillsPayload } from "@studio/contracts";
-import type { Renderer, RenderInput } from "@studio/video-spec";
+import type { Renderer, RenderInput, RenderSoundInput } from "@studio/video-spec";
 import { probe } from "../ffmpeg";
 import { JobError, mapLimit, type JobContext } from "./context";
 
@@ -85,14 +85,26 @@ export async function runStills(ctx: JobContext, payload: StillsPayload): Promis
   return { type: "stills", stills: out, renderer: { id: renderer.id, version: renderer.version } };
 }
 
+/** Download the chosen music and effects into the cache; the renderer reads them as local files. */
+async function resolveSound(ctx: JobContext, payload: RenderPayload): Promise<RenderSoundInput | undefined> {
+  const s = payload.sound;
+  if (!s) return undefined;
+  const local = async (url: string) => path.join(ctx.cache.dir, await ctx.cache.get(url, ctx.signal));
+  const music = s.music ? { source: s.music.source, assetId: s.music.assetId, path: await local(s.music.url), name: s.music.name, library: s.music.library, tempo: s.music.tempo ?? null } : null;
+  const effects = await mapLimit(s.effects, 4, async (e) => ({ source: "file" as const, cue: e.cue, assetId: e.assetId, path: await local(e.url), name: e.name, library: e.library }));
+  ctx.log.info("sound ready", { music: music?.source ?? "style", effects: effects.length });
+  return { music, effects };
+}
+
 export async function runRender(ctx: JobContext, payload: RenderPayload): Promise<JobResult> {
   const renderer = requireRenderer(ctx, payload);
   ctx.progress(0, "fetching inputs");
   const inputs = await resolveInputs(ctx, payload, (p) => ctx.progress(p * 0.05, "fetching inputs"));
+  const sound = await resolveSound(ctx, payload);
   ctx.progress(0.05, `rendering ${payload.quality}`);
   const started = Date.now();
   const output = await renderer.render(
-    { spec: payload.spec, ...inputs, outDir: path.join(ctx.workDir, "render"), quality: payload.quality, signal: ctx.signal },
+    { spec: payload.spec, ...inputs, sound, outDir: path.join(ctx.workDir, "render"), quality: payload.quality, signal: ctx.signal },
     (p) => ctx.progress(0.05 + 0.85 * Math.min(1, Math.max(0, p)), `rendering ${payload.quality} ${Math.round(p * 100)}%`),
   );
   ctx.log.info("rendered", { ms: Date.now() - started, file: path.basename(output.file) });
@@ -123,10 +135,11 @@ export async function runRender(ctx: JobContext, payload: RenderPayload): Promis
     sizeBytes,
     hasAudio: Boolean(facts.audio),
     renderer: { id: renderer.id, version: renderer.version },
+    ...(output.sounds ? { sounds: output.sounds } : {}),
   };
 }
 
-/** preview_asset: one asset alone in its style (assembled and exploded), uploaded as `preview` files. */
+/** preview_asset: one asset alone in its style (objects and models assembled and exploded, an SVG on its plate), uploaded as `preview` files. */
 export async function runAssetStill(ctx: JobContext, payload: AssetStillPayload): Promise<JobResult> {
   const r = ctx.renderer;
   if (!r || !r.assetStills) throw new JobError("this worker's renderer cannot draw asset stills", true);

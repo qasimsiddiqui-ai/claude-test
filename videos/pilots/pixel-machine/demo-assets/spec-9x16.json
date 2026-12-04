@@ -1,0 +1,445 @@
+{
+ "specVersion": 1,
+ "format": {
+  "id": "pixel-machine",
+  "version": 1
+ },
+ "meta": {
+  "title": "How a pin tumbler lock works",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "timing": {
+   "wordsPerSecond": 2.2,
+   "minLineSeconds": 1.7,
+   "linePauseSeconds": 0.2,
+   "endHoldSeconds": 1
+  },
+  "object": "asset:ast_ms7dc983wzu9",
+  "handle": "@SHORTS.STUDIO",
+  "hud": {
+   "tag": "KEY IN",
+   "plate": "PINS SET",
+   "counter": 5,
+   "gauge": 12,
+   "icon": "key",
+   "flash": "\u00d72 ZOOM!"
+  }
+ },
+ "scenes": [
+  {
+   "id": "hook",
+   "type": "hook",
+   "holdSeconds": 1.8,
+   "title": "HOW DOES A\n*LOCK* KNOW?",
+   "lines": [
+    {
+     "id": "hook-1",
+     "text": "*FIVE* LITTLE PINS SAY NO"
+    }
+   ],
+   "opening": {
+    "yaw": -30,
+    "pitch": 12,
+    "zoom": 0.85,
+    "shift": [
+     0,
+     -0.04
+    ]
+   },
+   "camera": {
+    "move": "push",
+    "to": {
+     "zoom": 0.95
+    }
+   },
+   "motions": [
+    {
+     "type": "glint",
+     "part": "lamp",
+     "at": "start+1.0"
+    }
+   ]
+  },
+  {
+   "id": "stop",
+   "type": "chapter",
+   "number": 1,
+   "question": "WHAT *STOPS* IT?",
+   "holdSeconds": 1.6,
+   "lines": [
+    {
+     "id": "stop-1",
+     "text": "NO KEY: PINS CROSS THE GAP"
+    }
+   ],
+   "ribbonAt": "start+2.6",
+   "camera": {
+    "move": "orbit",
+    "from": {
+     "target": "object",
+     "yaw": -22,
+     "pitch": 14,
+     "zoom": 1.05,
+     "shift": [
+      0,
+      -0.05
+     ]
+    },
+    "to": {
+     "pitch": 8
+    },
+    "degrees": 20
+   },
+   "workshop": {
+    "to": false,
+    "at": "start+0.3"
+   },
+   "xray": {
+    "to": true,
+    "at": "start+0.5"
+   },
+   "hud": {
+    "steps": [
+     {
+      "tag": "NO KEY",
+      "counter": 0,
+      "gauge": 0
+     }
+    ],
+    "at": "start+1.0"
+   },
+   "labels": [
+    {
+     "text": "SPRING",
+     "part": "spring-1",
+     "side": "left",
+     "at": "start+1.4"
+    },
+    {
+     "text": "DRIVER PIN",
+     "part": "driver-pin-2",
+     "side": "left",
+     "at": "start+1.7",
+     "dy": 70
+    },
+    {
+     "text": "KEY PIN",
+     "part": "key-pin-5",
+     "side": "right",
+     "at": "start+2.0",
+     "dy": 60
+    }
+   ],
+   "motions": [
+    {
+     "type": "move",
+     "part": "key",
+     "offset": [
+      -2.1,
+      0,
+      0
+     ],
+     "seconds": 0.6,
+     "sound": "slide"
+    },
+    {
+     "type": "move",
+     "part": "pins",
+     "offset": [
+      0,
+      -0.19,
+      0
+     ],
+     "at": "start+0.8",
+     "seconds": 0.25,
+     "easing": "in",
+     "sound": "clunk"
+    },
+    {
+     "type": "shake",
+     "part": "plug",
+     "at": "start+3.2",
+     "seconds": 0.6
+    }
+   ]
+  },
+  {
+   "id": "key",
+   "type": "chapter",
+   "number": 2,
+   "question": "WHAT DOES THE *KEY* DO?",
+   "holdSeconds": 1.6,
+   "lines": [
+    {
+     "id": "key-1",
+     "text": "ITS CUTS LIFT EACH PIN"
+    }
+   ],
+   "ribbonAt": "start+3.0",
+   "camera": {
+    "move": "hold",
+    "to": {
+     "target": "object",
+     "yaw": -18,
+     "pitch": 10,
+     "zoom": 0.82,
+     "shift": [
+      0,
+      -0.32
+     ]
+    }
+   },
+   "pictures": [
+    {
+     "svg": "asset:ast_rts6b9aqsw10",
+     "head": "THE KEY",
+     "y": 0.2,
+     "width": 0.78,
+     "at": "start+0.5"
+    }
+   ],
+   "hud": {
+    "steps": [
+     {
+      "tag": "KEY IN",
+      "counter": 1,
+      "gauge": 3
+     },
+     {
+      "counter": 2,
+      "gauge": 5
+     },
+     {
+      "counter": 3,
+      "gauge": 8
+     },
+     {
+      "counter": 4,
+      "gauge": 10
+     },
+     {
+      "counter": 5,
+      "gauge": 12
+     }
+    ],
+    "at": "start+2.0",
+    "every": 0.12
+   },
+   "motions": [
+    {
+     "type": "move",
+     "part": "key",
+     "offset": [
+      -2.1,
+      0,
+      0
+     ],
+     "seconds": 0.05,
+     "back": "start+1.9",
+     "sound": "keyin"
+    },
+    {
+     "type": "move",
+     "part": "pins",
+     "offset": [
+      0,
+      -0.19,
+      0
+     ],
+     "seconds": 0.05,
+     "back": "start+2.0"
+    },
+    {
+     "type": "flash",
+     "part": "pins",
+     "at": "start+2.1",
+     "seconds": 0.3,
+     "sound": "ding"
+    }
+   ]
+  },
+  {
+   "id": "turn",
+   "type": "chapter",
+   "number": 3,
+   "question": "WHY DOES IT *TURN*?",
+   "holdSeconds": 2.4,
+   "lines": [
+    {
+     "id": "turn-1",
+     "text": "ALL GAPS MEET THE SHEAR LINE"
+    }
+   ],
+   "ribbonAt": "start+2.2",
+   "camera": {
+    "move": "orbit",
+    "from": {
+     "target": "object",
+     "yaw": -34,
+     "pitch": 12,
+     "zoom": 1.0,
+     "shift": [
+      0,
+      -0.04
+     ]
+    },
+    "to": {
+     "pitch": 16
+    },
+    "degrees": -22
+   },
+   "labels": [
+    {
+     "text": "SHEAR LINE",
+     "part": "pin-stack-3",
+     "side": "right",
+     "at": "start+0.4",
+     "dy": 40
+    },
+    {
+     "text": "PLUG TURNS",
+     "part": "plug-body",
+     "side": "left",
+     "at": "start+1.6",
+     "dy": 80
+    }
+   ],
+   "motions": [
+    {
+     "type": "move",
+     "part": "plug",
+     "rotate": [
+      90,
+      0,
+      0
+     ],
+     "at": "start+1.2",
+     "seconds": 0.6,
+     "easing": "back",
+     "sound": "unclunk"
+    },
+    {
+     "type": "move",
+     "part": "key",
+     "rotate": [
+      90,
+      0,
+      0
+     ],
+     "at": "start+1.2",
+     "seconds": 0.6,
+     "easing": "back"
+    },
+    {
+     "type": "move",
+     "part": "key-pin-1",
+     "rotate": [
+      90,
+      0,
+      0
+     ],
+     "at": "start+1.2",
+     "seconds": 0.6,
+     "easing": "back"
+    },
+    {
+     "type": "move",
+     "part": "key-pin-2",
+     "rotate": [
+      90,
+      0,
+      0
+     ],
+     "at": "start+1.2",
+     "seconds": 0.6,
+     "easing": "back"
+    },
+    {
+     "type": "move",
+     "part": "key-pin-3",
+     "rotate": [
+      90,
+      0,
+      0
+     ],
+     "at": "start+1.2",
+     "seconds": 0.6,
+     "easing": "back"
+    },
+    {
+     "type": "move",
+     "part": "key-pin-4",
+     "rotate": [
+      90,
+      0,
+      0
+     ],
+     "at": "start+1.2",
+     "seconds": 0.6,
+     "easing": "back"
+    },
+    {
+     "type": "move",
+     "part": "key-pin-5",
+     "rotate": [
+      90,
+      0,
+      0
+     ],
+     "at": "start+1.2",
+     "seconds": 0.6,
+     "easing": "back"
+    },
+    {
+     "type": "flash",
+     "part": "lamp",
+     "at": "start+1.8",
+     "seconds": 0.4
+    }
+   ],
+   "xray": {
+    "to": false,
+    "at": "start+0.9"
+   }
+  },
+  {
+   "id": "stat",
+   "type": "stat",
+   "holdSeconds": 0.9,
+   "title": "MODERN LOCK: *1848*",
+   "lines": [
+    {
+     "id": "stat-1",
+     "text": "INVENTED BY LINUS YALE SR."
+    }
+   ],
+   "xray": false,
+   "workshop": true,
+   "explode": {
+    "to": 1,
+    "at": "start+0.4"
+   },
+   "camera": {
+    "move": "pull",
+    "to": {
+     "target": "object",
+     "yaw": -24,
+     "pitch": 14,
+     "zoom": 0.78
+    }
+   }
+  },
+  {
+   "id": "follow",
+   "type": "follow",
+   "explode": 0,
+   "lines": [
+    {
+     "id": "follow-1",
+     "text": "WHAT SHOULD WE OPEN NEXT?"
+    }
+   ]
+  }
+ ]
+}

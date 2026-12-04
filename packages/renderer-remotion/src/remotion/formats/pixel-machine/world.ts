@@ -49,6 +49,8 @@ export type WorldOptions = {
   handle: string;
   /** No workshop at all (asset previews). */
   bare?: boolean;
+  /** Builds the object (default: from the parts-kit object; a model passes its own, see model3d.ts). */
+  build?: (shared: Shared, fades: { xray: Uniform<number> }) => BuiltObject;
 };
 
 export function buildWorld(obj: pm.PartsObject, schedule: pm.VideoSchedule | null, shared: Shared, opts: WorldOptions): World {
@@ -57,7 +59,7 @@ export function buildWorld(obj: pm.PartsObject, schedule: pm.VideoSchedule | nul
   const fWork: Uniform<number> = { value: 1 };
   const fXray: Uniform<number> = { value: 0 };
 
-  const object = buildObject(obj, shared, { xray: fXray });
+  const object = opts.build ? opts.build(shared, { xray: fXray }) : buildObject(obj, shared, { xray: fXray });
   scene.add(object.root);
   const B = object.bounds;
   const c = new THREE.Vector3(...B.center);
@@ -310,12 +312,15 @@ export function buildWorld(obj: pm.PartsObject, schedule: pm.VideoSchedule | nul
     work.visible = false;
     applyParts(0, { explode });
     scene.updateMatrixWorld(true);
-    // Frame the exploded object too: grow the radius by the largest explode offset.
-    const reach = explode > 0 ? Math.max(0, ...(obj.explode?.parts ?? []).map((e) => Math.hypot(...e.offset))) * 0.6 : 0;
     // An asset still has no HUD or card: frame the object in the whole frame below the title tag.
     const whole = { ...layout, safe: { top: layout.hud.y + 90, bottom: layout.height - 40, left: 40, right: layout.width - 40 } };
-    const ext = { hw: extent.hw + reach, hh: extent.hh + reach, hd: extent.hd + reach };
-    frameCamera(c, { yaw: -24, pitch: 16, zoom: 1, fov: 38, shift: [0, 0] }, ext, whole, camPos, lookAt);
+    // Exploded: frame what is drawn now (offsets may be in any parent's units, e.g. a model's millimetres).
+    const box = explode > 0 ? visibleBox(object.root) : null;
+    const target = box ? box.getCenter(new THREE.Vector3()) : c;
+    const ext = box
+      ? objectExtent({ min: box.min.toArray(), max: box.max.toArray(), center: target.toArray(), radius: box.getSize(new THREE.Vector3()).length() / 2 })
+      : extent;
+    frameCamera(target, { yaw: -24, pitch: 16, zoom: 1, fov: 38, shift: [0, 0] }, ext, whole, camPos, lookAt);
     return { camera: { position: camPos.clone(), lookAt: lookAt.clone(), fov: 38 }, workshop: 0 };
   };
 
@@ -375,4 +380,21 @@ export function frameCamera(target: THREE.Vector3, p: Omit<pm.Pose, "target">, e
   const nx = (L.safe.left + L.safe.right) / L.width - 1 + p.shift[0];
   const ny = 1 - (L.safe.top + L.safe.bottom) / L.height + p.shift[1];
   outLook.copy(target).addScaledVector(right, -nx * halfW).addScaledVector(up, -ny * halfH);
+}
+
+/** World box of the visible meshes under `root` (its matrices up to date). */
+function visibleBox(root: THREE.Object3D): THREE.Box3 | null {
+  const box = new THREE.Box3();
+  const part = new THREE.Box3();
+  const visit = (o: THREE.Object3D) => {
+    if (!o.visible) return;
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh && mesh.geometry) {
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      box.union(part.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld));
+    }
+    for (const c of o.children) visit(c);
+  };
+  visit(root);
+  return box.isEmpty() ? null : box;
 }

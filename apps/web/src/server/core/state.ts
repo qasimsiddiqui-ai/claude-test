@@ -9,7 +9,7 @@ import type { AssetRow, JobRow, StepRow, VideoRow } from "@studio/db";
 import { getStyle, imageRefs, listStyles, validateSpec } from "@studio/formats";
 import { hashJson, isSize, lineInputHash, scriptLines, type Issue, type Size, type VideoSpec } from "@studio/video-spec";
 import type { Ctx } from "../context";
-import { parseSound, resolveVoice } from "./sound";
+import { parseSound, resolveSoundPlan, resolveVoice, soundPlanKey } from "./sound";
 
 /** Asset kinds a script can name as `asset:<id>`: images, and description assets (ADR-0002): parts-kit objects, SVGs, models, data tables, sounds and sound recipes. */
 export const SCRIPT_ASSET_KINDS = ["image", "parts", "svg", "model", "data", "sound", "sound_recipe"] as const;
@@ -143,9 +143,13 @@ export async function loadVideoState(ctx: Ctx, video: VideoRow) {
     return a && (!a.license || !a.author);
   });
 
+  // What the render mixes in: the chosen music and effects (PLAN.md section 9).
+  const soundPlan = resolveSoundPlan(sound, ready, style?.effectCues ?? []);
+  const soundKey = soundPlanKey(soundPlan);
+
   // Render identity: what a render must have been made from to be current.
   const renderHash = spec
-    ? await hashJson({ spec, audio: Object.fromEntries(Object.entries(audio).map(([k, v]) => [k, v.assetId])), renderer: RENDERER_ID })
+    ? await hashJson({ spec, audio: Object.fromEntries(Object.entries(audio).map(([k, v]) => [k, v.assetId])), renderer: RENDERER_ID, ...(soundKey ? { sound: soundKey } : {}) })
     : null;
   const renders = ready.filter((a) => a.kind === "render");
   const latestDraft = renders.find((a) => a.quality === "draft") ?? null;
@@ -174,6 +178,7 @@ export async function loadVideoState(ctx: Ctx, video: VideoRow) {
     voice,
     silent,
     sound,
+    soundPlan,
     lines,
     audio,
     audioComplete,

@@ -7,6 +7,7 @@
 import { random } from "remotion";
 import { pixelMachineStyle as pm } from "@studio/formats";
 import type { Projected, ScreenBounds } from "./engine";
+import { pictureKey, pictureLayout, type PictureImage, type PictureSource } from "./picture";
 import { draw3, draw5, drawSlab, drawSlabRuns, makeCanvas, panel, rect, type Ctx } from "./pixels";
 
 const PAL = pm.PALETTE;
@@ -306,6 +307,55 @@ function drawPlaques(ctx: Ctx, L: pm.Layout, fps: number, frame: number, plaques
   }
 }
 
+// ------------------------------------------------------------------ pictures
+
+/** Loaded pictures: each SVG's source (by asset ref) and its pixel art (by pictureKey). */
+export type Pictures = { sources: Map<string, PictureSource>; images: Map<string, PictureImage> };
+
+/** One picture plate: a gold head (optional), an ink-framed cream plate with chrome rivets, the SVG's pixel art. */
+export function drawPicture(ctx: Ctx, L: pm.Layout, cue: Pick<pm.PictureCue, "svg" | "head" | "side" | "y" | "width">, pics: Pictures, scale = 1) {
+  const src = pics.sources.get(cue.svg);
+  if (!src) return;
+  const box = pictureLayout(cue, L, src.aspect);
+  const img = pics.images.get(pictureKey(cue.svg, box.px.w, box.px.h));
+  if (!img) return;
+  const S = L.ui;
+  ctx.save();
+  ctx.translate(box.x + box.w / 2, box.y + box.h / 2);
+  ctx.scale(scale, scale);
+  ctx.translate(-box.w / 2, -box.h / 2);
+  const top = box.headH ? box.headH - S : 0;
+  panel(ctx, 0, top, box.w, box.h - top, S, PAL.cream[3], PAL.white, PAL.cream[2]);
+  for (const [rx, ry] of [
+    [2 * S, top + 2 * S],
+    [box.w - 4 * S, top + 2 * S],
+    [2 * S, box.h - 4 * S],
+    [box.w - 4 * S, box.h - 4 * S],
+  ] as const) {
+    rect(ctx, rx, ry, 2 * S, 2 * S, PAL.chrome[1]);
+    rect(ctx, rx, ry, S, S, PAL.chrome[3]);
+  }
+  if (cue.head) {
+    const head = cue.head.toUpperCase();
+    const hw = Math.min(box.w, (pm.measure5(head) + 10) * S);
+    const hx = Math.round((box.w - hw) / 2 / S) * S;
+    panel(ctx, hx, 0, hw, box.headH, S, PAL.gold[2], PAL.gold[3], PAL.gold[1]);
+    draw5(ctx, head, hx + Math.round((hw - pm.measure5(head) * S) / 2 / S) * S, 3 * S, S, PAL.maroon);
+  }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img.canvas, box.img.x - box.x, box.img.y - box.y, box.img.w, box.img.h);
+  ctx.restore();
+}
+
+/** Pictures of the scene: pop in at 12 fps like plaques, gone at `until`. */
+function drawPictures(ctx: Ctx, L: pm.Layout, fps: number, frame: number, cues: pm.PictureCue[], pics: Pictures) {
+  for (const p of cues) {
+    if (frame < p.at || frame >= p.until) continue;
+    const k = step12(frame - p.at, fps);
+    drawPicture(ctx, L, p, pics, POP[Math.min(k, 2)]!);
+  }
+}
+
 /** Glint motions: a pixel star on the part's anchor for GLINT_SECONDS, once or every few seconds. */
 function glints(ctx: Ctx, fps: number, frame: number, motions: pm.MotionCue[], P: Projected) {
   for (const m of motions) {
@@ -408,12 +458,13 @@ function sparks(ctx: Ctx, fps: number, frame: number, P: Projected, work: number
 }
 
 /** Every UI element for one frame of a video. */
-export function drawUI(ctx: Ctx, L: pm.Layout, s: pm.VideoSchedule, frame: number, P: Projected, workshop: number, handle: string, B: ScreenBounds | null = null) {
+export function drawUI(ctx: Ctx, L: pm.Layout, s: pm.VideoSchedule, frame: number, P: Projected, workshop: number, handle: string, B: ScreenBounds | null = null, pics: Pictures | null = null) {
   ctx.clearRect(0, 0, L.width, L.height);
   ctx.imageSmoothingEnabled = false;
   const sc = pm.sceneAt(s, frame);
   sparks(ctx, s.fps, frame, P, workshop);
   glints(ctx, s.fps, frame, sc.motions, P);
+  if (pics) drawPictures(ctx, L, s.fps, frame, sc.pictures, pics);
   drawPlaques(ctx, L, s.fps, frame, sc.plaques, P);
   drawLabels(ctx, L, s.fps, frame, sc.labels, P, B);
   x2Sprite(ctx, L, s.fps, frame, s.x2);

@@ -17,7 +17,7 @@ import { getStyle } from "@studio/formats";
 import type { Ctx } from "../context";
 import { getVideoOrThrow, syncStepStatus } from "./change";
 import { assertAllowedFile, baseContentType, InputError, readUrl } from "./media";
-import { readAssetBytes } from "./assets";
+import { readAssetBytes, THUMB_VIEW } from "./assets";
 import { signBlobUrl } from "../blob";
 
 /** Asset kinds that can be promoted to the Library's Assets tab. */
@@ -320,7 +320,7 @@ export async function updateLibrarySound(ctx: Ctx, ref: string, details: SoundDe
 // ---------------------------------------------------------------------------
 // Views for the Library page and the style pages (signed links, source videos)
 
-/** Library assets with a thumbnail link (an SVG or image itself; a parts object's newest preview still), its style's name and the video it came from. */
+/** Library assets with a thumbnail link (the newest preview still of a parts object, model or SVG; else an SVG or image itself), its style's name and the video it came from. */
 async function decorateAssets(ctx: Ctx, assets: LibraryAsset[]) {
   const videoIds = [...new Set(assets.map((a) => a.fromVideoId).filter((id): id is string => Boolean(id)))];
   const videos = new Map((await Promise.all(videoIds.map((id) => ctx.repo.videos.get(id)))).filter((v): v is VideoRow => Boolean(v)).map((v) => [v.id, v]));
@@ -329,16 +329,18 @@ async function decorateAssets(ctx: Ctx, assets: LibraryAsset[]) {
   return Promise.all(
     assets.map(async (a) => {
       const from = a.fromVideoId ? videos.get(a.fromVideoId) : undefined;
+      const view = THUMB_VIEW[a.kind];
       const still =
-        a.kind === "parts" && a.fromVideoId
-          ? (previewsByVideo.get(a.fromVideoId) ?? []).find((p) => p.status === "ready" && (p.meta as { of?: string; view?: string } | null)?.of === a.fromAssetId && (p.meta as { view?: string }).view === "assembled")
+        view && a.fromVideoId
+          ? (previewsByVideo.get(a.fromVideoId) ?? []).find((p) => p.status === "ready" && (p.meta as { of?: string; view?: string } | null)?.of === a.fromAssetId && (p.meta as { view?: string }).view === view)
           : undefined;
       const url = await libraryFileUrl(ctx, a.fileId);
       return {
         ...a,
         styleName: getStyle(a.styleId)?.name ?? a.styleId,
         url,
-        thumbUrl: a.kind === "svg" || a.kind === "image" ? url : still ? await libraryFileUrl(ctx, still.id) : null,
+        thumbUrl: still ? await libraryFileUrl(ctx, still.id) : a.kind === "svg" || a.kind === "image" ? url : null,
+        thumbIsStill: Boolean(still),
         fromVideo: from ? { id: from.id, number: from.number, title: from.title } : null,
       };
     }),

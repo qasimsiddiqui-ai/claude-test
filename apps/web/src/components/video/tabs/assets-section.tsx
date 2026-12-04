@@ -75,7 +75,7 @@ function Visual({ a }: { a: DetailAsset }) {
         {ASSET_KIND_NAMES[a.kind]}
       </div>
     );
-  return <Thumb kind={a.kind} url={a.thumbUrl ? stableUrl(`${a.id}:thumb`, a.thumbUrl) : null} name={a.name ?? a.kind} />;
+  return <Thumb kind={a.kind} url={a.thumbUrl ? stableUrl(`${a.id}:thumb`, a.thumbUrl) : null} name={a.name ?? a.kind} still={a.thumbIsStill} />;
 }
 
 /** Every description asset of the video, with a preview and "Promote to Library". */

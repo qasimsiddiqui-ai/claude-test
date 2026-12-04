@@ -12,7 +12,7 @@ import type { Ctx } from "../context";
 import { getVideoOrThrow, syncStepStatus } from "./change";
 import { ALLOWED_TYPES, InputError, assertAllowedFile, hashBytes } from "./media";
 import { isOnline } from "./online";
-import type { WorkerCapabilities } from "@studio/contracts";
+import { PreviewableAssetKindSchema, type WorkerCapabilities } from "@studio/contracts";
 
 /** What upload_asset records on the asset row (`meta`). */
 export type DescriptionAssetMeta = {
@@ -103,12 +103,17 @@ async function uploadCheckedAsset(ctx: Ctx, videoRef: string | number, kind: Che
   if (!checked.ok || !checked.bytes) return { ok: false, asset: null, issues: checked.issues, summary: checked.summary ?? undefined };
   assertAllowedFile(kind, checked.contentType, checked.bytes.byteLength);
   const name = input.name.trim().slice(0, 80) || kind;
+  // What the video's style will do to it at render (SVGs and models): notes for Claude, and warnings.
+  const restyle = kind === "svg" || kind === "model" ? (getStyle(video.styleId, video.styleVersion)?.restyleNotes?.(kind, checked.bytes, name) ?? null) : null;
+  if (restyle) checked.issues.push(...restyle.issues);
+  if (restyle?.issues.some((i) => i.severity === "error")) return { ok: false, asset: null, issues: checked.issues, summary: checked.summary ?? undefined };
+  const summary = restyle ? { ...(checked.summary as object), restyle: restyle.notes } : checked.summary;
   const meta: DescriptionAssetMeta = {
     name,
     style: { id: video.styleId, version: video.styleVersion },
     contentHash: await hashBytes(checked.bytes),
     warnings: checked.issues.filter((i) => i.severity === "warning"),
-    summary: checked.summary,
+    summary,
   };
   const asset = await ctx.repo.assets.create({
     videoId: video.id,
@@ -130,7 +135,7 @@ async function uploadCheckedAsset(ctx: Ctx, videoRef: string | number, kind: Che
   await ctx.env.MEDIA.put(asset.r2Key, checked.bytes, { httpMetadata: { contentType: checked.contentType } });
   await ctx.repo.events.add(ctx.actor, "asset.uploaded", { assetId: asset.id, kind, name, warnings: meta.warnings.length }, video.id);
   await syncStepStatus(ctx, video.id);
-  return { ok: true, asset, issues: checked.issues, summary: checked.summary ?? undefined };
+  return { ok: true, asset, issues: checked.issues, summary: summary ?? undefined };
 }
 
 /** What upload_asset takes for a video: its style's kinds (parts) and the checked kinds, with their rules. */
@@ -216,12 +221,19 @@ export async function previewHash(asset: AssetRow, video: { styleId: string; sty
   return hashJson({ content: meta.contentHash ?? asset.id, style: [video.styleId, video.styleVersion], size: video.size });
 }
 
-/** A video's description asset by id, or a readable error. */
+/** The preview still that stands for an asset in thumbnails, by kind. */
+export const THUMB_VIEW: Record<string, string> = { parts: "assembled", model: "assembled", svg: "plate" };
+
+/** Kinds preview_asset draws: parts-kit objects and models (assembled, exploded) and SVGs (on the plate a scene shows them on). */
+export const PREVIEWABLE_KINDS = PreviewableAssetKindSchema.options;
+
+/** A video's previewable description asset by id, or a readable error. */
 export async function getDescriptionAsset(ctx: Ctx, videoId: string, ref: string) {
   const id = ref.trim().replace(/^asset:/, "");
   const asset = await ctx.repo.assets.get(id);
   if (!asset || asset.videoId !== videoId) throw new InputError(`asset:${id} is not an asset of this video.`);
-  if (asset.kind !== "parts") throw new InputError(`asset:${id} is a ${asset.kind}; preview_asset draws parts-kit objects (kind "parts").`);
+  if (!(PREVIEWABLE_KINDS as readonly string[]).includes(asset.kind))
+    throw new InputError(`asset:${id} is a ${asset.kind}; preview_asset draws parts-kit objects, 3D models and SVGs (kinds ${PREVIEWABLE_KINDS.join(", ")}).`);
   return asset;
 }
 
@@ -246,8 +258,8 @@ export async function queueAssetPreview(ctx: Ctx, videoRef: string | number, ass
   for (const j of await ctx.repo.jobs.activeForVideo(video.id, "asset_still")) {
     if (j.status === "queued" && (j.params as { assetId?: string } | null)?.assetId === asset.id) await ctx.repo.jobs.cancel(j.id);
   }
-  const job = await ctx.repo.jobs.create({ videoId: video.id, type: "asset_still", params: { assetId: asset.id }, createdBy: ctx.userId });
-  await ctx.repo.events.add(ctx.actor, "job.queued", { jobId: job.id, type: "asset_still", params: { assetId: asset.id } }, video.id);
+  const job = await ctx.repo.jobs.create({ videoId: video.id, type: "asset_still", params: { assetId: asset.id, kind: asset.kind }, createdBy: ctx.userId });
+  await ctx.repo.events.add(ctx.actor, "job.queued", { jobId: job.id, type: "asset_still", params: { assetId: asset.id, kind: asset.kind } }, video.id);
   const online = (await ctx.repo.workers.list()).filter(isOnline);
   let message = online.length ? "Queued." : "Queued. Waiting for a worker to come online.";
   if (online.length) {

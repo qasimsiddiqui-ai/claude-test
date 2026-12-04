@@ -101,7 +101,7 @@ export async function runNextJob(ctx: Ctx, auth: Awaited<ReturnType<typeof regis
     await completeJob(auth, job!.id, { type: "stills", stills });
   } else if (payload.type === "asset_still") {
     const stills = [];
-    for (const view of ["assembled", "exploded"]) {
+    for (const view of payload.kind === "svg" ? ["plate"] : ["assembled", "exploded"]) {
       stills.push({ view, assetId: await upload({ kind: "preview", contentType: "image/png", sizeBytes: 10, filename: `${view}.png`, view, inputHash: payload.inputHash }) });
     }
     await completeJob(auth, job!.id, { type: "asset_still", assetId: payload.assetId, stills });
@@ -117,6 +117,12 @@ export async function runNextJob(ctx: Ctx, auth: Awaited<ReturnType<typeof regis
       fps: 30,
       sizeBytes: 1000,
       hasAudio: render.hasAudio ?? true,
+      // What a worker reports it mixed in: the payload's sound, else the style's recipe.
+      sounds: {
+        music: payload.sound?.music ? { source: payload.sound.music.source, assetId: payload.sound.music.assetId, name: payload.sound.music.name, library: payload.sound.music.library } : { source: "style" },
+        effects: (payload.sound?.effects ?? []).map((e) => ({ cue: e.cue, source: "file" as const, assetId: e.assetId, name: e.name, count: 1 })),
+        loudnessLufs: -14,
+      },
     });
   }
   return payload;

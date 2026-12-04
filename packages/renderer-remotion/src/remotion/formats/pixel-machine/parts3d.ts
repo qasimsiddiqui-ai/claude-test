@@ -14,7 +14,7 @@ const D2R = Math.PI / 180;
 
 export type PartNode = {
   part: pm.Part;
-  node: THREE.Group;
+  node: THREE.Object3D;
   rest: { position: THREE.Vector3; quaternion: THREE.Quaternion; scale: THREE.Vector3 };
   /** Local axis the part spins about. */
   axis: "x" | "y" | "z";

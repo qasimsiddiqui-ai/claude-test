@@ -7,6 +7,11 @@ import { normaliseRole, type Ctx } from "../context";
 import { background } from "../env";
 import { canApprove } from "./approvals";
 import { assetSummary, readUrl } from "./media";
+import { THUMB_VIEW } from "./assets";
+import type { SoundsUsed } from "@studio/video-spec";
+
+/** What a render mixed in (recorded from the render result), if anything. */
+const soundsOf = (a: { meta: unknown }) => ((a.meta ?? {}) as { sounds?: SoundsUsed }).sounds ?? null;
 import { isOnline, reapStaleJobs } from "./jobs";
 import { latestPerStep, listStepNotes } from "./notes";
 import { workspaceVoices } from "./sound";
@@ -214,30 +219,35 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
     /**
      * Description assets of every kind (parts-kit objects, SVGs, models, data
      * tables, sounds, sound recipes), with whether the script or the sound
-     * uses them, a link to the file, a thumbnail (the SVG itself, or a parts
-     * object's newest preview still) and the Library entry it is in, if any.
+     * uses them, a link to the file, a thumbnail (the newest preview still of
+     * a parts object, a model or an SVG, else the SVG itself) and the Library
+     * entry it is in, if any.
      */
     assets: await Promise.all(
       state.descriptionAssets.map(async (a) => {
-        const still = a.kind === "parts" ? state.previews.find((p) => (p.meta as { of?: string; view?: string } | null)?.of === a.id && (p.meta as { view?: string }).view === "assembled") : null;
+        const view = THUMB_VIEW[a.kind];
+        const still = view ? state.previews.find((p) => (p.meta as { of?: string; view?: string } | null)?.of === a.id && (p.meta as { view?: string }).view === view) : null;
         return {
           ...assetSummary(a),
           used: state.usedImageIds.includes(a.id) || soundRefs.has(a.id),
           url: await url(a.id),
-          thumbUrl: a.kind === "svg" ? await url(a.id) : still ? await url(still.id) : null,
+          thumbUrl: still ? await url(still.id) : a.kind === "svg" ? await url(a.id) : null,
+          /** The thumbnail is a preview still (a whole frame of the video's size), not the file itself. */
+          thumbIsStill: Boolean(still),
           libraryId: libraryEntryOf(a),
         };
       }),
     ),
     stills: await Promise.all(state.latestStills.map(async (s) => ({ id: s.id, frame: s.frame, url: await url(s.id) }))),
     stillsFresh: state.stillsFresh,
-    draft: state.latestDraft ? { ...assetSummary(state.latestDraft), url: await url(state.latestDraft.id), fresh: state.draftFresh } : null,
+    draft: state.latestDraft ? { ...assetSummary(state.latestDraft), url: await url(state.latestDraft.id), fresh: state.draftFresh, sounds: soundsOf(state.latestDraft) } : null,
     final: state.latestFinal
       ? {
           ...assetSummary(state.latestFinal),
           url: await url(state.latestFinal.id),
           downloadUrl: await url(state.latestFinal.id, `${video.number}-${video.title}.mp4`.replace(/[^\w.\- ]/g, "_")),
           fresh: state.finalFresh,
+          sounds: soundsOf(state.latestFinal),
         }
       : null,
     /** One entry per step: its check, whether the video skips it, its row (status, times), stop and approval, latest step note. */

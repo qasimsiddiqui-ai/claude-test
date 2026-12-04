@@ -93,6 +93,13 @@ export interface StyleSource<S extends VideoSpec = VideoSpec> {
   assets?: StyleAssetKind[];
   /** Data the worker generates music and effects from when the video picked none (ADR-0002: never code), in the general recipe schema of @studio/assets. */
   soundRecipe?: SoundRecipeInput;
+  /** The style's effect cue points: an effect sound picked for a video plays at every cue of the name it is given (`cue`). */
+  effectCues?: readonly string[];
+  /**
+   * What restyling will do to an uploaded SVG or model in this style (role of
+   * each material, part ids, ...): notes and warnings for upload_asset's answer.
+   */
+  restyleNotes?(kind: "svg" | "model", bytes: Uint8Array, name: string): { notes: string[]; issues: AssetIssue[] } | null;
 }
 
 export type BlockField = {

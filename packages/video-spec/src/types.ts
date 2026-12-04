@@ -141,7 +141,21 @@ export type RenderInput = {
   /** Directory the renderer writes into. */
   outDir: string;
   quality: RenderQuality;
+  /** The video's chosen music and effects (local files); absent or music null: generated from the style's recipe. */
+  sound?: RenderSoundInput;
   signal?: AbortSignal;
+};
+
+/** A chosen sound, downloaded: an audio file, or a sound recipe (JSON) the renderer generates from. */
+export type RenderSoundSource = { source: "file" | "recipe"; assetId: string; path: string; name?: string; library?: string; tempo?: number | null };
+export type RenderSoundInput = { music: RenderSoundSource | null; effects: (RenderSoundSource & { source: "file"; cue: string })[] };
+
+/** What a render mixed in: where the music and each effect cue came from, and the loudness. */
+export type SoundsUsed = {
+  music: { source: "file" | "recipe" | "style" | "none"; assetId?: string; name?: string; library?: string };
+  effects: { cue: string; source: "file" | "generated"; assetId?: string; name?: string; count: number }[];
+  loudnessLufs: number;
+  ducked?: boolean;
 };
 
 export type RenderOutput = {
@@ -152,6 +166,7 @@ export type RenderOutput = {
   fps: number;
   sizeBytes: number;
   hasAudio: boolean;
+  sounds?: SoundsUsed;
 };
 
 export type StillOutput = { frame: number; file: string };

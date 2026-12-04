@@ -9,6 +9,9 @@ import { PADLOCK } from "./padlock";
 import { PARTS_LIMITS, partsJsonSchema, partsKitInfo, summarizeParts, validatePartsObject } from "./parts";
 import { PIXEL_MACHINE_ID, PIXEL_MACHINE_VERSION, PixelMachineSpecSchema, type PixelMachineSpec } from "./schema";
 import { PIXEL_MACHINE_SOUND, PIXEL_MACHINE_SOUND_RECIPE } from "./sound";
+import { describeModel, modelObject } from "./model";
+import { readModelStructure } from "@studio/assets";
+import { SFX_KINDS } from "./schedule";
 
 export * from "./schema";
 export * from "./parts";
@@ -21,6 +24,8 @@ export { PALETTE, ROLES, ROLE_IDS, type Role, type RoleLook, type Ramp } from ".
 export { checkPixelMachine, checkObjectRefs, PIXEL_MACHINE_LENGTHS, BAR_SECONDS } from "./checks";
 export { pixelMachineExample, rsaExample } from "./example";
 export { PADLOCK } from "./padlock";
+export { MODEL_RADIUS, COLOR_ROLES, roleForMaterial, materialColor, modelObject, modelObjectFromBytes, describeModel, partIdFor, objectFileKind, type ModelObject, type RoleChoice } from "./model";
+export { pixelPalette, pixelate, SVG_PIXEL_COLORS } from "./picture";
 export { PIXEL_MACHINE_RECIPE, PIXEL_MACHINE_SOUND, PIXEL_MACHINE_SOUND_RECIPE, chiptuneFromRecipe, type SoundRecipe } from "./sound";
 
 /** Asset id of the example's object in the renderer's fixtures. */
@@ -40,6 +45,17 @@ export const pixelMachine: StyleSource<PixelMachineSpec> = {
   cameraMoves: CAMERA_MOVES,
   sound: PIXEL_MACHINE_SOUND,
   soundRecipe: PIXEL_MACHINE_SOUND_RECIPE,
+  effectCues: SFX_KINDS,
+  restyleNotes(kind, bytes, name) {
+    if (kind === "svg") return { notes: ["Shown with a scene's `pictures`: rasterised on the style's pixel grid, every colour snapped to the palette, outlined in ink. Flat fills read best; strokes thinner than a pixel are thickened."], issues: [] };
+    const s = readModelStructure(bytes);
+    if (!s) return null;
+    const m = modelObject(s, name);
+    return {
+      notes: ["Use it as meta.object. The style replaces its materials with palette roles, scales it to fit and explodes it by node.", ...describeModel(m, s.materials)],
+      issues: m.issues,
+    };
+  },
   palette: { colors: PALETTE, roles: ROLE_IDS.map((r) => ({ role: r, description: ROLES[r].description, ramp: ROLES[r].ramp })) },
   partsKit: partsKitInfo() as NonNullable<StyleSource["partsKit"]>,
   assets: [

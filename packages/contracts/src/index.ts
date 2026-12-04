@@ -38,8 +38,11 @@ import { EnvelopeSchema, VoiceSchema } from "@studio/video-spec";
  * asset kinds `parts` (a parts-kit object) and `preview` (an asset still).
  * 4 (milestone 3): the asset kinds `svg`, `model`, `data`, `sound` (an uploaded
  * music track or effect) and `sound_recipe`, which render payloads can carry.
+ * 5 (milestone 3, part B): `asset_still` draws models and SVGs too; render
+ * payloads carry the video's chosen sound (`sound`: music and effects as files
+ * or recipes) and render results record what was mixed in (`sounds`).
  */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 export const JOB_URL_TTL_SECONDS = 6 * 60 * 60;
 /** A running job without progress or heartbeat for this long goes back to the queue. */
 export const JOB_LEASE_SECONDS = 120;
@@ -108,14 +111,45 @@ export const StillsPayloadSchema = RenderBase.extend({
 });
 export type StillsPayload = z.infer<typeof StillsPayloadSchema>;
 
+/**
+ * One chosen sound: an audio file (a Library sound or the video's own) or a
+ * sound recipe the worker generates from. `assetId` is the video's asset.
+ */
+export const SoundSourceSchema = z.object({
+  source: z.enum(["file", "recipe"]),
+  assetId: z.string(),
+  url: SignedUrl,
+  name: z.string().optional(),
+  /** The Library entry it came from ("library:<id>"), if any. */
+  library: z.string().optional(),
+  /** Beats per minute, when known (Library music): loops are cut on whole bars. */
+  tempo: z.number().positive().nullable().optional(),
+});
+export type SoundSource = z.infer<typeof SoundSourceSchema>;
+
+/**
+ * The video's chosen sound, resolved by the app. Music: a file or a recipe;
+ * null means nothing was chosen, so the worker generates it from the style's
+ * recipe. Effects: files placed at every style cue of their `cue` name; cues
+ * without one are generated.
+ */
+export const RenderSoundSchema = z.object({
+  music: SoundSourceSchema.nullable(),
+  effects: z.array(SoundSourceSchema.extend({ source: z.literal("file"), cue: z.string() })).max(32),
+});
+export type RenderSound = z.infer<typeof RenderSoundSchema>;
+
 export const RenderPayloadSchema = RenderBase.extend({
   type: z.literal("render"),
   quality: z.enum(["draft", "final"]),
+  /** The chosen sound; absent: nothing chosen (generated from the style's recipe, as before). */
+  sound: RenderSoundSchema.optional(),
 });
 export type RenderPayload = z.infer<typeof RenderPayloadSchema>;
 
-/** Kinds of asset an `asset_still` job can draw. */
-export const PreviewableAssetKindSchema = z.enum(["parts"]);
+/** Kinds of asset an `asset_still` job can draw: parts-kit objects and models (assembled, exploded), SVGs (as the style shows them). */
+export const PreviewableAssetKindSchema = z.enum(["parts", "model", "svg"]);
+export type PreviewableAssetKind = z.infer<typeof PreviewableAssetKindSchema>;
 
 export const AssetStillPayloadSchema = z.object({
   type: z.literal("asset_still"),
@@ -186,13 +220,24 @@ export const RenderResultSchema = z.object({
   hasAudio: z.boolean(),
   /** Which renderer and version made the file (recorded on the asset). */
   renderer: RendererRef.optional(),
+  /** The sound mixed in: where the music and each effect came from, and the loudness. */
+  sounds: z
+    .object({
+      music: z.object({ source: z.enum(["file", "recipe", "style", "none"]), assetId: z.string().optional(), name: z.string().optional(), library: z.string().optional() }),
+      effects: z.array(z.object({ cue: z.string(), source: z.enum(["file", "generated"]), assetId: z.string().optional(), name: z.string().optional(), count: z.number().int() })),
+      /** Integrated loudness the mix was normalised to (LUFS). */
+      loudnessLufs: z.number(),
+      /** Ducked under narration. */
+      ducked: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 export const AssetStillResultSchema = z.object({
   type: z.literal("asset_still"),
   /** The asset that was drawn. */
   assetId: z.string(),
-  /** One `preview` asset per view ("assembled", "exploded"). */
+  /** One `preview` asset per view ("assembled", "exploded"; "plate" for an SVG). */
   stills: z.array(z.object({ view: z.string(), assetId: z.string() })).min(1),
   renderer: RendererRef.optional(),
 });

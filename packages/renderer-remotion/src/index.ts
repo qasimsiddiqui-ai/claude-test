@@ -4,7 +4,7 @@
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundle } from "@remotion/bundler";
@@ -29,18 +29,20 @@ import {
   type Issue,
   type RenderInput,
   type RenderOutput,
+  type RenderSoundInput,
   type Renderer,
+  type SoundsUsed,
   type RendererStyleSupport,
   type StillOutput,
   type VideoSpec,
 } from "@studio/video-spec";
 import { checkLayout } from "./check";
 import { COMPOSITION_ID_CONST } from "./composition-id";
-import { ASSET_COMPOSITION_ID, ASSET_PREVIEWS, SUPPORTED_FORMATS } from "./remotion/supported";
-import { soundtrackFor } from "./sound";
+import { ASSET_COMPOSITION_ID, ASSET_PREVIEWS, ASSET_VIEWS, SUPPORTED_FORMATS } from "./remotion/supported";
+import { encodeWav, generatesSoundtrack, mixNarration, mixSoundtrack, SAMPLE_RATE, type ChosenSound, type Stereo } from "./sound";
 
 export { checkLayout } from "./check";
-export { soundtrackFor, chiptune, encodeWav } from "./sound";
+export { soundtrackFor, mixSoundtrack, mixNarration, chiptune, encodeWav } from "./sound";
 export type { ShortProps } from "./remotion/props";
 
 export const RENDERER_ID = "remotion";
@@ -104,7 +106,47 @@ function runFfmpeg(bin: string, args: string[], signal?: AbortSignal): Promise<v
   });
 }
 
-/** Loads a parts-kit object a spec uses and checks every part the scenes name. */
+/** Decodes an audio file (any format ffmpeg reads) to float stereo at the soundtrack's sample rate. */
+export function decodeAudio(bin: string, file: string, signal?: AbortSignal): Promise<Stereo> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, ["-hide_banner", "-nostdin", "-i", file, "-vn", "-f", "f32le", "-acodec", "pcm_f32le", "-ac", "2", "-ar", String(SAMPLE_RATE), "pipe:1"], { stdio: ["ignore", "pipe", "pipe"] });
+    const chunks: Buffer[] = [];
+    let err = "";
+    child.stdout.on("data", (d: Buffer) => chunks.push(d));
+    child.stderr.setEncoding("utf8").on("data", (d: string) => (err = (err + d).slice(-8000)));
+    const onAbort = () => child.kill("SIGKILL");
+    signal?.addEventListener("abort", onAbort, { once: true });
+    child.on("error", (e) => reject(new Error(`${bin}: ${e.message}`)));
+    child.on("close", (code) => {
+      signal?.removeEventListener("abort", onAbort);
+      if (code !== 0) return reject(new Error(`Could not decode ${path.basename(file)}: ${err.trim().split("\n").slice(-3).join(" | ")}`));
+      const buf = Buffer.concat(chunks);
+      const n = Math.floor(buf.byteLength / 8);
+      const f = new Float32Array(buf.buffer, buf.byteOffset, n * 2);
+      const left = new Float32Array(n);
+      const right = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        left[i] = f[2 * i]!;
+        right[i] = f[2 * i + 1]!;
+      }
+      resolve({ left, right, sampleRate: SAMPLE_RATE });
+    });
+  });
+}
+
+/** The chosen sound, decoded (files) or read (recipes). */
+async function decodeChosen(bin: string, sound: RenderSoundInput | undefined, signal?: AbortSignal): Promise<ChosenSound | null> {
+  if (!sound) return null;
+  const m = sound.music;
+  let music: ChosenSound["music"] = null;
+  if (m?.source === "file") music = { source: "file", audio: await decodeAudio(bin, m.path, signal), tempo: m.tempo, assetId: m.assetId, name: m.name, library: m.library };
+  else if (m?.source === "recipe") music = { source: "recipe", recipe: JSON.parse(await readFile(m.path, "utf8")), assetId: m.assetId, name: m.name, library: m.library };
+  const effects: ChosenSound["effects"] = [];
+  for (const e of sound.effects) effects.push({ cue: e.cue, audio: await decodeAudio(bin, e.path, signal), assetId: e.assetId, name: e.name });
+  return { music, effects };
+}
+
+/** Loads the object a Pixel Machine spec uses (a parts-kit object or a model) and checks every part the scenes name. */
 async function checkObjects(spec: VideoSpec, assets: Record<string, string>) {
   if (spec.format.id !== "pixel-machine") return;
   const ref = (spec.meta as { object?: string }).object;
@@ -113,9 +155,18 @@ async function checkObjects(spec: VideoSpec, assets: Record<string, string>) {
   if (!url) return;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Could not load the object asset:${id} (HTTP ${res.status}).`);
-  const v = pm.validatePartsObject(await res.json());
-  if (!v.object) throw new Error(`asset:${id} is not a valid parts-kit object: ${v.issues.map((i) => i.message).slice(0, 5).join("; ")}`);
-  const errors = pm.checkObjectRefs(spec as pm.PixelMachineSpec, v.object).filter((i) => i.severity === "error");
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  let object: pm.PartsObject;
+  if (pm.objectFileKind(bytes) === "model") {
+    const model = pm.modelObjectFromBytes(bytes);
+    if (!model) throw new Error(`asset:${id} is not a valid glTF/GLB model.`);
+    object = model.object;
+  } else {
+    const v = pm.validatePartsObject(new TextDecoder().decode(bytes));
+    if (!v.object) throw new Error(`asset:${id} is not a valid parts-kit object: ${v.issues.map((i) => i.message).slice(0, 5).join("; ")}`);
+    object = v.object;
+  }
+  const errors = pm.checkObjectRefs(spec as pm.PixelMachineSpec, object).filter((i) => i.severity === "error");
   if (errors.length) throw new Error(`The script and its object disagree:\n${errors.slice(0, 10).map((i) => `- ${i.message}`).join("\n")}`);
 }
 
@@ -203,16 +254,13 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
     async assetStills(input): Promise<AssetStillOutput[]> {
       const support = ASSET_PREVIEWS.find((a) => a.id === input.style.id && a.versions.includes(input.style.version));
       if (!support || !support.kinds.includes(input.kind)) throw new Error(`The Remotion renderer cannot preview ${input.kind} assets in ${input.style.id} v${input.style.version}.`);
-      const inputProps = { style: input.style, size: input.size, objectUrl: input.url, name: input.name };
+      const inputProps = { style: input.style, size: input.size, objectUrl: input.url, name: input.name, kind: input.kind };
       const [serve, puppeteerInstance] = await Promise.all([getServeUrl(), getBrowser()]);
       const composition = await selectComposition({ serveUrl: serve, id: ASSET_COMPOSITION_ID, inputProps, puppeteerInstance, chromiumOptions, logLevel });
       await mkdir(input.outDir, { recursive: true });
       const cancelSignal = cancelFrom(input.signal);
       const out: AssetStillOutput[] = [];
-      for (const [frame, view] of [
-        [0, "assembled"],
-        [1, "exploded"],
-      ] as const) {
+      for (const { frame, view } of ASSET_VIEWS[input.kind] ?? ASSET_VIEWS.parts!) {
         if (input.signal?.aborted) throw new Error("Cancelled");
         const file = path.join(input.outDir, `asset-${view}.png`);
         await renderStill({ serveUrl: serve, composition, inputProps, frame, output: file, imageFormat: "png", scale: 0.5, puppeteerInstance, chromiumOptions, cancelSignal, logLevel, overwrite: true });
@@ -253,9 +301,15 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
       const { spec, inputProps, url, puppeteerInstance, composition, audio } = await prepare(input);
       const draft = input.quality === "draft";
       const file = path.join(input.outDir, draft ? "draft.mp4" : "final.mp4");
-      // A style without narration gets its generated soundtrack mixed in after the picture renders.
-      const soundtrack = Object.keys(audio).length === 0 ? soundtrackFor(spec) : null;
-      const pictureFile = soundtrack ? path.join(input.outDir, draft ? "draft-picture.mp4" : "final-picture.mp4") : file;
+      const ffmpeg = opts.ffmpegPath || process.env.FFMPEG_PATH?.trim() || "ffmpeg";
+      const narrated = Object.keys(audio).length > 0;
+      // A style without narration gets its soundtrack mixed in after the picture renders: the chosen
+      // music and effects, else generated from the recipe. A narrated style with chosen music gets it
+      // ducked under the voice (the hook for Paper).
+      const generate = !narrated && generatesSoundtrack(spec);
+      const duck = narrated && input.sound?.music?.source === "file";
+      const remix = generate || duck;
+      const pictureFile = remix ? path.join(input.outDir, draft ? "draft-picture.mp4" : "final-picture.mp4") : file;
       await renderMedia({
         serveUrl: url,
         composition,
@@ -272,17 +326,32 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
         puppeteerInstance,
         chromiumOptions,
         cancelSignal: cancelFrom(input.signal),
-        onProgress: ({ progress }) => onProgress(soundtrack ? progress * 0.97 : progress),
+        onProgress: ({ progress }) => onProgress(remix ? progress * 0.95 : progress),
         logLevel,
       });
-      if (soundtrack) {
+      let sounds: SoundsUsed | undefined;
+      if (remix) {
+        let wavBytes: Uint8Array;
+        if (generate) {
+          const chosen = await decodeChosen(ffmpeg, input.sound, input.signal);
+          const mixed = mixSoundtrack(spec, { lineDurationsMs: {} }, chosen)!;
+          wavBytes = encodeWav(mixed.track);
+          sounds = mixed.used;
+        } else {
+          const m = input.sound!.music!;
+          const voice = await decodeAudio(ffmpeg, pictureFile, input.signal);
+          const music = await decodeAudio(ffmpeg, m.path, input.signal);
+          const mixed = mixNarration(voice, music, { tempo: m.tempo });
+          wavBytes = encodeWav(mixed.track);
+          sounds = { music: { source: "file", assetId: m.assetId, name: m.name, library: m.library }, effects: [], loudnessLufs: mixed.loudnessLufs, ducked: mixed.ducked };
+        }
         const wav = path.join(input.outDir, "soundtrack.wav");
-        await writeFile(wav, soundtrack);
-        const ffmpeg = opts.ffmpegPath || process.env.FFMPEG_PATH?.trim() || "ffmpeg";
+        await writeFile(wav, wavBytes);
         const tmp = `${file}.mixing.mp4`;
+        // The mix is already at its loudness (normalised in mixSoundtrack / mixNarration): encode it as it is.
         await runFfmpeg(
           ffmpeg,
-          ["-i", pictureFile, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", draft ? "128k" : "192k", "-shortest", "-movflags", "+faststart", tmp],
+          ["-i", pictureFile, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-ar", "48000", "-c:a", "aac", "-b:a", draft ? "128k" : "192k", "-shortest", "-movflags", "+faststart", tmp],
           input.signal,
         );
         await rename(tmp, file);
@@ -297,6 +366,7 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
         fps: meta.fps,
         sizeBytes: size.size,
         hasAudio: meta.audioCodec !== null,
+        sounds,
       } satisfies RenderOutput;
     },
 

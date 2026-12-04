@@ -45,7 +45,7 @@ ${specShapeSection(PIXEL_MACHINE_ID, PIXEL_MACHINE_VERSION)}
 
 ## meta
 
-- \`object\` (required): \`"asset:<id>"\` of the machine, a parts-kit object you upload with \`upload_asset\` (kind "parts") and check with \`preview_asset\`. One machine per video; the camera, labels and motions refer to its part ids.
+- \`object\` (required): \`"asset:<id>"\` of the machine: a parts-kit object (\`upload_asset\` kind "parts") or a 3D model (kind "model", GLB or glTF; see "3D models" below), checked with \`preview_asset\`. One machine per video; the camera, labels and motions refer to its part ids.
 - \`handle\` (required): the workspace's handle, e.g. "@SHORTS.STUDIO": on the FOLLOW sign and under the HUD.
 - \`hud\` (required): \`tag\` (the multiplier, "REAL SPEED", "2048-BIT"), \`plate\` (the counter's label, two words: "MOTOR RPM"), \`counter\` (0-99999), \`gauge\` (lit screws, 0-12), \`icon\` (${["key", "bolt", "gear", "clock", "lock", "heart"].join(", ")}), \`flash\` (what chapters flash, default "×2 FASTER!"). **The HUD is the truth of the scene**: when the camera dives in, slow it down (tag "32X SLOWER", fewer screws, lower counter); on the way back, ramp it up with flashes. Keep tags short (≤ 12 characters: "128X SLOW").
 - \`timing\`: lines are read, not spoken: \`wordsPerSecond\` about 2.2 and \`minLineSeconds\` about 1.7 give the answers time to land.
@@ -84,6 +84,7 @@ Always last. Optional \`title\`, \`loop\` (default true), plus the machine field
 - \`ribbonAt\`: when the ribbons drop: \`"start+3.2"\` (the first; the rest keep their spacing) or \`["start+3.2", "start+4.5"]\` (one per line). "lineN" beats move with them.
 - \`labels\`: up to 4 \`{ "text": "SUN GEAR", "part": "sun", "side": "left", "at": "line1", "dy": -40 }\`: a cream tag beside the object on that side (clamped inside the frame) with a leader line to the part, typed on ~0.3 s apart. They track the part every frame; use \`dy\` to keep two tags on one side apart.
 - \`plaques\`: up to 2 \`{ "part": "factor-counter", "head": "FACTOR", "steps": [{ "value": "2^8 TRIES", "sub": "BRUTE FORCE" }, { "value": "2^16 TRIES" }], "at": "start+0.8", "every": 0.55, "dy": 20 }\`: a gold head, a mint value and a small line hanging under a part (dy px below its anchor), stepping like the HUD: the score of a comparison (MULTIPLY: 1 STEP vs FACTOR: 2^1024 TRIES).
+- \`pictures\`: up to 2 \`{ "svg": "asset:<id>", "head": "THE KEY", "side": "center", "y": 0.25, "width": 0.62, "at": "line1", "until": "end-0.5" }\`: an SVG asset (kind "svg") as pixel art on a riveted cream plate with an optional gold head, popping in like a card. Its centre sits at \`y\` of the safe area (0 top, 1 bottom) and it is \`width\` of the frame wide; make room with the camera's \`shift\` or a lower \`zoom\`. Use it for what the machine cannot show in 3D: a key's profile, a cross-section, a diagram.
 - \`motions\`: what parts do:
   - \`spin\` \`{ part, rate, unit: "turns"|"teeth", axis?, at?, until?, sound? }\`: meshed gears spin with the same teeth rate and opposite signs.
   - \`move\` \`{ part, offset?, rotate?, at?, seconds?, easing?, back?, sound? }\`: relative to rest, in the parent's space; moves on one part add up (slide a key in, then turn it). Groups are pivots: turn a group to swing everything in it.
@@ -120,13 +121,23 @@ The machine is a parts-kit object: JSON \`{ "kit": "pixel-machine", "name": "…
 - zoom 1 frames the object at rest (hidden parts do not count) as seen from the default three-quarter view; parts that slide out or arrive later may need a lower zoom.
 - Limits: ${PARTS_LIMITS.maxParts} parts, about ${PARTS_LIMITS.maxTriangles.toLocaleString("en-US")} triangles (warning from ${PARTS_LIMITS.warnTriangles.toLocaleString("en-US")}), ${PARTS_LIMITS.maxBytes / 1024} KB of JSON.
 
+### 3D models
+
+A GLB or glTF model can be the machine instead of a parts-kit object (\`upload_asset\` kind "model"). The style takes over at render:
+- Each material becomes a palette role: the role it is named after (material name \`"accent"\` or \`"role:metal"\`, or \`extras.role\`); emissive materials glow (green-blue as a \`screen\`, other hues as \`glow\`); see-through blended ones are \`glass\`; metallic grey is \`metal\`, metallic yellow \`gold\`, metallic orange \`copper\`; anything else takes the role whose colours are nearest its base colour (plain red: accent, yellow: body, blue: accent2, white: cream, black: dark). upload_asset lists the mapping. Textures are ignored.
+- It is centred and scaled to the padlock's size, so zoom 1 and every camera move frame it like a parts object.
+- Every node is a part: its id is the node's name in lower-case words with dashes ("Key Pin 1" → \`key-pin-1\`); upload_asset lists them. Labels point at the centre of what a node draws; motions move, turn, flash and fade nodes like parts (offsets in the parent's space, in the style's units: the whole model is about 4.8 across, unless its own nodes are scaled).
+- It explodes by node: the first level of the tree with two or more nodes slides outward from the centre, outer nodes first. Name every part as its own node and group what moves together under one node.
+- Node extras (three.js \`userData\`) \`{ "shell": true }\`, \`{ "internal": true }\` and \`{ "hidden": true }\` work like the parts flags.
+- Keep it chunky and low-poly (a few thousand triangles): detail under a pixel is lost.
+
 The style restyles every part at render: its role becomes a four-band toon ramp with Bayer dither between bands, hard blocky specular strips on metal, a rim light, dark outlines from a depth and normal edge pass, and a crisp dithered glow around screens. So any object comes out on-style; what restyling cannot fix (a part thinner than a pixel, text the pixel face lacks, too many triangles) is reported by upload_asset.
 
 ## Workflow
 
 1. Idea: pick the size. Research: the facts and numbers the chapters will show.
-2. Script: \`get_style\`, then design the machine on paper: which parts, which chapters, which part answers each question. Write the scene plan with placeholder \`meta.object\` if the object is not uploaded yet, and recommend music and effects (the style's recipe is the default).
-3. Assets: build the object, \`upload_asset\` (kind "parts"), fix what its checks report, \`preview_asset\` and look at the assembled and exploded stills; fix proportions, roles and explode offsets until it reads. Put its \`asset:<id>\` in \`meta.object\`.
+2. Script: \`get_style\`, then design the machine on paper: which parts, which chapters, which part answers each question. Write the scene plan with placeholder \`meta.object\` if the object is not uploaded yet, and recommend music and effects (the style's recipe is the default). A Library sound (or the video's own audio file) picked as music replaces the chiptune bed: looped or trimmed to the video's length, faded, mixed at the bed's loudness and normalised with the effects to -14 LUFS; a video length of whole 2 s bars keeps a 120 BPM track on the loop. An effect file plays at the style cue named in its \`cue\` (get_style lists them); the other cues stay generated.
+3. Assets: build the object (parts or a model), \`upload_asset\`, fix what its checks report, \`preview_asset\` and look at the assembled and exploded stills; fix proportions, roles and explode offsets until it reads. Put its \`asset:<id>\` in \`meta.object\`. Preview SVGs for \`pictures\` the same way.
 4. Voice is skipped. Preview: stills, then a draft; look for labels pointing at the wrong part, text over the action, a camera that loses the subject.
 
 ${honestySection}

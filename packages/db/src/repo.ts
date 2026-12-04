@@ -669,7 +669,7 @@ export function systemRepo(db: Database) {
       async candidates(workspaceIds: string[], types: string[], limit = 50, offset = 0) {
         if (workspaceIds.length === 0 || types.length === 0) return [];
         return db
-          .select({ id: jobs.id, type: jobs.type, workspaceId: jobs.workspaceId, videoId: jobs.videoId, styleId: videos.styleId, styleVersion: videos.styleVersion })
+          .select({ id: jobs.id, type: jobs.type, params: jobs.params, workspaceId: jobs.workspaceId, videoId: jobs.videoId, styleId: videos.styleId, styleVersion: videos.styleVersion })
           .from(jobs)
           .innerJoin(videos, eq(videos.id, jobs.videoId))
           .where(and(eq(jobs.status, "queued"), inArray(jobs.workspaceId, workspaceIds), inArray(jobs.type, types)))

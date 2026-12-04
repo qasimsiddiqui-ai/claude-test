@@ -43,7 +43,51 @@ export type ModelSummary = {
   bounds: { min: [number, number, number]; max: [number, number, number]; size: [number, number, number] } | null;
 };
 
-export type ModelResult = { ok: boolean; issues: AssetIssue[]; summary: ModelSummary | null };
+export type ModelResult = { ok: boolean; issues: AssetIssue[]; summary: ModelSummary | null; structure?: ModelStructure };
+
+/** Column-major 4×4 matrix. */
+export type Mat4 = number[];
+
+/** One node of the default scene, as a style needs it to rebuild and restyle the model. */
+export type ModelNode = {
+  index: number;
+  name: string | null;
+  /** Parent node in the default scene (null: a root). */
+  parent: number | null;
+  children: number[];
+  mesh: number | null;
+  /** Node to model space. */
+  world: Mat4;
+  /** Model-space box of this node's own mesh (not its children). */
+  box: { min: [number, number, number]; max: [number, number, number] } | null;
+  extras: Record<string, unknown> | null;
+};
+
+/** What a material says about colour, before a style replaces it. Colours are linear, as glTF stores them. */
+export type ModelMaterial = {
+  index: number;
+  name: string | null;
+  baseColor: [number, number, number, number];
+  metallic: number;
+  roughness: number;
+  emissive: [number, number, number];
+  emissiveStrength: number;
+  alphaMode: "OPAQUE" | "MASK" | "BLEND";
+  /** It has a base colour texture: the factor alone may not say its colour. */
+  textured: boolean;
+  unlit: boolean;
+  extras: Record<string, unknown> | null;
+};
+
+/** The default scene's nodes, materials and the materials each mesh's primitives use. */
+export type ModelStructure = {
+  roots: number[];
+  /** Nodes reached from the default scene, by index (others are null). */
+  nodes: (ModelNode | null)[];
+  materials: ModelMaterial[];
+  meshMaterials: (number | null)[][];
+  bounds: ModelSummary["bounds"];
+};
 
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -157,15 +201,16 @@ export function inspectModel(bytes: Uint8Array, limits: ModelLimits = MODEL_LIMI
   try {
     const glb = isGlb(bytes);
     const { json, bin } = glb ? parseGlb(bytes) : { json: parseJson(bytes), bin: null };
-    const summary = check(json, bin, glb, limits, issues);
-    return { ok: !issues.some((i) => i.severity === "error"), issues, summary };
+    const structure: { value?: ModelStructure } = {};
+    const summary = check(json, bin, glb, limits, issues, structure);
+    return { ok: !issues.some((i) => i.severity === "error"), issues, summary, structure: structure.value };
   } catch (e) {
     if (e instanceof ModelError) return { ok: false, issues: [...issues, error(e.code, e.message)], summary: null };
     throw e;
   }
 }
 
-function check(json: Json, bin: Uint8Array | null, glb: boolean, limits: ModelLimits, issues: AssetIssue[]): ModelSummary {
+function check(json: Json, bin: Uint8Array | null, glb: boolean, limits: ModelLimits, issues: AssetIssue[], structureOut: { value?: ModelStructure } = {}): ModelSummary {
   const asset = isObj(json.asset) ? json.asset : null;
   if (!asset || typeof asset.version !== "string" || !asset.version.startsWith("2.")) throw new ModelError("model.version", 'Not glTF 2.0 (asset.version must be "2.0").');
   for (const ext of arr(json.extensionsRequired)) {
@@ -301,6 +346,7 @@ function check(json: Json, bin: Uint8Array | null, glb: boolean, limits: ModelLi
   if (textures.length > limits.maxTextures) issues.push(error("model.textures", `${textures.length} textures; at most ${limits.maxTextures}.`));
 
   const materials = arr(json.materials);
+  const materialInfo: ModelMaterial[] = materials.map((m, index) => readMaterial(m, index));
   if (materials.length > limits.maxMaterials) issues.push(error("model.materials", `${materials.length} materials; at most ${limits.maxMaterials}.`));
 
   // Meshes: triangles and each primitive's local box.
@@ -313,6 +359,7 @@ function check(json: Json, bin: Uint8Array | null, glb: boolean, limits: ModelLi
     let triangles = 0;
     let vertices = 0;
     const boxes: { min: number[]; max: number[] }[] = [];
+    const mats: (number | null)[] = [];
     for (const [pi, p] of arr(m.primitives).entries()) {
       primitives++;
       if (!isObj(p) || !isObj(p.attributes)) throw new ModelError("model.mesh", `meshes[${mi}].primitives[${pi}] has no attributes.`);
@@ -321,6 +368,7 @@ function check(json: Json, bin: Uint8Array | null, glb: boolean, limits: ModelLi
       for (const [name, idx] of Object.entries(p.attributes)) if (int(idx) === null || int(idx)! >= accessors.length) throw new ModelError("model.mesh", `meshes[${mi}].primitives[${pi}].attributes.${name} points at a missing accessor.`);
       const mat = p.material === undefined ? null : int(p.material);
       if (p.material !== undefined && (mat === null || mat >= materials.length)) throw new ModelError("model.mesh", `meshes[${mi}].primitives[${pi}] points at a missing material.`);
+      mats.push(mat);
       const idx = p.indices === undefined ? null : int(p.indices);
       if (p.indices !== undefined && (idx === null || idx >= accessors.length)) throw new ModelError("model.mesh", `meshes[${mi}].primitives[${pi}] points at missing indices.`);
       const n = idx !== null ? accessors[idx]!.count : accessors[pos]!.count;
@@ -332,14 +380,14 @@ function check(json: Json, bin: Uint8Array | null, glb: boolean, limits: ModelLi
       const box = positionBox(pos);
       if (box) boxes.push(box);
     }
-    return { triangles, vertices, boxes };
+    return { triangles, vertices, boxes, mats };
   });
   if (nonTriangles) issues.push(warning("model.lines_points", `${nonTriangles} primitive${nonTriangles > 1 ? "s draw" : " draws"} points or lines; the style draws only surfaces.`));
 
   // Nodes: walk the default scene with world transforms (no cycles, valid indices).
   const nodes = arr(json.nodes);
   if (nodes.length > limits.maxNodes) throw new ModelError("model.too_complex", `${nodes.length} nodes; at most ${limits.maxNodes}.`);
-  const local = nodes.map((nd, i): { m: Mat; children: number[]; mesh: number | null } => {
+  const local = nodes.map((nd, i): { m: Mat; children: number[]; mesh: number | null; name: string | null; extras: Record<string, unknown> | null } => {
     if (!isObj(nd)) throw new ModelError("model.node", `nodes[${i}] is not an object.`);
     const children = arr(nd.children).map((c) => {
       const ci = int(c);
@@ -350,7 +398,7 @@ function check(json: Json, bin: Uint8Array | null, glb: boolean, limits: ModelLi
     if (nd.mesh !== undefined && (mesh === null || mesh >= meshes.length)) throw new ModelError("model.node", `nodes[${i}] points at a missing mesh.`);
     const matrix = nums(nd.matrix, 16);
     const m = matrix ?? trs(nums(nd.translation, 3) ?? [0, 0, 0], nums(nd.rotation, 4) ?? [0, 0, 0, 1], nums(nd.scale, 3) ?? [1, 1, 1]);
-    return { m, children, mesh };
+    return { m, children, mesh, name: typeof nd.name === "string" ? nd.name.slice(0, 120) : null, extras: isObj(nd.extras) ? nd.extras : null };
   });
   const scenes = arr(json.scenes);
   const sceneIdx = json.scene === undefined ? 0 : int(json.scene);
@@ -374,30 +422,39 @@ function check(json: Json, bin: Uint8Array | null, glb: boolean, limits: ModelLi
   const max = [-Infinity, -Infinity, -Infinity];
   const visiting = new Set<number>();
   let visited = 0;
-  const walk = (i: number, parent: Mat) => {
+  const structNodes: (ModelNode | null)[] = local.map(() => null);
+  const walk = (i: number, parent: Mat, parentIndex: number | null) => {
     if (visiting.has(i)) throw new ModelError("model.node", `nodes[${i}] is its own ancestor.`);
     if (++visited > limits.maxNodes * 4) throw new ModelError("model.too_complex", "The node tree repeats nodes too often.");
     visiting.add(i);
     const n = local[i]!;
     const world = mul(parent, n.m);
+    let box: ModelNode["box"] = null;
     if (n.mesh !== null) {
       const mesh = meshes[n.mesh]!;
       triangles += mesh.triangles;
       vertices += mesh.vertices;
+      const bmin: [number, number, number] = [Infinity, Infinity, Infinity];
+      const bmax: [number, number, number] = [-Infinity, -Infinity, -Infinity];
       for (const b of mesh.boxes) {
         for (let c = 0; c < 8; c++) {
           const p = apply(world, [c & 1 ? b.max[0]! : b.min[0]!, c & 2 ? b.max[1]! : b.min[1]!, c & 4 ? b.max[2]! : b.min[2]!]);
           for (let k = 0; k < 3; k++) {
             if (p[k]! < min[k]!) min[k] = p[k]!;
             if (p[k]! > max[k]!) max[k] = p[k]!;
+            if (p[k]! < bmin[k]!) bmin[k] = p[k]!;
+            if (p[k]! > bmax[k]!) bmax[k] = p[k]!;
           }
         }
       }
+      if (Number.isFinite(bmin[0])) box = { min: bmin, max: bmax };
     }
-    for (const c of n.children) walk(c, world);
+    // A node reached twice (instanced) keeps its first place in the tree.
+    if (!structNodes[i]) structNodes[i] = { index: i, name: n.name, parent: parentIndex, children: n.children, mesh: n.mesh, world, box, extras: n.extras };
+    for (const c of n.children) walk(c, world, i);
     visiting.delete(i);
   };
-  for (const r of roots) walk(r, IDENTITY);
+  for (const r of roots) walk(r, IDENTITY, null);
   if (triangles === 0) issues.push(error("model.empty", meshes.length ? "The default scene draws no triangles (no node uses a mesh)." : "The model has no meshes."));
   if (triangles > limits.maxTriangles) issues.push(error("model.triangles", `About ${triangles} triangles; at most ${limits.maxTriangles}. Decimate it.`));
   else if (triangles > limits.warnTriangles) issues.push(warning("model.triangles", `About ${triangles} triangles: heavy for a CPU render, and the detail is lost at low resolution.`));
@@ -408,6 +465,7 @@ function check(json: Json, bin: Uint8Array | null, glb: boolean, limits: ModelLi
   }
   if (images.some(Boolean)) issues.push(warning("model.textures_replaced", "The style replaces materials with its own shading: detail painted into textures (text, logos) is lost."));
   if (arr(json.skins).length) issues.push(warning("model.skins", "Skinned meshes are drawn in their rest pose."));
+  structureOut.value = { roots, nodes: structNodes, materials: materialInfo, meshMaterials: meshes.map((m) => m.mats), bounds };
   return {
     format: glb ? "glb" : "gltf",
     generator: typeof asset?.generator === "string" ? asset.generator.slice(0, 120) : null,
@@ -423,4 +481,35 @@ function check(json: Json, bin: Uint8Array | null, glb: boolean, limits: ModelLi
     skins: arr(json.skins).length,
     bounds,
   };
+}
+
+const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+
+function readMaterial(m: unknown, index: number): ModelMaterial {
+  const o = isObj(m) ? m : {};
+  const pbr = isObj(o.pbrMetallicRoughness) ? o.pbrMetallicRoughness : {};
+  const ext = isObj(o.extensions) ? o.extensions : {};
+  const strength = isObj(ext.KHR_materials_emissive_strength) ? num(ext.KHR_materials_emissive_strength.emissiveStrength, 1) : 1;
+  const base = nums(pbr.baseColorFactor, 4) ?? [1, 1, 1, 1];
+  const emissive = nums(o.emissiveFactor, 3) ?? [0, 0, 0];
+  const mode = o.alphaMode === "BLEND" || o.alphaMode === "MASK" ? o.alphaMode : "OPAQUE";
+  return {
+    index,
+    name: typeof o.name === "string" ? o.name.slice(0, 120) : null,
+    baseColor: base.map((v) => Math.max(0, Math.min(1, v))) as [number, number, number, number],
+    metallic: Math.max(0, Math.min(1, num(pbr.metallicFactor, 1))),
+    roughness: Math.max(0, Math.min(1, num(pbr.roughnessFactor, 1))),
+    emissive: emissive.map((v) => Math.max(0, v)) as [number, number, number],
+    emissiveStrength: Math.max(0, strength),
+    alphaMode: mode,
+    textured: isObj(pbr.baseColorTexture),
+    unlit: isObj(ext.KHR_materials_unlit),
+    extras: isObj(o.extras) ? o.extras : null,
+  };
+}
+
+/** The default scene of a checked model: nodes with model-space transforms and boxes, materials, and what each mesh uses. Null when the model fails its checks. */
+export function readModelStructure(bytes: Uint8Array, limits: ModelLimits = MODEL_LIMITS): ModelStructure | null {
+  const r = inspectModel(bytes, limits);
+  return r.ok ? (r.structure ?? null) : null;
 }

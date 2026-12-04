@@ -120,6 +120,10 @@ export const getStyleTool = defineTool({
         lines.push(`\n### JSON Schema of a \`${a.kind}\` asset\n\n\`\`\`json\n${JSON.stringify(a.schema())}\n\`\`\``);
         lines.push(`\n### Example \`${a.kind}\` asset: ${a.example.name} (the example script uses it as \`asset:${a.example.id}\`)\n\n\`\`\`json\n${JSON.stringify(a.example.value)}\n\`\`\``);
       }
+      if (s.effectCues?.length)
+        lines.push(
+          `\n### Effect cues\n\nThe style places effects at these cues: ${s.effectCues.map((c) => `\`${c}\``).join(", ")}. An effect picked in save_script's sound.effects with a \`ref\` to an audio file and \`cue\` set to one of them plays at every cue of that name instead of the generated effect; the other cues stay generated. Music: a picked audio file (Library or the video's own) replaces the generated music, fitted to the video's length (looped or trimmed, faded) and mixed at the style's loudness; a picked sound recipe is generated instead of the style's.`,
+        );
       lines.push(
         `\n### Sound recipe\n\nA video's own music and effects can be a sound recipe (upload_asset kind \`sound_recipe\`), named in save_script's sound. ${s.soundRecipe ? `This style's recipe (its fallback when a video picks nothing; start from it):\n\n\`\`\`json\n${JSON.stringify(s.soundRecipe)}\n\`\`\`` : "This style has no recipe of its own."}\n\nJSON Schema of a recipe:\n\n\`\`\`json\n${JSON.stringify(soundRecipeJsonSchema())}\n\`\`\``,
       );
@@ -130,6 +134,7 @@ export const getStyleTool = defineTool({
       structured.assets = (s.assets ?? []).map((a) => ({ kind: a.kind, contentType: a.contentType, maxBytes: a.maxBytes, description: a.description, schema: a.schema(), example: a.example }));
       structured.palette = s.palette ?? null;
       structured.soundRecipe = s.soundRecipe ?? null;
+      structured.effectCues = s.effectCues ?? [];
     }
     if (parts.has("library")) {
       // The Library is per workspace: only when the caller is signed in to one.

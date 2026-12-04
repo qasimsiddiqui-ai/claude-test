@@ -13,6 +13,8 @@ import {
   type JobPayload,
   type JobResult,
   type JobType,
+  type PreviewableAssetKind,
+  type RenderSound,
   type WorkerCapabilities,
 } from "@studio/contracts";
 import { systemRepo, workspaceRepo, type JobRow, type VideoRow, type WorkerRow } from "@studio/db";
@@ -24,7 +26,7 @@ import { changeVideo, getVideoOrThrow, syncStepStatus, systemCtx } from "./chang
 import { ConflictError, InputError, assertAllowedFile, jobReadUrl } from "./media";
 import { isOnline } from "./online";
 import { reachFinalIfRendered } from "./pipeline";
-import { resolveVoice } from "./sound";
+import { resolveVoice, type SoundPlan } from "./sound";
 import { MIN_TRANSCRIPT_SCORE, RENDERER_ID, isUploadedKind, loadVideoState } from "./state";
 import { getStyle } from "@studio/formats";
 
@@ -93,7 +95,7 @@ export async function buildPayload(ctx: Ctx, job: JobRow, video: VideoRow): Prom
       videoId: video.id,
       renderer: RENDERER_ID,
       assetId: asset.id,
-      kind: "parts",
+      kind: asset.kind as PreviewableAssetKind,
       url: await jobReadUrl(ctx, asset.id),
       name: asset.label ?? undefined,
       style: { id: video.styleId, version: video.styleVersion },
@@ -127,7 +129,21 @@ export async function buildPayload(ctx: Ctx, job: JobRow, video: VideoRow): Prom
   }
   const base = { videoId: video.id, renderer: RENDERER_ID, spec: state.spec, assets, audio, inputHash: state.renderHash! };
   if (job.type === "stills") return { ...base, type: "stills", frames: params.frames };
-  return { ...base, type: "render", quality: params.quality ?? "draft" };
+  const sound = await renderSound(ctx, state.soundPlan);
+  return { ...base, type: "render", quality: params.quality ?? "draft", ...(sound ? { sound } : {}) };
+}
+
+/** The chosen music and effects with signed links (and a Library sound's tempo); undefined when nothing is chosen. */
+async function renderSound(ctx: Ctx, plan: SoundPlan): Promise<RenderSound | undefined> {
+  if (!plan.music && plan.effects.length === 0) return undefined;
+  const tempoOf = async (library?: string) => {
+    if (!library) return null;
+    const row = await ctx.repo.library.sounds.get(library.replace(/^library:/, ""));
+    return row?.sound.tempoBpm ?? null;
+  };
+  const music = plan.music ? { ...plan.music, url: await jobReadUrl(ctx, plan.music.assetId), tempo: await tempoOf(plan.music.library) } : null;
+  const effects = await Promise.all(plan.effects.map(async (e) => ({ ...e, url: await jobReadUrl(ctx, e.assetId) })));
+  return { music, effects };
 }
 
 // ---------------------------------------------------------------------------
@@ -172,10 +188,14 @@ export async function reapStaleJobs(env: AppEnv) {
  * Can this worker run the job, judged from its latest heartbeat? It must speak
  * this PROTOCOL_VERSION; beyond that, unknown capabilities mean yes.
  */
-async function workerCanRun(ctx: Ctx, caps: WorkerCapabilities | null, c: { type: string; videoId: string; styleId: string; styleVersion: number }) {
+async function workerCanRun(ctx: Ctx, caps: WorkerCapabilities | null, c: { type: string; params?: unknown; videoId: string; styleId: string; styleVersion: number }) {
   if (!caps) return true;
   if (caps.protocol !== PROTOCOL_VERSION) return false;
-  if (c.type === "asset_still") return caps.renderers.some((r) => r.assets?.some((a) => a.id === c.styleId && a.versions.includes(c.styleVersion) && a.kinds.includes("parts")));
+  if (c.type === "asset_still") {
+    // The asset's kind: recorded on the job when queued (older jobs: parts).
+    const kind = (c.params as { kind?: string } | null)?.kind ?? "parts";
+    return caps.renderers.some((r) => r.assets?.some((a) => a.id === c.styleId && a.versions.includes(c.styleVersion) && a.kinds.includes(kind)));
+  }
   if (c.type === "tts") {
     if (caps.voices.length === 0) return true;
     const video = await ctx.repo.videos.get(c.videoId);
@@ -312,7 +332,7 @@ export async function completeJob(auth: WorkerAuth, jobId: string, result: JobRe
       width: result.width,
       height: result.height,
       quality: result.quality,
-      meta: { fps: result.fps, hasAudio: result.hasAudio, renderer: result.renderer ?? null },
+      meta: { fps: result.fps, hasAudio: result.hasAudio, renderer: result.renderer ?? null, ...(result.sounds ? { sounds: result.sounds } : {}) },
     });
   }
   if (job.cancelRequested) {

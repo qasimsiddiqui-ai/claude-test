@@ -10,7 +10,7 @@ import { pixelMachineStyle as pm } from "@studio/formats";
 import { seedWorkspace } from "../../../../../packages/db/src/test-utils";
 import { cubeGlb, toBase64, wavBytes } from "../../../../../packages/assets/src/fixtures";
 import type { Ctx } from "../context";
-import { setupStudio, type FakeR2 } from "./test-kit";
+import { registerWorker, runNextJob, setupStudio, type FakeR2 } from "./test-kit";
 
 vi.mock("server-only", () => ({}));
 vi.mock("../env", async () => (await import("./test-kit")).envMock);
@@ -20,7 +20,7 @@ const { uploadAsset } = await import("./assets");
 const { createUpload, storeCheckedUpload } = await import("./media");
 const { listLibraryAssets, listLibrarySounds, promoteAsset, removeLibraryItem, startSoundUploads, styleLibrarySlice, updateLibrarySound, takeLibraryItem } = await import("./library");
 const { loadVideoState } = await import("./state");
-const { pruneOldFiles } = await import("./jobs");
+const { pruneOldFiles, queueJob } = await import("./jobs");
 
 let ctx: Ctx;
 let r2: FakeR2;
@@ -235,6 +235,60 @@ describe("Library sounds", () => {
     const other = await pixelVideo("Other");
     await expect(saveScript(ctx, other.id, pm.pixelMachineExample, { allowErrors: true, sound: { music: { ref: `asset:${recipe.asset!.id}`, reason: "Not this video's." } } })).rejects.toThrow(/not an asset of/);
     await expect(saveScript(ctx, other.id, pm.pixelMachineExample, { allowErrors: true, sound: { music: { ref: "library:lib_x", reason: "Not a sound at all." } } })).rejects.toThrow(/not a Library sound/);
+  });
+});
+
+describe("sound at render", () => {
+  it("a render carries what was picked (a Library track as music with its tempo, an effect file at its cue) and records what was mixed", async () => {
+    const [u] = await startSoundUploads(ctx, [{ filename: "arcade.wav", contentType: "audio/x-wav", sizeBytes: 100, name: "Arcade", kind: "music", tags: ["chiptune"], tempoBpm: 120 }]);
+    await storeCheckedUpload(ctx.env, "ws1", (await ctx.repo.assets.get(u!.fileId))!, wavBytes(3));
+    const v = await pixelVideo();
+    const obj = await uploadAsset(ctx, v.id, { kind: "parts", name: "RSA padlock", value: pm.PADLOCK });
+    const hit = await uploadAsset(ctx, v.id, { kind: "sound", name: "Hit", base64: toBase64(wavBytes(0.3)) });
+    const spec = JSON.parse(JSON.stringify(pm.pixelMachineExample));
+    spec.meta.object = `asset:${obj.asset!.id}`;
+    const base = await saveScript(ctx, v.id, spec, {});
+    const styleHash = base.state.renderHash;
+    const r = await saveScript(ctx, v.id, spec, {
+      sound: {
+        music: { ref: `library:${u!.id}`, reason: "The owner's upbeat loop fits the pace." },
+        effects: [
+          { ref: `asset:${hit.asset!.id}`, cue: "card", reason: "A punchier hit for every card." },
+          { ref: `asset:${hit.asset!.id}`, tags: ["thud"], reason: "Names no cue of the style." },
+        ],
+      },
+    });
+    const plan = r.state.soundPlan;
+    expect(plan.music).toMatchObject({ source: "file", library: `library:${u!.id}`, name: "Arcade" });
+    expect(plan.effects).toEqual([expect.objectContaining({ source: "file", cue: "card", assetId: hit.asset!.id })]);
+    expect(plan.notes.join(" ")).toMatch(/names no cue/);
+    // Choosing sound makes earlier renders out of date.
+    expect(r.state.renderHash).not.toBe(styleHash);
+
+    const worker = await registerWorker(ctx);
+    await queueJob(ctx, v.id, "render", { quality: "draft" });
+    const payload = await runNextJob(ctx, worker);
+    expect(payload.type).toBe("render");
+    if (payload.type !== "render") return;
+    expect(payload.sound!.music).toMatchObject({ source: "file", assetId: plan.music!.assetId, library: `library:${u!.id}`, tempo: 120 });
+    expect(payload.sound!.music!.url).toMatch(/^https?:/);
+    expect(payload.sound!.effects).toEqual([expect.objectContaining({ cue: "card", source: "file", assetId: hit.asset!.id })]);
+    const state = await loadVideoState(ctx, (await ctx.repo.videos.get(v.id))!);
+    expect(state.latestDraft!.meta).toMatchObject({ sounds: { music: { source: "file", library: `library:${u!.id}` }, loudnessLufs: -14 } });
+    expect(state.draftFresh).toBe(true);
+  });
+
+  it("nothing picked: no sound in the payload, the style's recipe makes it, and old render hashes still hold", async () => {
+    const v = await pixelVideo();
+    const obj = await uploadAsset(ctx, v.id, { kind: "parts", name: "RSA padlock", value: pm.PADLOCK });
+    const spec = JSON.parse(JSON.stringify(pm.pixelMachineExample));
+    spec.meta.object = `asset:${obj.asset!.id}`;
+    const r = await saveScript(ctx, v.id, spec, { sound: { music: { tags: ["chiptune"], reason: "The style's own bed." } } });
+    expect(r.state.soundPlan).toEqual({ music: null, effects: [], notes: [] });
+    const worker = await registerWorker(ctx);
+    await queueJob(ctx, v.id, "render", { quality: "draft" });
+    const payload = await runNextJob(ctx, worker);
+    expect(payload.type === "render" && payload.sound).toBeFalsy();
   });
 });
 

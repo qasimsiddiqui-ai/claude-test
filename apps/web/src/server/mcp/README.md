@@ -90,7 +90,7 @@ failures list every issue with its path (`scenes[2].lines[0].text`).
 | `list_library` | The workspace Library: sounds (any style) and promoted assets (by style), each as `library:<id>` |
 | `promote_asset` | Copy a video's parts/svg/model/image asset into the Library, tagged with its style |
 | `use_library_item` | Give a video a Library entry as its own `asset:<id>`, without re-uploading |
-| `preview_asset` | Up-to-date stills of one asset alone in the video's style and size (assembled, exploded) as images, or queue an `asset_still` job and say to call again |
+| `preview_asset` | Up-to-date stills of one asset alone in the video's style and size, restyled (parts objects and models assembled and exploded, SVGs as the style shows them) as images, or queue an `asset_still` job and say to call again |
 | `move_video` | Move a video; runs the step checks, skips Assets/Voice when not needed, waits at stops (asking for approval); queues worker jobs on entering Voice, Preview and Render |
 | `queue_job` | `stills`, `tts` or `render` (draft; final only after the Preview stop is approved) |
 | `get_job` | Job status, progress, error, whether a worker is online |

@@ -92,6 +92,19 @@ export const PlaqueSchema = z
   .describe("A plaque: a gold head, a mint LCD value and a small line, hanging under a part: the score of the scene (MULTIPLY: 1 STEP; FACTOR: 2^1024 TRIES)");
 export type Plaque = z.infer<typeof PlaqueSchema>;
 
+export const PictureSchema = z
+  .strictObject({
+    svg: AssetRefSchema.describe('An SVG asset ("asset:<id>", upload_asset kind "svg"): a key profile, a cross-section, a diagram, a logo. The style rasterises it on its pixel grid, snaps every colour to the palette and outlines it'),
+    head: caps(16).optional().describe('Text on the gold head above it, e.g. "THE KEY", "PIN STACK" (default: none)'),
+    at: BeatSchema.optional().describe("When it pops in (default: the scene's start + 0.6 s)"),
+    until: BeatSchema.optional().describe("When it goes (default: the scene's end)"),
+    side: z.enum(["left", "center", "right"]).optional().describe("Where it sits across the frame (default center; in 16:9 left and right are the halves beside the object)"),
+    y: n(0, 1).optional().describe("Height of its centre in the safe area: 0 top, 1 bottom (default 0.25: high, clear of most objects)"),
+    width: n(0.15, 1).optional().describe("Its width as a share of the frame's width (default 0.62; the height follows the SVG's proportions)"),
+  })
+  .describe("A picture: an SVG asset drawn as pixel art on a cream plate with an ink frame and an optional gold head, popping in over the scene. Make room for it with the camera's shift or zoom");
+export type Picture = z.infer<typeof PictureSchema>;
+
 const motionCommon = {
   part: PartRef,
   at: BeatSchema.optional().describe("When it starts (default: the scene's start)"),
@@ -225,6 +238,7 @@ const machineFields = {
   workshop: change(z.boolean(), "The warm workshop (stepped rings, the gold rail, the FOLLOW sign) is visible (true) or the camera floats in the navy void (false). Carries over when left out", "0.8 s"),
   labels: z.array(LabelSchema).max(4).optional().describe("Up to 4 callout labels, typed on one at a time"),
   plaques: z.array(PlaqueSchema).max(2).optional().describe("Up to 2 plaques that keep score in this scene (e.g. MULTIPLY vs FACTOR)"),
+  pictures: z.array(PictureSchema).max(2).optional().describe("Up to 2 pictures (SVG assets drawn as pixel art) in this scene"),
   motions: z.array(MotionSchema).max(16).optional().describe("What the parts do in this scene"),
   show: z.array(PartRef).max(20).optional().describe("Hidden or internal parts to draw in this scene"),
   hide: z.array(PartRef).max(20).optional().describe("Parts not to draw in this scene"),
@@ -294,7 +308,9 @@ export const PixelMachineSpecSchema = specSchema(
   PIXEL_MACHINE_ID,
   PIXEL_MACHINE_VERSION,
   {
-    object: AssetRefSchema.describe('The machine: a parts-kit object stored with upload_asset ("asset:<id>"). One continuous machine per video'),
+    object: AssetRefSchema.describe(
+      'The machine: a parts-kit object or a 3D model (GLB/glTF) stored with upload_asset ("asset:<id>"). One continuous machine per video. A model is restyled: materials become palette roles, it is scaled to fit, its nodes are parts (ids from their names) and it explodes by node',
+    ),
     handle: z
       .string()
       .regex(/^@[A-Za-z0-9._-]{2,24}$/, 'A handle like "@SHORTS.STUDIO"')
