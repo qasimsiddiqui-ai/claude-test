@@ -13,8 +13,16 @@ A group of people who share videos, files, workers and style settings; nothing c
 _Avoid_: organization, team, account
 
 **Owner**:
-The person who approves stops, style pilots and style code changes in a workspace.
-_Avoid_: admin (a separate role), user
+The person who runs a workspace and approves style pilots and style code changes; owners also approve stops.
+_Avoid_: user
+
+**Admin**:
+A trusted person in a workspace who, like an owner, may approve stops and manage people and workers.
+_Avoid_: moderator, manager
+
+**Member**:
+A person in a workspace who makes videos but does not approve stops or manage the workspace.
+_Avoid_: user, collaborator
 
 **Worker**:
 A program on any machine that claims voice and render work from the studio and uploads the results.
@@ -35,7 +43,7 @@ One stage a video passes through: Idea, Research, Script, Assets, Voice, Preview
 _Avoid_: stage, column, phase
 
 **Stop**:
-A step where the video waits for the owner's approval before moving on: Script and Preview.
+A step where the video waits for an owner or admin to approve it before moving on: Script and Preview. Claude never approves.
 _Avoid_: gate, checkpoint, review step
 
 **Step note**:
@@ -87,7 +95,7 @@ _Avoid_: release, revision
 ## Assets
 
 **Asset**:
-A file a video's scenes use: an SVG, a 3D model, a parts-kit object, an image or a data table. An asset is always description, never code.
+A file a video uses: an SVG, a 3D model, a parts-kit object, an image, a data table, an audio file or a sound recipe. An asset is always description, never code.
 _Avoid_: media, resource, upload
 
 **Restyling**:
@@ -95,5 +103,23 @@ What a style does to every asset at render time so it matches the style's shadin
 _Avoid_: theming, filtering
 
 **Library**:
-A style's shared assets in one workspace, promoted from videos so later videos can reuse them.
-_Avoid_: asset store, catalog
+A workspace's reusable files: sounds usable by any style, and assets promoted from videos, each tagged with its style.
+_Avoid_: asset store, catalog, media library
+
+## Sound
+
+**Voice**:
+The narrator voice a video's lines are spoken in. The style gives a default; each video may choose another.
+_Avoid_: speaker, TTS, narrator (for the voice itself)
+
+**Sound**:
+A music track or sound effect in the Library, uploaded by a person and usable by any style.
+_Avoid_: audio, track (alone), clip (a clip is one spoken line)
+
+**Sound recipe**:
+A description from which the worker generates music or effects, given by a style as its fallback or made by Claude for one video.
+_Avoid_: preset, synth patch
+
+**Clip**:
+The audio of one narration line in the video's voice.
+_Avoid_: line audio, TTS file

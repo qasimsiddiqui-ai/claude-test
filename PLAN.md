@@ -1,18 +1,20 @@
 # Shorts Studio: plan
 
-A web app that runs the production of each short video as a ticket on a kanban board, from idea to final MP4. The app runs on Cloudflare and holds the state. Research and scripting are done by Claude (Claude Code or claude.ai) through an MCP server that the app exposes. A worker on your GPU PC makes the voice and renders the video whenever the PC is on.
+A web app that holds every video's state and context, from idea to final MP4, on a kanban board. The app runs on Cloudflare. Claude (claude.ai, Claude Code or any MCP client) does the thinking: it takes each video through its steps with the studio's MCP tools. A worker on any machine makes the voice and renders. Every video is made in a **style**, so videos in one style look like the same channel. What the product is and why lives in `docs/PRODUCT.md`, the words in `docs/GLOSSARY.md`, the decisions in `docs/adr/`. This file is the technical plan.
 
-Status: steps 1 to 5 of the build order are implemented on this branch; nothing is deployed yet (see DEPLOY.md). Revision 2, 2026-11-27: moved from Supabase to Cloudflare, Better Auth, an MCP server, workspaces and many formats. Revision 3, 2026-11-28: Kokoro is the default voice (Chatterbox was archived); files are served through signed links on the app instead of R2 presigned URLs, so no R2 API token is needed.
+Status: steps 1 to 5 of the old build order are done on this branch (section 13); nothing is deployed yet (see DEPLOY.md). Revision 2, 2026-11-27: moved from Supabase to Cloudflare, Better Auth, an MCP server, workspaces and many formats. Revision 3, 2026-11-28: Kokoro is the default voice (Chatterbox was archived); files are served through signed links on the app instead of R2 presigned URLs, so no R2 API token is needed. Revision 4, 2026-12-04: product redefined in docs/PRODUCT.md: styles replace formats, eight steps with two stops, step notes, per-video assets, worker on any machine. The old formats (news, versus, listicle, explainer3d) and the seven old stages are still in the code until milestone 5; sections marked *planned* describe what is not built yet.
 
 ## 1. What you get
 
 - Sign in with Google. Invite-only.
-- **Workspaces.** You start with one. Two or three teammates can join it, or a person you offer the tool to gets a workspace of their own with a separate board and separate files.
-- **Overview** (home): what is in the pipeline, what is waiting for the PC, what failed, what was finished this week.
-- **Board**: one card per video, seven columns: Idea, Research, Script, Images, Audio, Video, Final.
-- **MCP server**: Claude Code and claude.ai connect to the app, read a ticket, save research and a script into it, look at the rendered stills and move the card.
-- **Worker on the GPU PC**: picks up queued voice and render jobs, uploads results to R2, reports progress to the board.
-- **Many formats**: each video format is a self-contained folder. Adding one does not touch the pipeline.
+- **Workspaces.** You start with one; two or three teammates can join it. Separate workspaces exist in the code and stay; opening the studio to clients is not planned work.
+- **Overview** (home): what is in the pipeline, what is waiting for a worker, what waits at a stop for you, what failed, what was finished this week.
+- **Board**: one card per video, eight columns, one per step: Idea, Research, Script, Assets, Voice, Preview, Render, Final.
+- **Styles page**: every style with its guide, blocks, camera moves, sound, its slice of the Library and the videos made in it; a switch per workspace and a "make a video in this style" button.
+- **Library** (per workspace): a Sounds tab (music and effects you upload, usable by any style) and an Assets tab (objects, SVGs, models and images promoted from videos, tagged with their style).
+- **MCP server**: Claude drives the steps. It reads a video and its step notes, does the step, saves the output with a step note, and moves the video on.
+- **Worker on any machine**: picks up queued voice and render jobs, uploads results to R2, reports progress to the board. Today it runs on the development machine.
+- **Styles as code**: each style is a versioned package of guide, blocks, camera moves, parts kit, sound and checks. Videos fill it with data and need no code.
 - **Renderer behind one interface**: Remotion is the first renderer. Replacing it touches one package.
 
 ## 2. Decisions and why
@@ -22,15 +24,19 @@ Status: steps 1 to 5 of the build order are implemented on this branch; nothing 
 | Hosting | Cloudflare Workers, Next.js 16 through OpenNext (`@opennextjs/cloudflare`) | You asked for Cloudflare and Next. OpenNext supports every Next 16 release. Create with `npm create cloudflare@latest -- <name> --framework=next --platform=workers`. |
 | Database | D1 (SQLite), with Drizzle for schema and migrations | One database, managed by Cloudflare, reached through a binding. |
 | Files | R2, private bucket | 10 GB free, no download fees. Uploads and playback go through short-lived links signed by the app, which streams bytes through the R2 binding (95 MB per upload, Workers' request limit; renders are 4 to 13 MB). |
-| Auth | Better Auth: Google login, `organization` plugin, `apiKey` plugin, `mcp` plugin (built on `oauth-provider`, with `jwt` and `cimd`) | Runs inside the app on D1. The plugins give us workspaces with invitations, keys for the PC worker and for personal MCP access, and the OAuth sign-in that MCP clients need (dynamic registration for Claude Code, client metadata documents for claude.ai). The API-key plugin's default limit of 10 requests a day per key is turned off; the worker makes thousands. |
+| Auth | Better Auth: Google login, `organization` plugin, `apiKey` plugin, `mcp` plugin (built on `oauth-provider`, with `jwt` and `cimd`) | Runs inside the app on D1. The plugins give us workspaces with invitations, keys for the worker and for personal MCP access, and the OAuth sign-in that MCP clients need (dynamic registration for Claude Code, client metadata documents for claude.ai). The API-key plugin's default limit of 10 requests a day per key is turned off; the worker makes thousands. |
 | Claude connection | MCP endpoint at `/mcp` in the same app | One deploy, same data rules as the web UI. Claude Code and claude.ai both speak remote MCP over HTTPS. |
+| Who thinks | Claude, through MCP. The studio never calls an AI model | The owner already works through Claude clients; no model costs or agent runtime in the app. A studio-run runner may follow the same steps later, so nothing assumes a person is in the chat (ADR-0003). |
+| Styles | Versioned code packages; each video stores only data that fills them | Videos stay consistent and re-render the same way; making videos needs no code, so it works from claude.ai (ADR-0001). |
+| Video assets | Description only (SVG, GLB, parts-kit JSON, image, data table), restyled at render | No code from a chat runs on the worker; the renderer keeps hand-made assets on-style (ADR-0002). |
 | Dashboard shell | shadcn block `dashboard-01` | Official block: sidebar, header, stat cards, chart, table. `npx shadcn add dashboard-01`. |
 | Kanban | Dice UI kanban, `npx shadcn@latest add @diceui/kanban` | shadcn has no official kanban block. Dice UI's is free, built on dnd-kit, keyboard accessible. |
-| Video | Remotion, run only by the PC worker | Your `shorts-remotion` code on `remotion-shorts-test` is the starting point. |
-| Voice | A local model on the GPU PC, behind a provider interface | Free per clip, and the GPU is there. Kokoro by default; Chatterbox optional for cloned voices (section 9). |
+| Video | Remotion, run only by the worker | `shorts-remotion` was the starting point for the old formats; the first styles come from `videos/rsa-engineered` and `videos/vox-kit`. |
+| Voice | Kokoro on the worker machine, behind a provider interface | Free per clip, runs on CPU too, gives word timings (section 9). |
+| Worker | Any machine, matched to jobs by the capabilities it reports | Today the development machine; a GPU PC or cloud machine later, with no design change (ADR-0004). |
 | Jobs | A `jobs` table in D1, claimed by the worker over HTTPS | The board has to show the queue anyway, so the table is the queue. Cloudflare Queues would add a second place to look. |
 | Live updates | Polling every few seconds to start | D1 has no change feed. For four people polling is enough. A Durable Object with WebSockets replaces it later without changing the data. |
-| Repo | npm workspaces on this empty branch | npm is installed here; pnpm is not. |
+| Repo | npm workspaces on this branch | npm is installed here; pnpm is not. |
 
 ## 3. How the pieces fit
 
@@ -38,16 +44,16 @@ Status: steps 1 to 5 of the build order are implemented on this branch; nothing 
 flowchart LR
   subgraph CF[Cloudflare]
     WEB[Next.js app<br/>UI, API, MCP endpoint]
-    DB[(D1<br/>tickets, jobs, users)]
-    R2[(R2<br/>images, audio, renders)]
+    DB[(D1<br/>videos, step notes, jobs, users)]
+    R2[(R2<br/>assets, audio, renders)]
   end
-  subgraph PC[GPU PC, when it is on]
+  subgraph WM["Worker machine(s), when online"]
     WK[Worker]
     TTS[Voice model]
     RN[Renderer: Remotion]
   end
   YOU((You and team)) -->|Google login| WEB
-  CL[Claude Code<br/>claude.ai] -->|MCP, signed in as you| WEB
+  CL[Claude: claude.ai,<br/>Claude Code, any MCP client] -->|MCP, signed in as you:<br/>drives the steps| WEB
   WEB <--> DB
   WEB -->|R2 binding| R2
   WK -->|API key: claim job, report progress| WEB
@@ -56,103 +62,156 @@ flowchart LR
   WK --> RN
 ```
 
-Everything goes through the app. The PC worker and Claude hold no database or storage secret: the worker has an API key that can be revoked from Settings, and Claude has a login token tied to your user.
+Everything goes through the app. The worker and Claude hold no database or storage secret: the worker has an API key that can be revoked from Settings, and Claude has a login token tied to your user.
 
-The app never renders or generates anything. It writes a job row and shows the result when it arrives. If the PC is off, the job waits and the card says "Waiting for PC".
+The app never renders, generates or calls a model. It holds state, files and step notes, runs the checks and writes job rows. If no capable worker is online, the job waits and the card says "Waiting for a worker".
 
 ### Repo layout
 
 ```
 apps/web                    Next.js app: UI, API routes, /mcp
-apps/worker                 Node program that runs on the GPU PC
-apps/tts-server             Small Python server on the GPU PC that wraps the voice model
+apps/worker                 Node program that runs on any worker machine
+apps/tts-server             Small local Python server next to the worker that wraps the voice model
+packages/contracts          Wire protocol between app and worker (PROTOCOL_VERSION)
 packages/video-spec         Common video description: schema, timing, subtitle checks
-packages/formats            One folder per format: schema, writing guide, checks, example
-packages/renderer-remotion  Remotion compositions per format, and the renderer adapter
+packages/formats            Worker-safe part of each style: guide, schema, checks, metadata, example (named "formats" for now)
+packages/renderer-remotion  Renderer part of each style (blocks, camera moves, parts, restyling), and the renderer adapter
 packages/db                 Drizzle schema, migrations, and the only code allowed to query D1
+videos/                     One-off video projects the first styles are built from
 ```
 
 ## 4. Workspaces and access
 
-- Every ticket, file, job and worker belongs to one workspace (a Better Auth organization).
+- Every video, file, job, step note, Library item and worker belongs to one workspace (a Better Auth organization).
 - **Team use:** invite people into your workspace by email. They see the same board.
-- **Offering it to someone:** create a workspace for them. They see only their own board and files. Your PC worker can be attached to their workspace so their jobs run on your GPU.
+- **Separate workspaces:** an owner can create one; it sees only its own board, files and Library. A worker can serve several workspaces.
 - **Invite-only:** a Google account can sign in only if its email is in `OWNER_EMAILS` (a Cloudflare variable; this is how the first owner gets in), in the `allowed_emails` table, or has a pending invitation. Everyone else is rejected when the account would be created. Only owners can create workspaces.
-- **Roles:** owner, admin, member. Members can create and edit videos; only owners and admins manage people, workers and settings. Better Auth's default `member` role is read-only, so we define our own permission set for it.
+- **Roles:** owner, admin, member. Members can create and edit videos; only owners and admins manage people, workers and settings. Only a person, an owner or admin, approves a stop, with the approve button in the web app; members cannot; MCP can ask for approval and read the result, never give it. Better Auth's default `member` role is read-only, so we define our own permission set for it.
 - **Isolation is in our code, not the database.** D1 has no row-level security. All queries therefore live in `packages/db`, every function there takes the workspace id, and a test fails the build if a table is read without it.
 
 ## 5. The pipeline
 
-A card's column is its current stage. Each stage also has a status: `todo`, `queued`, `running`, `needs_review`, `done`, `failed`.
+*Planned (milestone 1); the code still has the seven old stages.* A card's column is its current step. Each step also has a status: `todo`, `queued`, `running`, `needs_review`, `done`, `failed`, `skipped`.
 
-| Stage | Done by | Produces | Check before the card can move on |
-|---|---|---|---|
-| Idea | You, in the app or through Claude | Title, angle, format | Title and format are set |
-| Research | Claude through MCP, with its own web search | Brief: facts, each with a source | Every fact has a source; brief marked ready |
-| Script | Claude through MCP | Scenes and lines in the video spec | Spec is valid for its format; subtitle rules pass (at most 2 lines of about 32 characters, one highlighted word, no emoji, from `shorts-briefs/PRODUCTION.md`); length is in the format's range |
-| Images | Claude through MCP, or you by upload | Image pack | Every image the script uses is stored and has licence and author; credit line is generated |
-| Audio | PC worker | One audio clip per script line | Every line has an up-to-date clip that passed the transcription check; you have listened |
-| Video | PC worker | Stills, then a draft, then the final render | File checks pass (size, frame rate, length, audio present); stills reviewed |
-| Final | You | Approved MP4, caption, hashtags | Review checklist ticked |
+| # | Step | Done by | Produces | Check before the video moves on |
+|---|---|---|---|---|
+| 1 | Idea | You or Claude | Topic, angle, style, size, language (English only for now) | Title, style, size and language set; the style is switched on for the workspace (or the video is one of a draft style's pilots) |
+| 2 | Research | Claude, with its own web search | Facts, each with a source, fact-checked | Every fact has a source; brief marked fact-checked |
+| 3 | Script | Claude | Narration lines and a scene plan built from the style's blocks, camera paths from its camera moves; a recommended voice, music and effects, each with a one-line reason in the step note | Valid for the style version; subtitle rules pass (at most 2 lines of about 32 characters, one highlighted word, no emoji); length in the style's range for the size; no block flagged as missing; voice (if narrated), music and effects chosen. **Stop: an owner or admin approves, confirming or changing voice, music and effects** |
+| 4 | Assets | Claude, or you by upload | The SVGs, models, parts-kit objects, images and data tables the scenes need | Every asset the script uses is stored and passed upload checks; images have licence and author, and the credit line is generated. Skipped when the script uses none |
+| 5 | Voice | Worker | One clip per line, with word timings | Every line has an up-to-date clip that passed the transcription check. Skipped when the style has no narration |
+| 6 | Preview | Worker, then Claude looks | Key stills and a low-resolution draft | Stills and draft up to date; the style's checks pass. **Stop: an owner or admin approves** |
+| 7 | Render | Worker | The final MP4, with music and effects mixed in | File checks pass (size, frame rate, length, audio present) |
+| 8 | Final | Automatic | MP4, caption, hashtags, thumbnail, ready to download | None: the video arrives here when Render's file checks pass |
 
 Rules that keep it from getting messy:
 
-- **Moving a card forward** runs the check for the stage it leaves. A failed check keeps the card where it is and lists what is missing. The same check runs whether you drag the card or Claude moves it.
-- **Dropping a card into Audio or Video** queues the job. Nothing else starts work on the PC.
-- **Editing something upstream never deletes anything.** Every generated file records a hash of the input it was made from. Change one script line and only that line's clip and the render show as out of date. Files are removed only by cleanup after a newer one replaces them (section 11).
-- **Silent preview early.** Before audio exists, line timing falls back to reading pace, so stills can be made at the Script stage.
+- **Moving a video forward** runs the check of the step it leaves. A failed check keeps it where it is and lists what is missing. The same check runs whether you drag the card or Claude moves it. At a stop the video also waits in `needs_review` until a person approves it with the button in the web app; MCP can request approval and read the result, never approve. Elsewhere it moves on as soon as the check passes.
+- **Entering Voice, Preview or Render queues the job.** Nothing else starts work on a worker.
+- **Back at any time.** Anyone can send a video back to an earlier step.
+- **Editing something upstream never deletes anything.** Every generated file records a hash of the input it was made from. Change one script line and only that line's clip, the stills and the renders show as out of date. Change the voice and all the video's clips do. Files are removed only by cleanup after a newer one replaces them (section 11).
+- **Silent preview early.** Before voice exists, line timing falls back to reading pace, so stills can be made at the Script step.
+- **Step notes.** Every step saves its output and a step note: sources used, decisions taken, what was deliberately left out and why, who did it with which model, and notes for the next step. Whoever does the next step (another Claude session, a later automatic runner) reads them first. Notes are kept, never overwritten; `get_video` returns the latest per step.
+- **The studio stops at Final.** Posting to YouTube, Instagram or TikTok is out of scope.
 
 ## 6. MCP server
 
-The app serves MCP at `https://<your-domain>/mcp` (Streamable HTTP). Sign-in is OAuth through Better Auth's `mcp` plugin, so Claude acts as the signed-in person and sees only that person's workspaces.
+The app serves MCP at `https://<your-domain>/mcp` (Streamable HTTP; the `workers.dev` address to start). Sign-in is OAuth through Better Auth's `mcp` plugin, so Claude acts as the signed-in person and sees only that person's workspaces.
 
 **Connecting**
 
 - Claude Code: `claude mcp add --transport http shorts-studio https://<your-domain>/mcp`, then `/mcp` to sign in. Adding it with `--scope project` puts it in `.mcp.json` for the repo.
 - claude.ai: Customize, Connectors, Add custom connector, paste the URL, keep "Use Claude's published identity". Free claude.ai accounts get one custom connector.
 
-**Tools**
+**Tools** (*planned* ones are marked; the code still has `list_formats`, `get_format` and `add_image`)
 
 | Tool | What it does |
 |---|---|
-| `list_videos`, `get_video` | Read tickets: stage, brief, script, images, check results, job status |
-| `create_video` | New ticket in Idea |
-| `list_formats`, `get_format` | The formats, and for one format its schema, writing guide and an example. This is how Claude learns to write a valid script for any format |
-| `save_research` | Brief and sources into the ticket |
-| `validate_script`, `save_script` | Check a script without saving; save it. Both return the list of problems (invalid field, subtitle too long, length out of range) so Claude fixes them in the same turn |
-| `add_image` | Store an image from a URL with licence, author and label. `request_upload` gives an upload link for a local file |
-| `move_video` | Move a card; returns what is missing if the check fails |
-| `queue_job`, `get_job` | Ask for stills, audio or a render; follow progress |
-| `get_stills` | Returns the still images, so Claude can look at the frames and catch clipped text, empty areas or a wrong image before a full render |
-| `add_comment`, `list_comments` | Note on the ticket (optionally tagged with a stage); read every note in full |
+| `list_videos`, `get_video` | Read videos: step, style and version, size, brief, script, assets, check results, job status, latest step note per step |
+| `create_video` | New video in Idea, with style and size |
+| `list_styles`, `get_style` | *Planned.* The styles, and for one style: guide, palette, sizes and length ranges, blocks with their fields, camera moves, parts kit, default voice, default music and effect tags, sound recipe, asset rules, example assets, its slice of this workspace's Library. This is how Claude learns to make a video in any style |
+| `save_research` | Brief and sources into the video |
+| `list_voices`, `list_sounds` | *Planned.* The voices installed on this workspace's workers; the Library's music and effects, filtered by kind, mood and tempo |
+| `validate_script`, `save_script` | Check a script without saving; save it. Both return the list of problems (invalid field, subtitle too long, length out of range, block the style lacks) so Claude fixes them in the same turn. *Planned:* `save_script` also takes the sound choice: voice, music (a Library track, or one made for this video) and effects |
+| `upload_asset` | *Planned.* Store an asset: an SVG (scripts, event handlers, external links and embedded pages removed), a glTF/GLB model, a parts-kit object (JSON checked against the style's parts), an image with licence and author, a data table, an audio file, or a sound recipe (JSON checked against the recipe schema). Never code: anything else is refused. Returns restyling warnings. `request_upload` gives an upload link for a large or local file. Replaces `add_image` |
+| `preview_asset` | *Planned.* Queues a still of one asset alone in the video's style, restyled, and returns it when the worker has made it, so Claude can fix what looks wrong |
+| `promote_asset` | *Planned.* Copy a good asset into the workspace Library's Assets tab, tagged with its style, so later videos reuse it |
+| `save_step_note`, `list_step_notes` | *Planned.* Save the note for a step; read every note of a video in full |
+| `move_video` | Move a video; returns what is missing if the check fails, or that it waits at a stop |
+| `request_approval` | *Planned.* Ask for approval at a stop. The result (approved or not, by whom, and any change to voice, music or effects) is read with `get_video`. There is no tool that approves |
+| `queue_job`, `get_job` | Ask for stills, voice or a render; follow progress |
+| `get_stills` | Returns the still images, so Claude can look at the frames and catch clipped text, empty areas or a wrong asset before a full render |
+| `add_comment`, `list_comments` | Note on the video (optionally tagged with a step); read every note in full |
 
-Every change made through MCP is written to the activity log with the person and "via Claude", and passes the same permission and validation code as the web UI.
+Every change made through MCP is written to the activity log with the person and "via Claude", and passes the same permission and check code as the web UI.
 
-A typical session: "Research ticket 14 and write the script." Claude reads the ticket and the format guide, searches the web, saves the brief with sources, writes the script, fixes what validation reports, asks for stills, looks at them, and leaves the card in Images or Audio for you.
+A typical session: "Make a Pixel Machine short about how RSA works." Claude reads the style with `get_style`, creates the video at 9:16, researches and saves the facts with sources and a step note, writes a scene plan from the style's blocks and camera moves, picks a chiptune track and effects from the Library with a one-line reason each, fixes what validation reports, and requests approval at the Script stop. After you approve in the web app, a later session reads the step notes, builds the padlock from the parts kit with `upload_asset`, checks it with `preview_asset`, passes Voice (skipped: Pixel Machine has no narration), looks at the Preview stills and draft, and requests approval at the Preview stop.
 
-## 7. Formats
+## 7. Styles
 
-A format is one kind of video: news explainer, versus, and whatever comes next (top-five list, quote, quiz, product promo).
+*Planned (milestones 1 to 4).* A style is the reusable visual and audio language of a video, defined once as code and used by many videos (ADR-0001). It replaces the old formats.
 
-**A format is one folder in `packages/formats/src/<id>/`:**
+**What a style contains**
 
-- `schema.ts`: its scene types and fields (Zod).
-- `guide.ts`: how to write for it, as a markdown string (a TS module, because the Worker has no filesystem). Shown in the app and returned by `get_format`.
-- `checks.ts`: its own rules (length range, required scenes, limits).
-- `example.ts`: a complete valid script.
+| Part | What | Where in code |
+|---|---|---|
+| Style guide | Look, pacing, camera, script formula; Claude follows it | Worker-safe |
+| Blocks | The scene types it can draw, each with its fields | Fields: Worker-safe schema. Drawing: renderer |
+| Visual settings | Palette, fonts, frame rate, length range for each size | Worker-safe metadata |
+| Sound | Default voice and speed (or no narration), default music and effect tags, a sound recipe for when nothing in the Library fits | Worker-safe metadata; mixing and recipe sound at Render |
+| Camera moves | Named moves a scene can use (push in, orbit, dive, pan…) and their parameters | Names and parameters: Worker-safe. Motion: renderer |
+| Parts kit | Parts objects are assembled from, in a style that draws objects | Part list and JSON schema: Worker-safe. Meshes: renderer |
+| Checks | Rules every video in the style must pass | Worker-safe |
+| Example | A complete video that renders | Worker-safe data, rendered by the renderer |
 
-Its drawing code lives in `packages/renderer-remotion/src/remotion/formats/<id>/`. `packages/formats/README.md` has the steps.
+**A style lives in code in two parts:**
 
-**What is shared by every format** (`packages/video-spec`): the envelope (`specVersion`, format id and version, size, frame rate, theme, voice), scenes made of lines with stable ids, line timing, subtitles, audio, asset references. Voice, timing, subtitles, checks, the board and MCP therefore work for a new format without changes.
+- The Worker-safe part in `packages/formats/src/<id>/` (named "formats" for now): guide, schema, checks, metadata, example. Web APIs only, no `node:` imports, no React. The app, the checks and `get_style` use it.
+- The renderer part in `packages/renderer-remotion/src/remotion/formats/<id>/`: blocks, camera moves, parts meshes, restyling. The worker renders with it; the app's player loads it only through the browser-safe `./compositions` entry.
 
-**What keeps formats cheap to add:**
+`packages/formats/README.md` has the steps for adding one.
 
-- The script editor in the app is generic: a scene and line editor for the shared part, and a form generated from the format's schema for the rest. No hand-built editor per format.
-- A format has a version. Old tickets keep rendering with the version they were written for.
-- Each worker reports in its heartbeat which renderers, formats and versions and which voice providers it has. Jobs are always queued (the PC may be off); the app hands a job only to a worker whose last report says it can run it, and warns when queueing if no online worker can.
-- Formats can be switched on per workspace, so a client sees only the ones meant for them.
+**What the style fixes and what a video decides**
 
-News and versus are moved over first, from `shorts-remotion`.
+| The style fixes | Each video decides |
+|---|---|
+| Look, palette, fonts, rendering treatment, motion feel | Its size: 9:16, 16:9 or 1:1. Every style supports all three |
+| The set of blocks, camera moves and parts | Which blocks, in what order, for how long, and what is in them: text, numbers, objects, data |
+| Default sound and voice | The camera path of each scene: one of the style's camera moves, tuned with start and end positions and timing |
+| Checks | Its voice, music and effects: recommended by Claude at Script, confirmed or changed by the owner at the stop |
+
+**What is shared by every style** (`packages/video-spec`): the envelope (`specVersion`, style id and version, size, language, frame rate, voice, music and effects), scenes made of lines with stable ids, line and word timing, subtitles, audio, asset references. Voice, timing, subtitles, checks, the board and MCP therefore work for a new style without changes. The script editor in the app stays generic: a scene and line editor for the shared part, and a form generated from the block schemas for the rest.
+
+**Draft, published, pilots**
+
+- Making a style, or adding a block, camera move or kind of part, is a code change made in Claude Code and approved by the owner.
+- A new style is a **draft**, usable only by its **pilot** videos. The owner watches the pilots and then publishes it.
+- A **published** style is available to every workspace that switches it on (Styles page, Settings).
+
+**Versions and pinning** (ADR-0005)
+
+- Each video stores the style id and version it was made with and always renders with that version.
+- Adding a block, camera move or part is a compatible change: old videos render the same.
+- A change of look (palette, rendering treatment, fonts, motion) is a new version. Old videos move to it only when someone upgrades them.
+- Each worker reports in its heartbeat which styles and versions, renderers and voice providers it has. Jobs are always queued; the app hands a job only to a worker whose last report says it can run it, and warns when queueing if no online worker can. Old versions stay in the code until no video uses them.
+
+**Restyling at render** (ADR-0002)
+
+- The style makes every asset on-style when it renders: for 3D it replaces materials with its own shading and outlines and maps colours to its palette; for SVG it normalises strokes and colours.
+- Checks warn about what restyling can't fix: too many polygons, text baked into an image, odd proportions, file size.
+
+**Library** (per workspace, its own page with two tabs)
+
+- **Sounds:** music tracks and effects the owner uploads, usable by any style. Each records kind (music or effect), mood tags, tempo (music), length, and an optional licence and source; the uploader having the rights is enough.
+- **Assets:** objects, SVGs, models and images promoted from videos, tagged with their style. Later videos in that style reference them instead of redrawing them.
+- `get_style` and the Styles page show each style's slice. Library items are never deleted automatically.
+
+**The first styles**
+
+- **Pixel Machine**, from `videos/rsa-engineered`: pixel-art, cel-shaded exploded machines built from a parts kit, chiptune, no narration (Voice is skipped).
+- **Paper**, from `videos/vox-kit` (first seen in `videos/gates-farmland` and `videos/gold-rush`): narrated investigative explainer, paper backgrounds, line art, highlighted headline cards, charts.
+
+The four old formats stay, as the only working path through the studio, until milestone 5 removes them.
 
 ## 8. Swapping the renderer
 
@@ -162,7 +221,7 @@ The pipeline knows a video spec and this interface, nothing else:
 interface Renderer {
   id: string;                               // "remotion"
   version: string;
-  formats(): { id: string; versions: number[] }[];
+  styles(): { id: string; versions: number[] }[];   // formats() in today's code
   check(spec: VideoSpec): Issue[];          // layout problems specific to this renderer
   stills(input: RenderInput, frames: number[]): Promise<string[]>;
   render(input: RenderInput, onProgress: (p: number) => void): Promise<RenderOutput>;
@@ -176,32 +235,35 @@ type RenderInput = {
 };
 ```
 
-1. `apps/web` never imports Remotion. Previews are the stills and the draft MP4 the worker made.
+1. `apps/web` never imports the render adapter. Previews are the stills and the draft MP4 the worker made; the in-app player uses only the browser-safe compositions, loaded client-side.
 2. The database has no Remotion-specific column. A render job's payload names its renderer by id (`remotion` today; per workspace later through `workspace_settings.default_renderer`), the worker picks that renderer from what it has loaded, and the render file records the renderer id and version that made it.
-3. Line timing is computed in `packages/video-spec`, so any renderer shows the same subtitles at the same moments.
+3. Line and word timing are computed in `packages/video-spec`, so any renderer shows the same subtitles at the same moments.
 
 A second renderer is a new package that implements the interface. Voice works the same way through a `TtsProvider` interface.
 
-## 9. Audio on the GPU PC
+## 9. Audio
 
-- **One clip per script line.** The subtitle shows for exactly as long as its clip, so sync needs no word alignment. Changing one line regenerates one clip.
-- **Voice model.** Kokoro (Apache-2.0, small and fast) is the default. Chatterbox remains available for cloned voices, but Resemble archived it in August 2026 ("retired research, no longer maintained"), its last release pins a torch version with no RTX 50-series build, and every clip carries Resemble's Perth watermark. Check each model card's licence before commercial use. The model runs in `apps/tts-server`, a small local Python server; the Node worker calls it.
-- **Transcription check.** After a clip is made, a speech-to-text model on the same GPU transcribes it and the result is compared with the line. A clip with a dropped or garbled word is regenerated automatically and flagged if it fails twice.
+- **One clip per script line.** The subtitle shows for exactly as long as its clip. Changing one line regenerates one clip.
+- **Word timings.** *Planned.* Each clip carries `{word, startMs, endMs}` for every word, so a block can land a visual on a spoken word and the highlighted subtitle word can light up as it is said. Timings travel in the `tts` job result, which is defined in `packages/contracts`: a protocol change, so bump `PROTOCOL_VERSION` and update app and worker together.
+- **Voice per video.** The style gives a default. At Script, Claude recommends one from the voices installed on the workers; the owner confirms or changes it at the stop. A single video may change its voice; there is no workspace house voice. Changing it marks the video's clips out of date. A style without narration skips Voice.
+- **English only,** recorded on each video so other languages can come later.
+- **Voice model.** Kokoro-82M (Apache-2.0) is the default. It runs on CPU too: on the development machine it is installed at `~/.local/share/kokoro-tts` with a `say` CLI (about real time at 2 threads) that writes trimmed per-line WAVs and `timings.json` from Kokoro's own token timestamps, snapped to the silences. The worker there still uses the `fake` provider; wiring Kokoro in is still to do. Chatterbox stays optional for cloned voices, but it is archived, has no RTX 50-series torch build, and watermarks every clip. Check each model card's licence before commercial use. The model runs in `apps/tts-server` or the `say` CLI; the Node worker calls it.
+- **Transcription check.** After a clip is made, a speech-to-text model on the worker machine transcribes it and the result is compared with the line. On CPU this is faster-whisper `base.en`, already in the Kokoro setup. A clip with a dropped or garbled word is regenerated automatically and flagged if it fails twice.
 - **Lengths and loudness.** The worker measures each clip, stores the length, and normalises loudness once so every video comes out at the same level. Remotion's `calculateMetadata` sets the video length from the clip lengths.
-- **Voices per workspace.** A workspace picks its default voice; a ticket can override it.
+- **Music and effects.** At Script, Claude picks them from the Library's Sounds (starting from the style's default tags), or makes new music for the video when that serves it better: an audio file it made, or a sound recipe as JSON data, never code. Each choice gets a one-line reason in the step note. They are mixed in at Render; if nothing was chosen, the worker generates sound from the style's recipe.
 
-## 10. PC worker
+## 10. Worker
 
-A Node program you start on the GPU PC (later a service that starts at login). This development machine has no GPU (Intel integrated graphics, 4 cores, 7 GB), so it is not that PC.
+A Node program that runs on any machine (later a service that starts at login). Today that is the development machine: no GPU (Intel integrated graphics, 4 cores, 7 GB), so 3D renders through software WebGL (`CHROMIUM_GL=swangle`), and it runs one heavy job at a time (Remotion concurrency 1, niced) because it overheats. A GPU PC or a cloud machine can be added later without design changes.
 
 1. It signs in to the app with an API key created in Settings. The key is tied to the workspaces the worker may serve and can be revoked.
-2. It sends a heartbeat every 20 seconds. The overview shows "PC online" from that.
+2. It sends a heartbeat every 20 seconds, with its capabilities (styles and versions, renderers, installed voices; `list_voices` reads them). The overview shows "Worker online" from that.
 3. It asks the app for the next job every 5 seconds. The app claims the job in one atomic statement, so a job is never handed out twice.
 4. It downloads inputs through signed links into a local cache, runs the job, uploads the result through a signed link, and posts progress as it goes.
-5. A running job with no heartbeat for two minutes goes back to the queue. A PC that shuts down mid-render loses only that attempt.
+5. A running job with no heartbeat for two minutes goes back to the queue. A machine that shuts down mid-render loses only that attempt.
 6. The Remotion bundle is built once at start and reused for every render.
 
-Job types: `tts` (all out-of-date lines of one video), `stills`, `render`.
+Job types: `tts` (all out-of-date lines of one video), `stills`, `render` (draft or final; mixes music and effects, generating sound from a recipe when needed). *Planned:* an asset still for `preview_asset`.
 
 ## 11. Data model and storage
 
@@ -211,67 +273,100 @@ Ours, each with a workspace id:
 
 | Table | Holds |
 |---|---|
-| `videos` | The ticket: title, format and version, stage, position in column, assignee, the video spec (JSON), thumbnail |
+| `videos` | The video: title, format and version, stage, position in column, assignee, the video spec (JSON), thumbnail |
 | `video_stages` | Per video and stage: status, started, finished, notes, error |
 | `sources` | Research facts and their source links |
-| `assets` | Every file: kind (image, audio, still, render), R2 key, size, length, input hash; for images licence, author, source link, label |
+| `assets` | Every file: kind (image, audio, still, render, file), R2 key, size, length, input hash; for images licence, author, source link, label |
 | `jobs` | Type, payload, status, progress, attempts, worker, heartbeat, error, result |
-| `workers` | Name, last seen, capabilities from the heartbeat (renderers with their formats and versions, voices), workspaces it serves |
+| `workers` | Name, last seen, capabilities from the heartbeat, workspaces it serves |
 | `events` | Activity log: who or what did what to which video |
-| `comments` | Notes on a ticket |
+| `comments` | Notes on a video |
+| `workspace_settings` | Formats switched on, default voice, default renderer |
 
-R2: one private bucket, keys start with `ws/<workspace>/videos/<video>/`. After each finished job, cleanup keeps the newest stills, the newest draft, the current and approved finals and each line's current clip; files these replaced are deleted. Images are never deleted automatically.
+*Planned, not built* (milestones 1 to 3):
+
+| Change | Holds |
+|---|---|
+| `videos` | Style id and style version instead of format; size (9:16, 16:9, 1:1); language (`en`); voice, music and effects chosen; pilot flag; the eight steps instead of the seven stages |
+| `video_stages` → per step | Adds `skipped`; at stops, approval requested, and who approved and when |
+| `step_notes` (new) | Video, step, author, client and model, sources used, decisions, what was left out and why, notes for the next step, time. Append-only |
+| `assets` | New kinds: `svg`, `model`, `parts`, `data`, uploaded audio file, `sound_recipe`; restyling warnings. The kind list is in `packages/contracts`, so this is a protocol bump |
+| `library_sounds` (new) | Per workspace: kind (music, effect), mood tags, tempo (music), length, stored file, optional licence and source, who uploaded it |
+| `library_assets` (new) | Per workspace: name, style tag, the stored file, the video it was promoted from, who promoted it |
+| `workspace_settings` | Styles switched on instead of formats; no default voice |
+
+R2: one private bucket, keys start with `ws/<workspace>/videos/<video>/`; the Library under `ws/<workspace>/library/`. After each finished job, cleanup keeps the newest stills, the newest draft, the current and approved finals and each line's current clip; files these replaced are deleted. Uploaded assets and Library items are never deleted automatically. Every upload is checked against `ALLOWED_TYPES` in `server/core/media.ts`, and the blob route sends a sandboxing CSP; new asset kinds keep both.
 
 ## 12. Screens
 
 - **/login**: Google button.
-- **/** Overview, from `dashboard-01`: stat cards (in pipeline, waiting for PC, needs your review, finished this week), chart of videos finished per week, table of what needs attention, PC status, recent activity.
-- **/board**: seven columns; cards show thumbnail, title, format, assignee, stage status with progress, days in stage. "New video" creates a card in Idea.
-- **/videos/[id]**: tabs Idea, Research, Script, Images, Audio, Video, Final. Script has the generic editor with checks shown as you type. Audio plays each line and regenerates one line. Video has the stills grid, the draft player and the render log. Final has the checklist, approve, download, caption and hashtags.
-- **/settings**: members and invitations, workers and their keys, voices, formats switched on, how to connect Claude.
+- **/** Overview, from `dashboard-01`: stat cards (in pipeline, waiting for a worker, waiting at a stop for you, finished this week), chart of videos finished per week, table of what needs attention, worker status, recent activity.
+- **/board**: eight columns, one per step; cards show thumbnail, title, style, size, assignee, step status with progress, days in step. "New video" creates a card in Idea.
+- **/videos/[id]**: one tab per step: Idea, Research, Script, Assets, Voice, Preview, Render, Final. Each tab shows the step's output and its step notes. Script has the generic editor with checks shown as you type, the recommended voice, music and effects with their reasons (changeable at the stop), and the approve button. Assets shows each asset and its restyled still. Voice plays each line and regenerates one (marked skipped for a style without narration). Preview has the stills grid, the draft player and approve. Render has the render log. Final has download, caption, hashtags and thumbnail.
+- **/styles**: every style with name, version, draft or published, preview video, sizes, and the workspace switch.
+- **/styles/[id]**: read-only: sizes and length ranges, the style guide, every block with a sample still and its fields, camera moves, voice and sound, its slice of the Library, every video made in it, and "make a video in this style" (creates a video in Idea with the style set).
+- **/library**: in the sidebar. Sounds tab (upload music and effects; filter by kind, mood, tempo; play) and Assets tab (promoted assets, filtered by style).
+- **/settings**: members and invitations, workers and their keys, styles switched on, how to connect Claude.
 - A workspace switcher in the sidebar.
 
 ## 13. Build order
 
-Each step ends with something you can use.
+Each milestone ends in something you can use.
 
-1. **Scaffold and login.** Workspace, Next.js on Workers, D1 with Drizzle, Better Auth with Google and organizations, invite-only sign-in, `dashboard-01`, first deploy. The items in section 15 marked "check in step 1" are settled here. *You can sign in on the real URL and see an empty dashboard.*
-2. **Board.** Kanban with drag, new video, video page shell, comments, activity log, polling, overview on real data. *Usable as a tracker.*
-3. **Formats, spec and MCP.** `video-spec`, the format registry with news and versus, the `/mcp` endpoint with sign-in, the read, research, script and image tools, image storage in R2, the generic script editor. *Claude can take a ticket from idea to a checked script.*
-4. **Worker and rendering.** API key, job API, worker with heartbeat, `shorts-remotion` moved in behind the renderer interface, stills and render jobs, playback in the app, `get_stills` for Claude. *Silent videos come out of the app, same quality as today.*
-5. **Audio.** Voice server on the GPU PC, per-line clips, transcription check, audio-driven timing, loudness. *Videos have voice.*
-6. **Final and polish.** Review checklist, caption fields, old-render cleanup, retry and error states, time-per-stage numbers, live updates through a Durable Object if polling feels slow.
-7. **Opening it to others.** Create a workspace for someone, attach your worker to it, formats per workspace, usage limits per workspace.
+**Done** (old steps 1 to 5):
 
-Then: new formats one at a time. Not in this plan: billing, direct upload to YouTube or TikTok.
+1. Scaffold and login: Next.js on Workers, D1 with Drizzle, Better Auth with Google, organizations and invite-only sign-in, `dashboard-01`.
+2. Board: kanban, video page, comments, activity log, polling, overview on real data.
+3. Formats, video spec and MCP: format registry, `/mcp` with sign-in, research, script and image tools, generic script editor.
+4. Worker and rendering: API key, job API, worker with heartbeat, renderer interface, stills and render jobs, playback, `get_stills`.
+5. Audio: voice server, per-line clips, transcription check, audio-driven timing, loudness.
 
-MCP comes before rendering because research and scripting are where the work starts, and they need nothing from the PC.
+**Next:**
+
+1. **Style system and deploy.**
+   - "Format" becomes "style" everywhere users see it.
+   - The Styles page, style, size and language on videos, the eight steps with the two stops (approval in the web app only, `request_approval` for Claude), step notes, `get_style`.
+   - Per-video voice choice, and Claude's voice and music recommendation in the Script step note.
+   - The step list and word timings change `packages/contracts`: one `PROTOCOL_VERSION` bump.
+   - When the dashboard work is done, deploy to the `workers.dev` address and bring `DEPLOY.md` up to date. The items in section 15 marked "check at deploy" are settled here.
+
+   *You can browse styles and drive a video's steps from claude.ai.*
+2. **Pixel Machine (draft → published).**
+   - Turn `videos/rsa-engineered` into blocks, a parts kit and camera moves, in all three sizes.
+   - `upload_asset` and `preview_asset` for parts-kit objects.
+   - Pilot: the RSA video, remade through the studio, at least as good as the original.
+3. **Assets and Library.** The Library page with Sounds and Assets tabs, sound upload, SVG and GLB upload, restyling at render. *Claude designs an object on claude.ai and it appears on-style.*
+4. **Paper (draft → published).**
+   - Rebuild it from `videos/vox-kit`, polished to the Pixel Machine bar.
+   - Pilot: the gold video, remade through the studio.
+5. **Clean-up.** Remove the four old formats (news, versus, listicle, explainer3d) and the code paths only they use. Until then they stay, as the only working path through the studio.
+
+Later, not scheduled: old-render cleanup, retry and error states, time-per-step numbers, live updates through a Durable Object if polling feels slow, a studio-run automatic runner. Not in this plan: billing, posting to YouTube, Instagram or TikTok, opening the studio to clients.
 
 ## 14. Running cost
 
-- **Workers Paid: $5 a month.** Includes 10 million requests and 30 million CPU-milliseconds. A running worker makes about 650,000 a month (claims every 5 s, heartbeats every 20 s); each open board polls every 4 s, about 650,000 a month per person who keeps it open all day. Four people stay well inside the included amount. The free plan's 10 ms of CPU per request is too little for a Next.js app, and the app bundle (4 MiB compressed) is over the free plan's 3 MiB.
+- **Workers Paid: $5 a month.** The `workers.dev` address is free, but the plan is not: the free plan's 10 ms of CPU per request is too little for a Next.js app, and the app bundle (4 MiB compressed) is over the free plan's 3 MiB. Paid includes 10 million requests and 30 million CPU-milliseconds. A running worker makes about 650,000 a month (claims every 5 s, heartbeats every 20 s); each open board polls every 4 s, about 650,000 a month per person who keeps it open all day. Four people stay well inside the included amount.
 - **D1:** inside what Workers Paid includes (5 GB, 25 billion row reads a month). One database can grow to 10 GB.
 - **R2:** 10 GB free, then $0.015 per GB a month, no download fees. Today's renders are 4 to 13 MB.
-- **Voice and rendering:** your PC's electricity.
+- **Voice and rendering:** the worker machine's electricity.
 
 ## 15. Risks and things to settle
 
-- **App size on Workers (check in step 1).** OpenNext's page says the app must fit 3 MiB compressed on the free plan and 10 MiB on paid; Cloudflare's limits page gives different numbers. The first deploy tells us; it is one more reason to be on the paid plan.
-- **Better Auth with Drizzle on D1 (check in step 1).** Better Auth documents D1 through its built-in adapter (`database: env.DB`) and Drizzle in SQLite mode, but not the two together. If the Drizzle route misbehaves, Better Auth keeps its built-in adapter for its own tables and Drizzle handles ours.
+- **App size on Workers (check at deploy).** OpenNext's page says the app must fit 3 MiB compressed on the free plan and 10 MiB on paid; Cloudflare's limits page gives different numbers. The first deploy tells us; it is one more reason to be on the paid plan.
+- **claude.ai sign-in to the MCP server (check at deploy).** Better Auth leaves automatic client registration off and uses published client identities, which is also claude.ai's recommended setting. It needs a real test with both Claude Code and claude.ai on the deployed URL.
+- **Better Auth with Drizzle on D1.** Works locally. If the Drizzle route misbehaves, Better Auth keeps its built-in adapter for its own tables and Drizzle handles ours.
 - **Auth checks per page.** OpenNext's support for the Next 16 `proxy.ts` file is experimental, and Better Auth advises checking the session in each page and route anyway. That is what we do.
-- **claude.ai sign-in to the MCP server (check in step 3).** Better Auth leaves automatic client registration off because the MCP standard is moving away from it, and uses published client identities instead, which is also claude.ai's recommended setting. It needs a real test with both Claude Code and claude.ai.
-- **Workspace isolation is code.** One missed filter leaks a client's tickets. Section 4's single query package and build-time test are there for this.
-- **Remotion licence.** Free for individuals and for companies of up to three people. You plus three teammates is four, and offering rendering to other people is a commercial service: read the licence terms before step 7, and budget for the company licence ($25 a month per seat, or $0.01 per render with a $100 monthly minimum).
-- **One PC.** If it is off, audio and video wait. A second worker on another machine needs no design change.
-- **The GPU PC's setup is unknown.** Operating system, GPU memory and Chrome libraries decide which voice model fits and how the worker is installed.
+- **Workspace isolation is code.** One missed filter leaks another workspace's videos or Library. Section 4's single query package and build-time test are there for this.
+- **Uploaded SVGs, models and audio.** Files are served from the app's own origin. SVG sanitising on upload, `ALLOWED_TYPES` and the sandboxing CSP must all hold; a GLB is parsed by the renderer on the worker, so size and polygon limits are checked before a job takes it.
+- **A CPU-only worker is slow.** 3D through swangle, one heavy job at a time: Preview drafts and `preview_asset` stills will take minutes, and jobs wait while the machine is off. A second worker on another machine needs no design change.
+- **Old style versions pile up.** The worker must render every version still in use, so old versions stay in the code until no video uses them.
+- **Remotion licence.** Free for individuals and for companies of up to three people. You plus three teammates is four: read the licence terms before the team grows past that or anyone outside it uses the studio, and budget for the company licence ($25 a month per seat, or $0.01 per render with a $100 monthly minimum).
 
 ## 16. Open questions for you
 
-1. **The GPU PC:** which operating system, and which GPU (memory)?
-2. **Domain:** a domain you own on Cloudflare, or the free `workers.dev` address to start?
-3. **Voice:** one house voice for every video, or a cloned voice per workspace or per format?
-4. **Next formats** after news and versus: which two or three do you want first?
-5. **Language:** English only, or other languages too? This decides the voice model.
+Resolved: the domain (`workers.dev` first), the GPU PC (the worker runs on any machine), the next formats (Pixel Machine and Paper), voice (chosen per video, no house voice), language (English only, recorded per video), approvals (owners and admins, in the web app only), and sound for styles without narration (Voice skipped; music and effects from the Library or the style's recipe).
+
+None right now.
 
 ## Sources
 
