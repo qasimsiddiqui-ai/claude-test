@@ -119,7 +119,7 @@ Choose the voice and the 3D backend in `apps/worker/.env` to match the machine:
 - A machine without a GPU should take one heavy job at a time. The worker already claims one job at a time; on a machine that also runs other renders, start it with `nice -n 19`.
 - To run it as a service, see "Run as a service" in `apps/worker/README.md`.
 
-**Protocol version.** The app and the worker speak `PROTOCOL_VERSION` 2 (`packages/contracts`): eight steps, and renderers that report the `styles` they draw. The app hands no jobs to a worker on another version, so update the worker whenever you deploy a change to `packages/contracts`, `packages/formats` or `packages/renderer-remotion`.
+**Protocol version.** The app and the worker speak `PROTOCOL_VERSION` 3 (`packages/contracts`): eight steps, renderers that report the `styles` they draw and the asset kinds they preview, and the `asset_still` job. The app hands no jobs to a worker on another version, so update the worker whenever you deploy a change to `packages/contracts`, `packages/formats` or `packages/renderer-remotion`.
 
 ## 9. Connect Claude
 
@@ -129,7 +129,7 @@ Claude drives the steps through the studio's MCP endpoint, `APP_URL/mcp`. **Sett
 - **claude.ai:** Customize → Connectors → Add custom connector → paste `APP_URL/mcp` → keep "Use Claude's published identity" (automatic client registration is off) → Connect, and sign in with Google.
 - **Clients without OAuth:** create a personal key in Settings → Connect Claude and pass `--header "Authorization: Bearer <key>"`.
 
-Sign in from both Claude Code and claude.ai once after the first deploy: that is the check PLAN.md section 15 leaves for the deployed address. Then ask Claude to `list_styles`; it should name the four styles. Claude can ask for approval at the Script and Preview stops but never approves: an owner or admin does that on the video's page.
+Sign in from both Claude Code and claude.ai once after the first deploy: that is the check PLAN.md section 15 leaves for the deployed address. Then ask Claude to `list_styles`; it should name the styles (the four legacy ones and the Pixel Machine draft). Claude can ask for approval at the Script and Preview stops but never approves: an owner or admin does that on the video's page.
 
 ## Check the deployment
 

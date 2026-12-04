@@ -13,8 +13,8 @@ const errors = <T extends { severity: string }>(issues: T[]) => issues.filter((i
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 describe("registry", () => {
-  it("lists news, versus, listicle and explainer3d", () => {
-    expect(listStyles().map((f) => f.id).sort()).toEqual(["explainer3d", "listicle", "news", "versus"]);
+  it("lists the four legacy styles and Pixel Machine", () => {
+    expect(listStyles().map((f) => f.id).sort()).toEqual(["explainer3d", "listicle", "news", "pixel-machine", "versus"]);
     expect(validateSpec({ ...getStyle("news")!.example, format: { id: "nope", version: 1 } }).issues[0]?.code).toBe("style.unknown");
     expect(listAllStyleVersions()).toContainEqual({ id: "news", versions: [1] });
     expect(getStyle("news")?.version).toBe(1);
@@ -45,7 +45,7 @@ describe("registry", () => {
         for (const t of types) expect(f.guide).toContain(`### ${t}`);
         expect(f.guide.length).toBeGreaterThan(3000);
       });
-      it("is a published legacy style that draws only 9:16, with default sound", () => {
+      it.skipIf(!f.legacy)("is a published legacy style that draws only 9:16, with default sound", () => {
         expect(f.legacy).toBe(true);
         expect(f.status).toBe("published");
         expect(f.sizes.map((x) => x.size)).toEqual(["9:16"]);

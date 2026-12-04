@@ -27,7 +27,7 @@ Settings (environment variables or the .env file; see apps/worker/.env.example):
   STUDIO_URL            App URL, e.g. https://studio.example.com            (required)
   STUDIO_API_KEY        Worker API key from the app's Settings              (required)
   WORKER_NAME           Shown in Settings (default: this computer's hostname)
-  WORKER_JOB_TYPES      Comma list of tts,stills,render (default: all three)
+  WORKER_JOB_TYPES      Comma list of tts,stills,render,asset_still (default: all four)
   CACHE_DIR             Downloads and scratch files (default: ~/.cache/shorts-studio)
   TTS_PROVIDER          http (apps/tts-server) or fake (tone, no GPU) (default: http)
   TTS_URL               Voice server URL (default: http://127.0.0.1:8765)

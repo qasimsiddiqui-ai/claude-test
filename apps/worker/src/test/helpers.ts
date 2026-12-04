@@ -86,6 +86,19 @@ export function stubRenderer(o: StubRendererOptions = {}): Renderer & { inputs: 
     version: "0.0.0-stub",
     inputs,
     styles: () => [{ id: "stacked", versions: [1] }],
+    assetPreviews: () => [{ id: "stacked", versions: [1], kinds: ["parts"] }],
+    async assetStills(input) {
+      const res = await fetch(input.url);
+      if (!res.ok) throw new Error(`asset fetch ${res.status}`);
+      await mkdir(input.outDir, { recursive: true });
+      const out = [];
+      for (const view of ["assembled", "exploded"]) {
+        const file = path.join(input.outDir, `${view}.png`);
+        await ffmpeg(["-f", "lavfi", "-i", "testsrc=size=64x64:rate=1", "-frames:v", "1", file], input.signal);
+        out.push({ view, file });
+      }
+      return out;
+    },
     check: () => [],
     async stills(input, frames): Promise<StillOutput[]> {
       inputs.push(input);

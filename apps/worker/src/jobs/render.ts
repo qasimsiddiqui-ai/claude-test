@@ -3,7 +3,7 @@
 
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import type { JobResult, RenderPayload, StillsPayload } from "@studio/contracts";
+import type { AssetStillPayload, JobResult, RenderPayload, StillsPayload } from "@studio/contracts";
 import type { Renderer, RenderInput } from "@studio/video-spec";
 import { probe } from "../ffmpeg";
 import { JobError, mapLimit, type JobContext } from "./context";
@@ -124,4 +124,27 @@ export async function runRender(ctx: JobContext, payload: RenderPayload): Promis
     hasAudio: Boolean(facts.audio),
     renderer: { id: renderer.id, version: renderer.version },
   };
+}
+
+/** preview_asset: one asset alone in its style (assembled and exploded), uploaded as `preview` files. */
+export async function runAssetStill(ctx: JobContext, payload: AssetStillPayload): Promise<JobResult> {
+  const r = ctx.renderer;
+  if (!r || !r.assetStills) throw new JobError("this worker's renderer cannot draw asset stills", true);
+  if (payload.renderer !== r.id) throw new JobError(`job wants renderer "${payload.renderer}" but this worker has "${r.id}"`, false);
+  const support = r.assetPreviews?.().find((a) => a.id === payload.style.id && a.versions.includes(payload.style.version));
+  if (!support || !support.kinds.includes(payload.kind)) throw new JobError(`renderer ${r.id} ${r.version} cannot preview ${payload.kind} assets in ${payload.style.id} v${payload.style.version}`, false);
+  ctx.progress(0, "fetching the asset");
+  const files = await ctx.files();
+  const url = files.urlFor(await ctx.cache.get(payload.url, ctx.signal));
+  ctx.progress(0.2, "drawing the asset");
+  const stills = await r.assetStills({ style: payload.style, size: payload.size, kind: payload.kind, url, name: payload.name, outDir: path.join(ctx.workDir, "asset"), signal: ctx.signal });
+  if (stills.length === 0) throw new JobError("renderer produced no asset stills", true);
+  const out: { view: string; assetId: string }[] = [];
+  for (const [i, s] of stills.entries()) {
+    ctx.progress(0.8 + (0.2 * i) / stills.length, `uploading ${s.view}`);
+    const assetId = await ctx.upload(s.file, { kind: "preview", contentType: "image/png", filename: `${payload.assetId}-${s.view}.png`, view: s.view, inputHash: payload.inputHash });
+    out.push({ view: s.view, assetId });
+  }
+  ctx.progress(1, "asset stills uploaded");
+  return { type: "asset_still", assetId: payload.assetId, stills: out, renderer: { id: r.id, version: r.version } };
 }

@@ -6,6 +6,7 @@
 import { z } from "zod";
 import {
   JOB_LEASE_SECONDS,
+  type AssetKind,
   JobPayloadSchema,
   PROTOCOL_VERSION,
   type ClaimedJob,
@@ -15,7 +16,8 @@ import {
   type WorkerCapabilities,
 } from "@studio/contracts";
 import { systemRepo, workspaceRepo, type JobRow, type VideoRow, type WorkerRow } from "@studio/db";
-import { hashJson } from "@studio/video-spec";
+import { hashJson, isSize } from "@studio/video-spec";
+import { getDescriptionAsset, previewHash } from "./assets";
 import type { Ctx } from "../context";
 import { getDb, type AppEnv } from "../env";
 import { changeVideo, getVideoOrThrow, syncStepStatus, systemCtx } from "./change";
@@ -31,7 +33,7 @@ export { isOnline, ONLINE_WINDOW_MS } from "./online";
 export type QueueParams = { lineIds?: string[]; frames?: number[]; quality?: "draft" | "final"; force?: boolean };
 
 /** The kind of file each job type produces. */
-const JOB_OUTPUT_KIND: Record<JobType, "audio" | "still" | "render"> = { tts: "audio", stills: "still", render: "render" };
+const JOB_OUTPUT_KIND: Record<JobType, "audio" | "still" | "render" | "preview"> = { tts: "audio", stills: "still", render: "render", asset_still: "preview" };
 
 /**
  * Queue a job for a worker. Replaces an already queued job of the same type for
@@ -82,6 +84,23 @@ export async function queueJob(ctx: Ctx, videoId: string, type: JobType, params:
 
 /** The payload a worker receives for a claimed job, built from the video's current state. */
 export async function buildPayload(ctx: Ctx, job: JobRow, video: VideoRow): Promise<JobPayload> {
+  if (job.type === "asset_still") {
+    // One asset alone in the video's style: needs no valid script.
+    const asset = await getDescriptionAsset(ctx, video.id, (job.params as { assetId?: string } | null)?.assetId ?? "");
+    if (!isSize(video.size)) throw new InputError(`The video's size "${video.size}" is not a size.`);
+    return {
+      type: "asset_still",
+      videoId: video.id,
+      renderer: RENDERER_ID,
+      assetId: asset.id,
+      kind: "parts",
+      url: await jobReadUrl(ctx, asset.id),
+      name: asset.label ?? undefined,
+      style: { id: video.styleId, version: video.styleVersion },
+      size: video.size,
+      inputHash: await previewHash(asset, video),
+    };
+  }
   const state = await loadVideoState(ctx, video);
   const params = (job.params ?? {}) as QueueParams;
   if (!state.spec) throw new InputError("The video has no valid script.");
@@ -156,6 +175,7 @@ export async function reapStaleJobs(env: AppEnv) {
 async function workerCanRun(ctx: Ctx, caps: WorkerCapabilities | null, c: { type: string; videoId: string; styleId: string; styleVersion: number }) {
   if (!caps) return true;
   if (caps.protocol !== PROTOCOL_VERSION) return false;
+  if (c.type === "asset_still") return caps.renderers.some((r) => r.assets?.some((a) => a.id === c.styleId && a.versions.includes(c.styleVersion) && a.kinds.includes("parts")));
   if (c.type === "tts") {
     if (caps.voices.length === 0) return true;
     const video = await ctx.repo.videos.get(c.videoId);
@@ -215,7 +235,7 @@ export async function createJobAsset(
   auth: WorkerAuth,
   jobId: string,
   input: {
-    kind: "image" | "audio" | "still" | "render" | "file";
+    kind: AssetKind;
     contentType: string;
     sizeBytes: number;
     filename: string;
@@ -225,6 +245,7 @@ export async function createJobAsset(
     width?: number;
     height?: number;
     inputHash?: string;
+    view?: string;
   },
 ) {
   const job = await ownJob(auth, jobId);
@@ -246,6 +267,7 @@ export async function createJobAsset(
     height: input.height ?? null,
     inputHash: input.inputHash ?? null,
     quality: input.kind === "render" ? (params.quality ?? "draft") : null,
+    meta: input.kind === "preview" ? { of: (job.params as { assetId?: string } | null)?.assetId ?? null, view: input.view ?? null } : undefined,
     jobId: job.id,
     createdBy: auth.ownerUserId,
   });
@@ -261,7 +283,12 @@ export async function completeJob(auth: WorkerAuth, jobId: string, result: JobRe
 
   // Every asset named in the result must belong to this job and be uploaded.
   const ids =
-    result.type === "tts" ? result.clips.map((c) => c.assetId) : result.type === "stills" ? result.stills.map((s) => s.assetId) : [result.assetId];
+    result.type === "tts"
+      ? result.clips.map((c) => c.assetId)
+      : result.type === "stills" || result.type === "asset_still"
+        ? result.stills.map((s) => s.assetId)
+        : [result.assetId];
+  if (result.type === "asset_still" && result.assetId !== (job.params as { assetId?: string } | null)?.assetId) throw new InputError("The result names another asset than the job.");
   const rows = await ctx.repo.assets.getMany(ids);
   for (const id of ids) {
     const a = rows.find((r) => r.id === id);
@@ -341,8 +368,17 @@ export async function pruneOldFiles(ctx: Ctx, videoId: string) {
   if (video.thumbnailAssetId) keep.add(video.thumbnailAssetId);
   for (const l of state.lines) if (l.clip) keep.add(l.clip.id);
   const all = await ctx.repo.assets.list(video.id);
+  // Previews: the newest set of each asset.
+  const previews = all.filter((a) => a.kind === "preview" && a.status === "ready");
+  const newestPreviewJob = new Map<string, string | null>();
+  for (const p of previews) {
+    const of = (p.meta as { of?: string } | null)?.of ?? "";
+    if (!newestPreviewJob.has(of)) newestPreviewJob.set(of, p.jobId);
+    if (newestPreviewJob.get(of) === p.jobId) keep.add(p.id);
+  }
   for (const a of all) {
-    if (keep.has(a.id) || a.kind === "image" || a.kind === "file") continue;
+    // Uploaded files and description assets are never deleted automatically.
+    if (keep.has(a.id) || a.kind === "image" || a.kind === "file" || a.kind === "parts") continue;
     if (a.status !== "ready") continue;
     await ctx.env.MEDIA.delete(a.r2Key);
     await ctx.repo.assets.softDelete(a.id);

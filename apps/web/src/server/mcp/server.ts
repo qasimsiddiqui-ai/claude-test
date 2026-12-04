@@ -8,6 +8,7 @@ import type { McpSession } from "./session";
 import { registerTools, type ToolDef } from "./tools/common";
 import { styleTools } from "./tools/styles";
 import { mediaTools } from "./tools/media";
+import { assetTools } from "./tools/assets";
 import { previewTools } from "./tools/preview";
 import { scriptTools } from "./tools/script";
 import { stepTools } from "./tools/steps";
@@ -16,7 +17,7 @@ import { videoTools } from "./tools/videos";
 export const SERVER_INFO = { name: "shorts-studio", title: "Shorts Studio", version: "0.1.0" };
 
 // Order matters only for how clients list them: read, learn, write, stops and notes, media.
-export const ALL_TOOLS = [...videoTools, ...styleTools, ...scriptTools, ...stepTools, ...mediaTools, ...previewTools] as ToolDef[];
+export const ALL_TOOLS = [...videoTools, ...styleTools, ...scriptTools, ...stepTools, ...mediaTools, ...assetTools, ...previewTools] as ToolDef[];
 
 export function createStudioServer(session: McpSession): McpServer {
   const server = new McpServer(SERVER_INFO, {

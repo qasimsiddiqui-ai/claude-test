@@ -159,6 +159,26 @@ export type StillOutput = { frame: number; file: string };
 /** Style ids and versions a renderer draws (spec.format holds the style id and version). */
 export type RendererStyleSupport = { id: string; versions: number[] };
 
+/** Asset kinds a renderer can draw alone in a style (preview_asset), per style id and version. */
+export type RendererAssetSupport = { id: string; versions: number[]; kinds: string[] };
+
+/** One asset drawn alone in its style: what to draw and where to write the stills. */
+export type AssetStillInput = {
+  style: { id: string; version: number };
+  /** "9:16" | "16:9" | "1:1" */
+  size: "9:16" | "16:9" | "1:1";
+  /** The asset kind, e.g. "parts". */
+  kind: string;
+  /** URL the renderer's browser can load the asset from. */
+  url: string;
+  name?: string;
+  outDir: string;
+  signal?: AbortSignal;
+};
+
+/** A still of an asset: which view it shows ("assembled", "exploded") and the PNG. */
+export type AssetStillOutput = { view: string; file: string };
+
 export interface Renderer {
   id: string;
   version: string;
@@ -168,6 +188,10 @@ export interface Renderer {
   /** Representative frames when `frames` is omitted (one per scene). */
   stills(input: RenderInput, frames?: number[]): Promise<StillOutput[]>;
   render(input: RenderInput, onProgress: (progress: number) => void): Promise<RenderOutput>;
+  /** Asset kinds this renderer previews per style (optional: renderers without it take no asset_still jobs). */
+  assetPreviews?(): RendererAssetSupport[];
+  /** Stills of one asset alone in its style, restyled: e.g. assembled and exploded. */
+  assetStills?(input: AssetStillInput): Promise<AssetStillOutput[]>;
   /** Release browsers, bundles, servers. */
   close?(): Promise<void>;
 }

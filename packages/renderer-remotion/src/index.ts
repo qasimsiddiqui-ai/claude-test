@@ -2,8 +2,9 @@
 // Remotion. Node only. The bundle is built once (lazily) and one headless
 // browser is reused for every render until close().
 
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, stat } from "node:fs/promises";
+import { mkdir, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundle } from "@remotion/bundler";
@@ -17,10 +18,13 @@ import {
   type ChromiumOptions,
   type LogLevel,
 } from "@remotion/renderer";
-import { listAllStyleVersions, validateSpec } from "@studio/formats";
+import { listAllStyleVersions, pixelMachineStyle as pm, validateSpec } from "@studio/formats";
 import {
+  assetIdOf,
   assetRefs,
   buildTimeline,
+  type AssetStillOutput,
+  type RendererAssetSupport,
   representativeFrames,
   type Issue,
   type RenderInput,
@@ -32,9 +36,11 @@ import {
 } from "@studio/video-spec";
 import { checkLayout } from "./check";
 import { COMPOSITION_ID_CONST } from "./composition-id";
-import { SUPPORTED_FORMATS } from "./remotion/supported";
+import { ASSET_COMPOSITION_ID, ASSET_PREVIEWS, SUPPORTED_FORMATS } from "./remotion/supported";
+import { soundtrackFor } from "./sound";
 
 export { checkLayout } from "./check";
+export { soundtrackFor, chiptune, encodeWav } from "./sound";
 export type { ShortProps } from "./remotion/props";
 
 export const RENDERER_ID = "remotion";
@@ -77,7 +83,41 @@ export type RemotionRendererOptions = {
   entryPoint?: string;
   /** Called while the bundle is built (0..1). */
   onBundleProgress?: (progress: number) => void;
+  /** ffmpeg for mixing generated soundtracks into renders. Default: env FFMPEG_PATH, else "ffmpeg" on PATH. */
+  ffmpegPath?: string;
 };
+
+/** Runs ffmpeg; rejects with the tail of its log. */
+function runFfmpeg(bin: string, args: string[], signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, ["-hide_banner", "-nostdin", "-y", ...args], { stdio: ["ignore", "ignore", "pipe"] });
+    let err = "";
+    child.stderr.setEncoding("utf8").on("data", (d: string) => (err = (err + d).slice(-20_000)));
+    const onAbort = () => child.kill("SIGKILL");
+    signal?.addEventListener("abort", onAbort, { once: true });
+    child.on("error", (e) => reject(new Error(`${bin}: ${e.message}`)));
+    child.on("close", (code) => {
+      signal?.removeEventListener("abort", onAbort);
+      if (code === 0) resolve();
+      else reject(new Error(`${bin} exited with ${code}: ${err.trim().split("\n").slice(-4).join(" | ")}`));
+    });
+  });
+}
+
+/** Loads a parts-kit object a spec uses and checks every part the scenes name. */
+async function checkObjects(spec: VideoSpec, assets: Record<string, string>) {
+  if (spec.format.id !== "pixel-machine") return;
+  const ref = (spec.meta as { object?: string }).object;
+  const id = assetIdOf(ref);
+  const url = id ? assets[id] : undefined;
+  if (!url) return;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Could not load the object asset:${id} (HTTP ${res.status}).`);
+  const v = pm.validatePartsObject(await res.json());
+  if (!v.object) throw new Error(`asset:${id} is not a valid parts-kit object: ${v.issues.map((i) => i.message).slice(0, 5).join("; ")}`);
+  const errors = pm.checkObjectRefs(spec as pm.PixelMachineSpec, v.object).filter((i) => i.severity === "error");
+  if (errors.length) throw new Error(`The script and its object disagree:\n${errors.slice(0, 10).map((i) => `- ${i.message}`).join("\n")}`);
+}
 
 const DEFAULT_ENTRY = fileURLToPath(new URL("./remotion/index.ts", import.meta.url));
 
@@ -122,6 +162,7 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
     if (unsupported) throw new Error(unsupported.message);
     const missing = assetRefs({ meta: spec.meta, scenes: spec.scenes }).filter((id) => !input.assets[id]);
     if (missing.length) throw new Error(`Missing asset URLs for: ${missing.join(", ")}`);
+    await checkObjects(spec, input.assets);
     const audio = input.audio ?? {};
     const inputProps = { spec, assets: input.assets, audio };
     const [url, puppeteerInstance] = await Promise.all([getServeUrl(), getBrowser()]);
@@ -154,6 +195,32 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
       return checkLayout(spec);
     },
 
+    assetPreviews(): RendererAssetSupport[] {
+      const known = listAllStyleVersions();
+      return ASSET_PREVIEWS.map((a) => ({ ...a, versions: a.versions.filter((v) => known.find((k) => k.id === a.id)?.versions.includes(v)) })).filter((a) => a.versions.length > 0);
+    },
+
+    async assetStills(input): Promise<AssetStillOutput[]> {
+      const support = ASSET_PREVIEWS.find((a) => a.id === input.style.id && a.versions.includes(input.style.version));
+      if (!support || !support.kinds.includes(input.kind)) throw new Error(`The Remotion renderer cannot preview ${input.kind} assets in ${input.style.id} v${input.style.version}.`);
+      const inputProps = { style: input.style, size: input.size, objectUrl: input.url, name: input.name };
+      const [serve, puppeteerInstance] = await Promise.all([getServeUrl(), getBrowser()]);
+      const composition = await selectComposition({ serveUrl: serve, id: ASSET_COMPOSITION_ID, inputProps, puppeteerInstance, chromiumOptions, logLevel });
+      await mkdir(input.outDir, { recursive: true });
+      const cancelSignal = cancelFrom(input.signal);
+      const out: AssetStillOutput[] = [];
+      for (const [frame, view] of [
+        [0, "assembled"],
+        [1, "exploded"],
+      ] as const) {
+        if (input.signal?.aborted) throw new Error("Cancelled");
+        const file = path.join(input.outDir, `asset-${view}.png`);
+        await renderStill({ serveUrl: serve, composition, inputProps, frame, output: file, imageFormat: "png", scale: 0.5, puppeteerInstance, chromiumOptions, cancelSignal, logLevel, overwrite: true });
+        out.push({ view, file });
+      }
+      return out;
+    },
+
     async stills(input, frames) {
       const { spec, inputProps, url, puppeteerInstance, composition, audio } = await prepare(input);
       const timeline = buildTimeline(spec, { lineDurationsMs: Object.fromEntries(Object.entries(audio).map(([k, a]) => [k, a.durationMs])) });
@@ -183,9 +250,12 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
     },
 
     async render(input, onProgress) {
-      const { inputProps, url, puppeteerInstance, composition } = await prepare(input);
+      const { spec, inputProps, url, puppeteerInstance, composition, audio } = await prepare(input);
       const draft = input.quality === "draft";
       const file = path.join(input.outDir, draft ? "draft.mp4" : "final.mp4");
+      // A style without narration gets its generated soundtrack mixed in after the picture renders.
+      const soundtrack = Object.keys(audio).length === 0 ? soundtrackFor(spec) : null;
+      const pictureFile = soundtrack ? path.join(input.outDir, draft ? "draft-picture.mp4" : "final-picture.mp4") : file;
       await renderMedia({
         serveUrl: url,
         composition,
@@ -196,15 +266,28 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
         scale: draft ? 0.5 : 1,
         imageFormat: "jpeg",
         jpegQuality: draft ? 80 : 92,
-        outputLocation: file,
+        outputLocation: pictureFile,
         overwrite: true,
         concurrency: opts.concurrency ?? null,
         puppeteerInstance,
         chromiumOptions,
         cancelSignal: cancelFrom(input.signal),
-        onProgress: ({ progress }) => onProgress(progress),
+        onProgress: ({ progress }) => onProgress(soundtrack ? progress * 0.97 : progress),
         logLevel,
       });
+      if (soundtrack) {
+        const wav = path.join(input.outDir, "soundtrack.wav");
+        await writeFile(wav, soundtrack);
+        const ffmpeg = opts.ffmpegPath || process.env.FFMPEG_PATH?.trim() || "ffmpeg";
+        const tmp = `${file}.mixing.mp4`;
+        await runFfmpeg(
+          ffmpeg,
+          ["-i", pictureFile, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", draft ? "128k" : "192k", "-shortest", "-movflags", "+faststart", tmp],
+          input.signal,
+        );
+        await rename(tmp, file);
+        onProgress(1);
+      }
       const [meta, size] = await Promise.all([getVideoMetadata(file, { logLevel }), stat(file)]);
       return {
         file,

@@ -177,6 +177,17 @@ describe.skipIf(!hasFfmpeg)("worker against a fake Studio API", { timeout: 30_00
     expect(a.bytes!.subarray(1, 4).toString("latin1")).toBe("PNG");
   });
 
+  it("runs an asset_still job: the asset drawn alone, uploaded as preview stills", async () => {
+    const url = studio.addFile("assets/obj.json", Buffer.from(JSON.stringify({ kit: "pixel-machine" })), "application/json");
+    const job = studio.enqueue({ type: "asset_still", videoId: "v1", renderer: "remotion", assetId: "obj", kind: "parts", url, style: { id: "stacked", version: 1 }, size: "1:1", inputHash: "ah1" });
+    const { worker } = startWorker({ jobTypes: ["asset_still"] });
+    expect((await worker.capabilities()).renderers[0]!.assets).toEqual([{ id: "stacked", versions: [1], kinds: ["parts"] }]);
+    await studio.waitFor(() => job.status === "done", 20_000, "asset still done");
+    expect(job.result).toMatchObject({ type: "asset_still", assetId: "obj", stills: [{ view: "assembled" }, { view: "exploded" }] });
+    if (job.result?.type !== "asset_still") return;
+    expect(studio.assets.get(job.result.stills[1]!.assetId)).toMatchObject({ kind: "preview", contentType: "image/png", view: "exploded", inputHash: "ah1" });
+  });
+
   it("stops a job the app cancels, reports nothing, and moves on", async () => {
     let abortedWith: unknown;
     const renderer = stubRenderer({

@@ -9,7 +9,7 @@ R2 (signed URLs)  <-- download inputs / upload results ------------->       |
                                                                      Remotion + headless Chrome
 ```
 
-- **Heartbeat** every 20 s. It reports what this PC can do: protocol version, job types, the styles each renderer draws, voices, and the GPU name. Settings shows the worker online from it. The app hands jobs only to a worker on its own `PROTOCOL_VERSION` (2 since milestone 1), so update the worker together with the app.
+- **Heartbeat** every 20 s. It reports what this PC can do: protocol version, job types, the styles each renderer draws, the asset kinds it previews per style, voices, and the GPU name. Settings shows the worker online from it. The app hands jobs only to a worker on its own `PROTOCOL_VERSION` (3 since milestone 2), so update the worker together with the app.
 - **Claim** every 5 s while idle, one job at a time.
 - **Progress** while a job runs, at least every 30 s. Each progress post also renews the job's 2-minute lease. If the PC dies, the job goes back to the queue.
 - **Cancel:** a job cancelled in the app stops within one progress or heartbeat interval.
@@ -21,7 +21,8 @@ R2 (signed URLs)  <-- download inputs / upload results ------------->       |
 | --- | --- |
 | `tts` | For each line: synthesize with the voice server, then transcribe the clip and score it against the line (1 − word error rate). Below `minTranscriptScore` the line is regenerated, up to 2 more times, and the best attempt is kept. Then it normalises loudness (EBU R128, −16 LUFS, −1.5 dBTP; 48 kHz mono AAC `.m4a`), measures the length with ffprobe, and uploads the clip. The score is reported with the clip so the app can flag a bad one. |
 | `stills` | Downloads the images and clips, renders the requested frames (or one per scene) as PNG, and uploads them. |
-| `render` | Same inputs, then renders the draft or final MP4 and uploads it. The reported duration, size, fps and audio come from ffprobe on the file. |
+| `render` | Same inputs, then renders the draft or final MP4 and uploads it. A style without narration (Pixel Machine) gets its soundtrack generated from the style's sound recipe and mixed in by the renderer (ffmpeg). The reported duration, size, fps and audio come from ffprobe on the file. |
+| `asset_still` | `preview_asset`: downloads one asset (a parts-kit object), draws it alone in the video's style and size, assembled and exploded, and uploads the two PNGs as `preview` files. |
 
 Downloads go into a cache keyed by the URL without its signature, so a re-render never downloads the same image twice. The renderer's headless browser loads them from a small file server on `127.0.0.1` (random port).
 

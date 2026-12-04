@@ -136,6 +136,7 @@ export const getJobTool = defineTool({
     if (j.status === "queued") text += online ? " · a worker is online and will pick it up shortly." : " · no worker is online; it runs when one comes on.";
     if (j.error) text += `\nError: ${j.error}`;
     if (j.status === "done" && j.type === "stills") text += "\nLook at the frames with get_stills.";
+    if (j.status === "done" && j.type === "asset_still") text += "\nLook at the asset with preview_asset.";
     return ok(text, {
       id: j.id,
       type: j.type,
@@ -157,7 +158,7 @@ export const getJobTool = defineTool({
 const MAX_IMAGE_BYTES = 3_500_000; // ~4.7 MB as base64: under the 5 MB per-image limit of Claude.
 const MAX_TOTAL_BYTES = 14_000_000;
 
-function toBase64(buf: ArrayBuffer): string {
+export function toBase64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
   let s = "";
   const chunk = 0x8000;

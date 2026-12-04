@@ -10,6 +10,7 @@ Copied from shorts-remotion `public/pakistan-astronaut/` (branch `remotion-short
 | wentian-lab-interior.jpg | File:Interior of Wentian.jpg | CC BY 4.0 | China Manned Space Engineering Office | https://commons.wikimedia.org/wiki/File:Interior_of_Wentian.jpg |
 | long-march-2f-cutout.png | File:CZ-2F rendering.jpg (cut out) | CC BY-SA 4.0 | Shujianyang | https://commons.wikimedia.org/wiki/File:CZ-2F_rendering.jpg |
 | shenzhou-13-launch-archive.jpg | File:Launch of Shenzhou 13.jpg | CC BY-SA 4.0 | Created by ForrestXYC, photoshopped by Ib | https://commons.wikimedia.org/wiki/File:Launch_of_Shenzhou_13.jpg |
+| pixel-padlock.json | The RSA padlock as a Pixel Machine parts-kit object (`packages/formats/src/pixel-machine/padlock.ts`, written by `scripts/write-fixture-objects.ts`) | Own work of this repository | Shorts Studio | - |
 
 The original folder's CREDITS.md is kept below for reference.
 

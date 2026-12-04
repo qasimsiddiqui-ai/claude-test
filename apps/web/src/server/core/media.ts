@@ -23,6 +23,10 @@ export const ALLOWED_TYPES: Record<AssetKind, { types: string[]; maxBytes: numbe
   still: { types: ["image/png", "image/jpeg", "image/webp"], maxBytes: MAX_IMAGE_BYTES },
   render: { types: ["video/mp4"], maxBytes: MAX_UPLOAD_BYTES },
   file: { types: ["application/pdf", "text/plain", "application/json"], maxBytes: MAX_IMAGE_BYTES },
+  // A parts-kit object: JSON description, checked against its style's parts kit on upload (core/assets.ts).
+  parts: { types: ["application/json"], maxBytes: 64 * 1024 },
+  // A still of one asset alone in its style (preview_asset).
+  preview: { types: ["image/png"], maxBytes: MAX_IMAGE_BYTES },
 };
 
 export function baseContentType(type: string | null | undefined): string {

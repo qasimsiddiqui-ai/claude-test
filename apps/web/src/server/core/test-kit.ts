@@ -77,7 +77,7 @@ export type Render = { durationSec?: number; width?: number; height?: number; ha
 export async function runNextJob(ctx: Ctx, auth: Awaited<ReturnType<typeof registerWorker>>, render: Render = {}): Promise<JobPayload> {
   const { claimJob, createJobAsset, completeJob } = await import("./jobs");
   const { completeUpload } = await import("./media");
-  const job = await claimJob(auth, ["tts", "stills", "render"]);
+  const job = await claimJob(auth, ["tts", "stills", "render", "asset_still"]);
   expect(job).not.toBeNull();
   const payload = JobPayloadSchema.parse(job!.payload);
   const upload = async (input: Parameters<typeof createJobAsset>[2]) => {
@@ -99,6 +99,12 @@ export async function runNextJob(ctx: Ctx, auth: Awaited<ReturnType<typeof regis
       stills.push({ frame, assetId: await upload({ kind: "still", contentType: "image/png", sizeBytes: 10, filename: `${frame}.png`, frame, inputHash: payload.inputHash }) });
     }
     await completeJob(auth, job!.id, { type: "stills", stills });
+  } else if (payload.type === "asset_still") {
+    const stills = [];
+    for (const view of ["assembled", "exploded"]) {
+      stills.push({ view, assetId: await upload({ kind: "preview", contentType: "image/png", sizeBytes: 10, filename: `${view}.png`, view, inputHash: payload.inputHash }) });
+    }
+    await completeJob(auth, job!.id, { type: "asset_still", assetId: payload.assetId, stills });
   } else {
     const assetId = await upload({ kind: "render", contentType: "video/mp4", sizeBytes: 1000, filename: "out.mp4", inputHash: payload.inputHash });
     await completeJob(auth, job!.id, {

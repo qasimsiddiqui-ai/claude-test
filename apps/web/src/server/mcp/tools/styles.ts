@@ -41,7 +41,7 @@ export const listStylesTool = defineTool({
   },
 });
 
-const PARTS = ["guide", "blocks", "schema", "example"] as const;
+const PARTS = ["guide", "blocks", "schema", "example", "assets"] as const;
 
 function blockMarkdown(b: Block) {
   const fields = b.fields.map((f) => `  - \`${f.name}\`${f.required ? "" : " (optional)"}: ${f.type}${f.description ? `. ${f.description}` : ""}`);
@@ -53,11 +53,11 @@ export const getStyleTool = defineTool({
   name: "get_style",
   title: "Get style",
   description:
-    "Everything needed to make a video in one style: the sizes it draws with their length ranges, its camera moves, its default voice and music and effect tags, the style guide (markdown: look, pacing, script formula, every block), the blocks (scene types) with their fields, the JSON Schema of the script, and a complete valid example. Read the guide and the example before writing; the schema is the exact contract validate_script checks. Envelope fields (specVersion, format, meta.title, frame size) and scene/line ids are optional in what you send: the server fills them in.",
+    "Everything needed to make a video in one style: the sizes it draws with their length ranges, its camera moves, its default voice and music and effect tags (and sound recipe), the style guide (markdown: look, pacing, script formula, every block), the blocks (scene types) with their fields, the JSON Schema of the script, a complete valid example, and for styles that draw objects the parts kit (kinds, palette roles, limits, the asset schema and an example object for upload_asset). Read the guide and the example before writing; the schema is the exact contract validate_script checks. Envelope fields (specVersion, format, meta.title, frame size) and scene/line ids are optional in what you send: the server fills them in.",
   input: z.object({
     style: z.string().describe('Style id, e.g. "news".'),
     version: z.number().int().positive().optional().describe("A specific version; default the latest. Use the video's styleVersion when working on an existing video."),
-    parts: z.array(z.enum(PARTS)).optional().describe("Which long parts to return; default all four. Sizes, camera moves and sound always come back."),
+    parts: z.array(z.enum(PARTS)).optional().describe("Which long parts to return; default all. `assets` is the parts kit (kinds, palette roles, limits, the asset JSON Schema and an example object) for styles that draw objects. Sizes, camera moves and sound always come back."),
   }),
   annotations: READ_ONLY,
   async run(args) {
@@ -96,12 +96,31 @@ export const getStyleTool = defineTool({
       out.push(`\n## JSON Schema of the script\n\n\`\`\`json\n${JSON.stringify(schema)}\n\`\`\``);
       structured.schema = schema;
     }
+    if (parts.has("assets") && (s.assets?.length || s.partsKit)) {
+      const kit = s.partsKit;
+      const lines: string[] = ["\n## Assets and the parts kit"];
+      for (const a of s.assets ?? []) lines.push(`upload_asset takes kind \`${a.kind}\` (${a.contentType}, at most ${Math.round(a.maxBytes / 1024)} KB): ${a.description}`);
+      if (kit) {
+        lines.push(`\nPart kinds: ${kit.kinds.map((k) => `\`${k.kind}\` (${k.description})`).join("; ")}.`);
+        lines.push(`\nPalette roles (parts name one; the style picks the colours): ${kit.roles.map((r) => `\`${r.role}\` (${r.description})`).join("; ")}.`);
+        lines.push(`\nLimits: ${Object.entries(kit.limits).map(([k, v]) => `${k} ${v}`).join(", ")}.`);
+      }
+      for (const a of s.assets ?? []) {
+        lines.push(`\n### JSON Schema of a \`${a.kind}\` asset\n\n\`\`\`json\n${JSON.stringify(a.schema())}\n\`\`\``);
+        lines.push(`\n### Example \`${a.kind}\` asset: ${a.example.name} (the example script uses it as \`asset:${a.example.id}\`)\n\n\`\`\`json\n${JSON.stringify(a.example.value)}\n\`\`\``);
+      }
+      out.push(lines.join("\n"));
+      structured.partsKit = kit ?? null;
+      structured.assets = (s.assets ?? []).map((a) => ({ kind: a.kind, contentType: a.contentType, maxBytes: a.maxBytes, description: a.description, schema: a.schema(), example: a.example }));
+      structured.palette = s.palette ?? null;
+      structured.soundRecipe = s.soundRecipe ?? null;
+    }
     if (parts.has("example")) {
       out.push(`\n## Complete example (valid)\n\n\`\`\`json\n${JSON.stringify(s.example, null, 1)}\n\`\`\``);
       structured.example = s.example;
     }
     out.push(
-      "\nAssets in a script are references `asset:<id>` returned by add_image or request_upload. The example's asset ids are placeholders: replace them with your own after adding the images, or the Assets step will report them as missing.",
+      "\nAssets in a script are references `asset:<id>` returned by add_image, request_upload or upload_asset. The example's asset ids are placeholders: replace them with your own after adding the images or uploading the objects, or the Assets step will report them as missing.",
     );
     return ok(out.join("\n"), structured);
   },

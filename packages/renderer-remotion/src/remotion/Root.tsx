@@ -3,7 +3,10 @@ import { Composition, staticFile, type CalculateMetadataFunction } from "remotio
 import { getStyle } from "@studio/formats";
 import { shortMetadata } from "./compositions";
 import type { ShortProps } from "./props";
-import { Short } from "./Short";
+import { AssetPreview, Short } from "./Short";
+import { ASSET_COMPOSITION_ID } from "./supported";
+import { SIZE_DIMENSIONS } from "@studio/video-spec";
+import type { AssetPreviewProps } from "./formats/pixel-machine/PixelMachineShort";
 
 export { COMPOSITION_ID_CONST as COMPOSITION_ID } from "../composition-id";
 import { COMPOSITION_ID_CONST as COMPOSITION_ID } from "../composition-id";
@@ -21,6 +24,7 @@ const FIXTURES = [
   "shenzhou-13-launch-archive.jpg",
   "tiangong-station-render.jpg",
   "wentian-lab-interior.jpg",
+  "pixel-padlock.json",
 ];
 const fixtureAssets = () => Object.fromEntries(FIXTURES.map((f) => [f.replace(/\.[^.]+$/, ""), staticFile(f)]));
 
@@ -41,5 +45,16 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="Versus-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("versus")} calculateMetadata={calculateMetadata} />
     <Composition id="Listicle-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("listicle")} calculateMetadata={calculateMetadata} />
     <Composition id="Explainer3d-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("explainer3d")} calculateMetadata={calculateMetadata} />
+    <Composition id="PixelMachine-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("pixel-machine")} calculateMetadata={calculateMetadata} />
+    <Composition
+      id={ASSET_COMPOSITION_ID}
+      component={AssetPreview}
+      durationInFrames={2}
+      fps={30}
+      width={1080}
+      height={1920}
+      defaultProps={{ style: { id: "pixel-machine", version: 1 }, size: "9:16", objectUrl: staticFile("pixel-padlock.json") } satisfies AssetPreviewProps}
+      calculateMetadata={({ props }) => ({ ...SIZE_DIMENSIONS[props.size] })}
+    />
   </>
 );

@@ -18,7 +18,7 @@ import type { Renderer } from "@studio/video-spec";
 import { ApiError, type StudioApi } from "./api";
 import { DownloadCache } from "./cache";
 import { JobError, uploadFile, type JobContext } from "./jobs/context";
-import { runRender, runStills } from "./jobs/render";
+import { runAssetStill, runRender, runStills } from "./jobs/render";
 import { runTts } from "./jobs/tts";
 import { errorMessage, type Logger } from "./log";
 import { backoffDelay, sleep } from "./retry";
@@ -151,7 +151,7 @@ export class Worker {
     return {
       protocol: PROTOCOL_VERSION,
       jobTypes: this.jobTypes,
-      renderers: r ? [{ id: r.id, version: r.version, styles: r.styles() }] : [],
+      renderers: r ? [{ id: r.id, version: r.version, styles: r.styles(), ...(r.assetPreviews ? { assets: r.assetPreviews() } : {}) }] : [],
       voices: voices.map((v) => ({ provider: this.d.tts.id, id: v.id, name: v.name, ...(v.language ? { language: v.language } : {}) })),
       ...(this.d.host ? { host: this.d.host } : {}),
     };
@@ -315,6 +315,8 @@ export class Worker {
         return runStills(ctx, p);
       case "render":
         return runRender(ctx, p);
+      case "asset_still":
+        return runAssetStill(ctx, p);
     }
   }
 }
@@ -327,6 +329,8 @@ function summarise(r: JobResult): Record<string, unknown> {
       return { stills: r.stills.length };
     case "render":
       return { quality: r.quality, durationSec: r.durationSec, sizeMB: Math.round(r.sizeBytes / 1e5) / 10 };
+    case "asset_still":
+      return { asset: r.assetId, stills: r.stills.length };
   }
 }
 

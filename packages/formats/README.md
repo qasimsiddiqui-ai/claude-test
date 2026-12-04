@@ -2,7 +2,7 @@
 
 The registry of styles (docs/GLOSSARY.md), the Worker-safe part of each: its Zod schema (the full spec of that style), its style guide, its blocks and their fields (read from the schema), sizes with length ranges, camera moves, default sound, checks and a complete example. Runtime-light: safe for Cloudflare Workers. The package keeps the name "formats" until milestone 5.
 
-Styles today are the four legacy ones (the old formats), `legacy: true`, `status: "published"`, drawing only 9:16: `news` v1 (news explainer), `versus` v1 (two contenders, rounds, verdict), `listicle` v1 ("top N" countdown), `explainer3d` v1 (3D explainer: extruded-type hook, images on lit 3D cards, exploded layer stacks, 3D column charts, a globe with a pin and an orbit; camera moves orbit, push, tilt). They are removed in milestone 5. The 3D style is drawn with WebGL, so its render machine needs a working Chromium GL backend (see `packages/renderer-remotion/README.md`, "WebGL"); its spec is plain data like the others.
+Styles today: **Pixel Machine** (`pixel-machine` v1, `status: "draft"` until the owner approves its pilot), drawing 9:16, 16:9 and 1:1, and the four legacy ones (the old formats), `legacy: true`, `status: "published"`, drawing only 9:16: `news` v1 (news explainer), `versus` v1 (two contenders, rounds, verdict), `listicle` v1 ("top N" countdown), `explainer3d` v1 (3D explainer: extruded-type hook, images on lit 3D cards, exploded layer stacks, 3D column charts, a globe with a pin and an orbit; camera moves orbit, push, tilt). They are removed in milestone 5. The 3D style is drawn with WebGL, so its render machine needs a working Chromium GL backend (see `packages/renderer-remotion/README.md`, "WebGL"); its spec is plain data like the others.
 
 A spec still names its style in `spec.format` (`{ id, version }`): the stored specs kept that key in milestone 1.
 
@@ -23,11 +23,29 @@ newsStyle, versusStyle, listicleStyle, explainer3dStyle      // namespaces: sche
 AssetRefSchema, ImageSchema, type Image
 ```
 
-`StyleSource` (what a folder exports): `id, version, name, description, status` (`draft` | `published`), `legacy`, `sizes: [{ size, lengthSeconds {min,max}` (outside is an error), `targetSeconds` (outside is a warning) `}]`, `schema`, `guide` (markdown), `example`, `check(spec, opts?)`, `newSpec(title)`, `cameraMoves: [{ id, name, description, usedBy? }]`, `sound: { narration: { voice, speed } | null, musicTags, effectTags }`. `StyleDefinition` adds `blocks: [{ type, description, cues, fields: [{ name, description, required, type }] }]`, read from the schema when the style is first used.
+`StyleSource` (what a folder exports): `id, version, name, description, status` (`draft` | `published`), `legacy`, `sizes: [{ size, lengthSeconds {min,max}` (outside is an error), `targetSeconds` (outside is a warning) `}]`, `schema`, `guide` (markdown), `example`, `check(spec, opts?)`, `newSpec(title)`, `cameraMoves: [{ id, name, description, usedBy? }]`, `sound: { narration: { voice, speed } | null, musicTags, effectTags }`, and for styles that draw objects: `palette` (colours and palette roles), `partsKit` (kinds, roles, limits), `assets` (the asset kinds upload_asset takes, each with `contentType`, `maxBytes`, `schema()`, an `example` and `check(value)`), `soundRecipe` (data the worker generates music and effects from). `StyleDefinition` adds `blocks: [{ type, description, cues, fields: [{ name, description, required, type }] }]`, read from the schema when the style is first used.
 
 `validateSpec` parses the envelope, picks the style by id and version (`spec.format`), parses with the style's schema (Zod issues become `Issue`s with `path`, `sceneId`, `lineId`), checks the size when one is given (the style must draw it, and `meta.width`/`meta.height` must have its shape), then runs the style's checks. `ok` means no error-severity issue. With `fillIds: true` missing ids are filled first (`ensureIds`). Pass the audio clip lengths as `lineDurationsMs` so the length check uses them.
 
 Schemas are strict: an unknown field is an error, so typos surface. Format-specific data lives in `meta` and in scenes, never at the top level (the job payload schema keeps only the envelope's top-level keys).
+
+## Pixel Machine (`src/pixel-machine/`)
+
+The first new style, built from `videos/rsa-engineered`. Its files show how a style is built now:
+
+| File | What |
+|---|---|
+| `schema.ts` | The spec: `meta.object` (the parts-kit asset), `meta.handle`, `meta.hud`; blocks `hook`, `machine`, `chapter`, `stat`, `follow`, sharing the machine fields (camera, explode, xray, workshop, labels, motions, show/hide, HUD steps) |
+| `parts.ts` | The parts kit: `PartsObjectSchema` (16 kinds, each part a palette role, groups as pivots, an explode description), `checkPartsObject` (ids, parents, explode, complexity, thin parts, glyphs), `summarizeParts`, `restPose` (bounds) |
+| `palette.ts` | Colours and the palette roles parts pick (`ROLES`: ramp, specular, rim, emissive, glass) |
+| `camera.ts` | Camera moves (`hold`, `push`, `pull`, `dive`, `orbit`, `truck`, `return`) as data; `cameraSegments` (the path), `poseAt`, `blendPose` |
+| `time.ts` | Beats (`"line2+0.4"`, `"end-1"`), easings, transitions |
+| `schedule.ts` | `buildSchedule(spec, timeline)`: one pure function giving every block's beats (cards, ribbons, wipes, labels, explode/x-ray/workshop changes, motions, stamp, the loop), the HUD states and flashes, the camera path and the sound cues. The renderer and the sound generator both read it |
+| `layout.ts` | Boxes per size (HUD, card, ribbons, labels, safe area) and the text measures; the renderer draws in them and `checks.ts` measures against them |
+| `font.ts`, `slab-font.ts` | The 5×7 and 3×5 bitmap faces and the pixel slab title face (DejaVu Serif Bold baked to 1-bit by `scripts/gen-slab-font.ts`) |
+| `checks.ts` | Lengths per size, structure, text fit per size, glyphs, beats, the loop; `checkObjectRefs(spec, object)` (parts the scenes name exist) |
+| `sound.ts` | Default sound (no narration, chiptune tags) and the sound recipe |
+| `padlock.ts`, `example.ts`, `guide.ts` | The RSA padlock as one parts-kit object, the example (a short RSA video), the style guide |
 
 ## Adding a style
 
@@ -37,14 +55,17 @@ Schemas are strict: an unknown field is an error, so typos surface. Format-speci
    - `guide.ts`: a markdown string: what the video is, its shape, every meta field and scene field, cues and beats, length range, then the shared sections from `shared/guide.ts` (spec shape, lines and subtitle rules, images, layout, honesty, workflow).
    - `example.ts`: a complete valid spec typed as the format's spec type. Use asset ids that exist in `packages/renderer-remotion/fixtures/` (file name without extension) so it renders.
    - `index.ts`: the `StyleSource` (with `newSpec`, `sizes`, `cameraMoves`, `sound`, `status: "draft"` until the owner approves its pilots).
+   - For anything timed inside a block, a pure schedule function next to the schema (like `pixel-machine/schedule.ts`), tested on its own; components only draw what it says.
+   - For text the renderer draws in boxes, the boxes and measures in a module both the renderer and `checks.ts` import (like `pixel-machine/layout.ts`), so the text-fit check and the drawing agree.
+   - For styles that draw objects or take assets: `assets` (kinds with `check`), `partsKit`, `palette`, and a `soundRecipe` if it has no narration. Put the example assets in `packages/renderer-remotion/fixtures/` (`scripts/write-fixture-objects.ts` writes them from the registry).
 2. Add it to `SOURCES` in `src/index.ts` and export its namespace.
-3. `npx vitest run packages/formats`: the registry tests check that the example validates without warnings, `newSpec` is valid, the guide covers every scene type, every scene type is a block with a description, and the JSON Schema builds. (They currently also assert the legacy-only rules, 9:16 and `legacy: true`; scope those to legacy styles when adding the first new one.)
+3. `npx vitest run packages/formats`: the registry tests check that the example validates without warnings, `newSpec` is valid, the guide covers every scene type, every scene type is a block with a description, and the JSON Schema builds (the 9:16-only, `legacy: true` assertions apply to legacy styles only). Add the style's own tests next to it (`pixel-machine/pixel-machine.test.ts`: parts kit, beats, camera, schedule, checks per size).
 4. Draw it in `packages/renderer-remotion` (see that README); the renderer's `styles()` must list it for a worker to take its jobs.
 
 A new **version** of a style (a change of look) is a new definition with the same id and a higher `version` in `SOURCES`; keep the old one so videos pinned to it still validate and render (ADR-0005). Adding a block, camera move or part is a compatible change within a version.
 
 ## Tests
 
-`npx vitest run packages/formats`: every example validates; every legacy shorts-remotion content file (copied to `src/legacy/fixtures/`) migrates, validates, and produces exactly the frames the old project's timeline produced (`src/legacy/old-timelines.json`); broken specs yield issues with paths.
+`npx vitest run packages/formats`: every example validates; Pixel Machine's parts kit, beats, camera path, schedule and per-size checks; every legacy shorts-remotion content file (copied to `src/legacy/fixtures/`) migrates, validates, and produces exactly the frames the old project's timeline produced (`src/legacy/old-timelines.json`); broken specs yield issues with paths.
 
 Scripts: `npx tsx packages/formats/scripts/print-migrated.ts <content.json> [--sequential]`, `scripts/gen-example.ts` (how the news and versus examples were generated).

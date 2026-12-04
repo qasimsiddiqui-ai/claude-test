@@ -677,6 +677,7 @@ function extensionFor(filename: string | null | undefined, contentType: string):
     "audio/wav": ".wav",
     "audio/mpeg": ".mp3",
     "video/mp4": ".mp4",
+    "application/json": ".json",
   };
   return map[contentType] ?? "";
 }

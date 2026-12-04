@@ -1,0 +1,244 @@
+import { z } from "zod";
+import { AssetRefSchema, sceneBase, specSchema } from "../shared/schema";
+import { CameraSchema, PoseSchema } from "./camera";
+import { PART_ID } from "./parts";
+import { BeatSchema, EasingSchema } from "./time";
+
+export const PIXEL_MACHINE_ID = "pixel-machine";
+export const PIXEL_MACHINE_VERSION = 1;
+
+const n = (min: number, max: number) => z.number().min(min).max(max);
+const Vec3 = z.tuple([n(-20, 20), n(-20, 20), n(-20, 20)]);
+const PartRef = z.string().regex(PART_ID, "A part id of the object").describe("Id of a part of the video's object");
+const caps = (max: number) => z.string().min(1).max(max);
+
+// ---------------------------------------------------------------------------
+// The HUD: a multiplier tag, a 12-screw gauge, and a counter on a mint LCD.
+
+export const HUD_ICONS = ["key", "bolt", "gear", "clock", "lock", "heart"] as const;
+
+export const HudSchema = z
+  .strictObject({
+    tag: caps(14).describe('The multiplier tag at the start, in the yellow pill: "REAL SPEED", "2048-BIT", "1X ZOOM". Capitals'),
+    plate: caps(16).describe('Label of the counter, printed in two lines on the yellow plate: "MOTOR RPM", "N DIGITS". The last word goes on the second line'),
+    counter: z.number().int().min(0).max(99999).describe("The counter's value at the start (5 digits on the mint LCD)"),
+    gauge: z.number().int().min(0).max(12).describe("Screws lit on the 12-screw gauge at the start (12: full)"),
+    icon: z.enum(HUD_ICONS).optional().describe("Icon on the navy cap at the right end (default bolt)"),
+    flash: caps(12).optional().describe('What the tag flashes in red when a chapter opens (default "×2 FASTER!")'),
+  })
+  .describe("The persistent HUD at the top of every frame: the hook of the style. It is the truth of the scene: the counter and gauge change with what the machine does");
+export type Hud = z.infer<typeof HudSchema>;
+
+export const HudStepSchema = z.strictObject({
+  tag: caps(14).optional().describe("New tag text"),
+  counter: z.number().int().min(0).max(99999).optional().describe("New counter value; the LCD rolls to it like an odometer"),
+  gauge: z.number().int().min(0).max(12).optional().describe("New number of lit screws"),
+  flash: caps(12).optional().describe('Flash this in the red pill for a beat as the step lands (e.g. "×2 BITS!"), with the ×2 sprite and a power-up sound'),
+});
+
+export const HudChangeSchema = z
+  .strictObject({
+    steps: z.array(HudStepSchema).min(1).max(16).describe("HUD states in order; each one holds until the next"),
+    at: BeatSchema.optional().describe("When the first step lands (default: the scene's start)"),
+    every: n(0.1, 5).optional().describe("Seconds between steps (default 0.3: a quick ramp; 0.6 for doubling with flashes)"),
+  })
+  .describe("The HUD changing during the scene: the dive ramps the multiplier down, the return ramps it back up");
+
+// ---------------------------------------------------------------------------
+// What the machine does in a scene.
+
+/** A value that changes in a scene: the shorthand is the target value, starting at the scene's start. */
+const change = <T extends z.ZodType>(value: T, what: string, def: string) =>
+  z
+    .union([
+      value,
+      z.strictObject({
+        to: value,
+        at: BeatSchema.optional().describe("When it starts (default: the scene's start)"),
+        seconds: n(0, 10).optional().describe(`How long the change takes (default ${def})`),
+      }),
+    ])
+    .optional()
+    .describe(what);
+
+export const LabelSchema = z
+  .strictObject({
+    text: caps(22).describe('Short name in capitals, e.g. "SUN GEAR", "P = 61"'),
+    part: PartRef.describe("The part the leader line points at (its anchor)"),
+    side: z.enum(["left", "right"]).optional().describe("Which frame edge the tag sits on (default: the side of the frame the part is on)"),
+    at: BeatSchema.optional().describe("When it types on (default: 0.3 s apart from the scene's start + 0.6 s)"),
+    dy: n(-600, 600).optional().describe("Moves the tag up (negative) or down from the part's height, in output pixels, to keep tags apart"),
+  })
+  .describe("A callout label: a cream tag at the frame edge with a leader line to a part");
+
+const motionCommon = {
+  part: PartRef,
+  at: BeatSchema.optional().describe("When it starts (default: the scene's start)"),
+};
+
+export const MOTION_SOUNDS = ["clunk", "unclunk", "ratchet", "keyin", "drop", "slide", "whirr", "ding", "buzz", "zap", "rattle", "tick", "blip", "slam"] as const;
+const motionSound = z.enum(MOTION_SOUNDS).optional().describe("A sound effect when it starts (default: none, except ticks for screen steps and a rattle for shakes)");
+
+export const MotionSchema = z.discriminatedUnion("type", [
+  z
+    .strictObject({
+      type: z.literal("spin"),
+      ...motionCommon,
+      rate: n(-60, 60).describe('Turns per second (negative: the other way), or teeth per second with unit "teeth" so meshed gears turn together'),
+      unit: z.enum(["turns", "teeth"]).optional().describe("turns (default) or teeth (gears only: rate in teeth per second)"),
+      axis: z.enum(["x", "y", "z"]).optional().describe("Axis it spins about (default: the part's own axis, z for gears and dials)"),
+      until: BeatSchema.optional().describe("When it stops (default: the scene's end)"),
+      sound: motionSound,
+    })
+    .describe("Spin a part (gears, dials, wheels) at a steady rate; it eases in and out"),
+  z
+    .strictObject({
+      type: z.literal("move"),
+      ...motionCommon,
+      offset: Vec3.optional().describe("Where it moves to, relative to its rest position, in its parent's space"),
+      rotate: z.tuple([n(-720, 720), n(-720, 720), n(-720, 720)]).optional().describe("Degrees it turns to, relative to its rest rotation"),
+      seconds: n(0.05, 10).optional().describe("How long the move takes (default 0.5)"),
+      easing: EasingSchema.optional(),
+      back: BeatSchema.optional().describe("When it moves back to rest (default: it stays until the scene ends)"),
+      sound: motionSound,
+    })
+    .describe("Move or turn a part: a shackle swinging open, a key sliding in and turning, an envelope dropping into a slot"),
+  z
+    .strictObject({
+      type: z.literal("screen"),
+      ...motionCommon,
+      values: z.array(z.string().max(10)).min(1).max(60).describe("What the screen shows, in order (numbers are padded to the screen's digits)"),
+      every: n(0.03, 5).optional().describe("Seconds per value (default 0.1)"),
+      blink: z.boolean().optional().describe("The last value blinks red: a wrong answer"),
+      sound: motionSound,
+    })
+    .describe("Step a screen through values: a calculation running, a code being tried"),
+  z
+    .strictObject({
+      type: z.literal("count"),
+      ...motionCommon,
+      from: z.number().int().min(0).max(9999999999),
+      to: z.number().int().min(0).max(9999999999),
+      seconds: n(0.1, 20).optional().describe("Default 2"),
+      sound: motionSound,
+    })
+    .describe("Count a screen from one number to another, easing in and out"),
+  z
+    .strictObject({
+      type: z.literal("shake"),
+      ...motionCommon,
+      seconds: n(0.1, 5).optional().describe("Default 0.6"),
+      amount: n(0.005, 0.5).optional().describe("How far it rattles, in world units (default 0.06)"),
+      sound: motionSound,
+    })
+    .describe("Rattle a part: it is stuck, it holds, it refuses"),
+  z
+    .strictObject({
+      type: z.literal("flash"),
+      ...motionCommon,
+      seconds: n(0.05, 3).optional().describe("Default 0.3"),
+      sound: motionSound,
+    })
+    .describe("Flash a part white for a beat (dithered): it is the one that matters now"),
+]);
+export type Motion = z.infer<typeof MotionSchema>;
+
+const machineFields = {
+  camera: CameraSchema.optional().describe("The camera in this scene (default: hold)"),
+  explode: z
+    .union([
+      n(0, 1),
+      z.strictObject({
+        to: n(0, 1),
+        at: BeatSchema.optional().describe("When it starts (default: the scene's start)"),
+        seconds: n(0, 10).optional().describe("How long each part takes (default: the object's own explode timing)"),
+        parts: z.array(PartRef).min(1).max(40).optional().describe("Only these parts of the explode description move (default all): e.g. just the gears slide out while the shell stays"),
+      }),
+    ])
+    .optional()
+    .describe("How exploded the object is: 0 assembled, 1 fully exploded (its explode description says how each part slides, in which order). Carries over from the previous scene when left out"),
+  xray: change(z.boolean(), "The shell turns x-ray (true) or solid (false); internal parts show while it is x-ray. Carries over when left out", "0.6 s"),
+  workshop: change(z.boolean(), "The warm workshop (stepped rings, the gold rail, the FOLLOW sign) is visible (true) or the camera floats in the navy void (false). Carries over when left out", "0.8 s"),
+  labels: z.array(LabelSchema).max(4).optional().describe("Up to 4 callout labels, typed on one at a time"),
+  motions: z.array(MotionSchema).max(16).optional().describe("What the parts do in this scene"),
+  show: z.array(PartRef).max(20).optional().describe("Hidden or internal parts to draw in this scene"),
+  hide: z.array(PartRef).max(20).optional().describe("Parts not to draw in this scene"),
+  hud: HudChangeSchema.optional(),
+};
+
+const ribbonLines = "Each line is an answer ribbon under the card (capitals, at most ~6 words); the latest one shows";
+
+export const HookSceneSchema = z
+  .strictObject({
+    ...sceneBase("hook"),
+    title: caps(40).describe('The question in pixel slab capitals: two lines split with "\\n", the key noun in *red*: "HOW DOES A\\n*DRILL* WORK?"'),
+    opening: PoseSchema.optional().describe("The opening camera pose (the video ends on it again, so it loops). Default: three-quarter view, slightly above"),
+    ...machineFields,
+  })
+  .describe(`Title card / hook: the question on a cream card with hazard caps over the machine at work, and a red ribbon with a shocking stat. ${ribbonLines}. Always the first scene; the card is already up on frame 0`);
+
+export const MachineSceneSchema = z
+  .strictObject({
+    ...sceneBase("machine"),
+    title: caps(40).optional().describe('An unnumbered card, e.g. "TOO FAST TO SEE", "TOO TIGHT?", "ALL TOGETHER"'),
+    ...machineFields,
+  })
+  .describe(`Machine scene: the object assembled or exploded, solid or x-ray, with callout labels, part motions, HUD steps and a camera move. ${ribbonLines}`);
+
+export const ChapterSceneSchema = z
+  .strictObject({
+    ...sceneBase("chapter"),
+    number: z.number().int().min(1).max(9).describe("Chapter number in the red badge (1, 2, 3…)"),
+    question: caps(40).describe('A 2-4 word question, *one* word red: "WHAT *SPINS* IT?"'),
+    flash: caps(12).optional().describe("What the HUD tag flashes as the chapter opens (default meta.hud.flash)"),
+    ...machineFields,
+  })
+  .describe(`Chapter question: opens with the HUD's ×2 flash, the gold ×2 sprite and a gold ring wipe, then the numbered question card and the machine scene. ${ribbonLines}`);
+
+export const StatSceneSchema = z
+  .strictObject({
+    ...sceneBase("stat"),
+    title: caps(40).describe('The closing stat as a card: "256 TURNS A SECOND", "RECORD: *829 BITS*"'),
+    stamp: z
+      .tuple([caps(8), caps(8)])
+      .optional()
+      .describe('Two words slammed in as a tilted arcade stamp over the machine, e.g. ["REAL", "SPEED"]'),
+    stampAt: BeatSchema.optional().describe("When the stamp slams in (default: line 1 + 0.5 s)"),
+    ...machineFields,
+  })
+  .describe(`Stat / closing: the machine back together and back to real speed, one punchy stat on the card, an optional arcade stamp. Lines are red ribbons`);
+
+export const FollowSceneSchema = z
+  .strictObject({
+    ...sceneBase("follow"),
+    title: caps(40).optional().describe("Optional card while the camera slides onto the sign"),
+    loop: z.boolean().optional().describe("End on the opening frame: the camera returns to the hook's pose and the hook card pops back in the last second (default true)"),
+    ...machineFields,
+  })
+  .describe(`Follow sign: the camera trucks onto the riveted FOLLOW / FOR MORE / CONTENT LIKE THIS sign carrying the workspace handle (meta.handle), then glides back to the opening pose so the video loops. Lines are red ribbons. Always the last scene`);
+
+export const PixelMachineSceneSchema = z.discriminatedUnion("type", [
+  HookSceneSchema,
+  MachineSceneSchema,
+  ChapterSceneSchema,
+  StatSceneSchema,
+  FollowSceneSchema,
+]);
+
+export const PixelMachineSpecSchema = specSchema(
+  PIXEL_MACHINE_ID,
+  PIXEL_MACHINE_VERSION,
+  {
+    object: AssetRefSchema.describe('The machine: a parts-kit object stored with upload_asset ("asset:<id>"). One continuous machine per video'),
+    handle: z
+      .string()
+      .regex(/^@[A-Za-z0-9._-]{2,24}$/, 'A handle like "@SHORTS.STUDIO"')
+      .describe("The workspace's handle, printed on the FOLLOW sign and under the HUD"),
+    hud: HudSchema,
+  },
+  PixelMachineSceneSchema,
+).describe("Pixel Machine: one continuous camera through a cel-shaded pixel-art machine, numbered question chapters, a HUD, and a seamless loop");
+
+export type PixelMachineSpec = z.infer<typeof PixelMachineSpecSchema>;
+export type PixelMachineScene = PixelMachineSpec["scenes"][number];
+export type PixelMachineSceneOf<T extends PixelMachineScene["type"]> = Extract<PixelMachineScene, { type: T }>;

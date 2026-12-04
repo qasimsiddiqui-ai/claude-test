@@ -2,7 +2,7 @@
 
 A web app that holds every video's state and context, from idea to final MP4, on a kanban board. The app runs on Cloudflare. Claude (claude.ai, Claude Code or any MCP client) does the thinking: it takes each video through its steps with the studio's MCP tools. A worker on any machine makes the voice and renders. Every video is made in a **style**, so videos in one style look like the same channel. What the product is and why lives in `docs/PRODUCT.md`, the words in `docs/GLOSSARY.md`, the decisions in `docs/adr/`. This file is the technical plan.
 
-Status: steps 1 to 5 of the old build order are done on this branch (section 13); nothing is deployed yet (see DEPLOY.md). Revision 2, 2026-11-27: moved from Supabase to Cloudflare, Better Auth, an MCP server, workspaces and many formats. Revision 3, 2026-11-28: Kokoro is the default voice (Chatterbox was archived); files are served through signed links on the app instead of R2 presigned URLs, so no R2 API token is needed. Revision 4, 2026-12-04: product redefined in docs/PRODUCT.md: styles replace formats, eight steps with two stops, step notes, per-video assets, worker on any machine. The old formats (news, versus, listicle, explainer3d) are still in the code until milestone 5; sections marked *planned* describe what is not built yet. Milestone 1, server side (2026-12-04): styles, sizes, the eight steps with the two stops, approvals, step notes, the per-video voice and the sound recommendation are built, with their MCP tools; the dashboard for them (Styles page, step tabs, approve button) and the deploy are next.
+Status: steps 1 to 5 of the old build order are done on this branch (section 13); nothing is deployed yet (see DEPLOY.md). Revision 2, 2026-11-27: moved from Supabase to Cloudflare, Better Auth, an MCP server, workspaces and many formats. Revision 3, 2026-11-28: Kokoro is the default voice (Chatterbox was archived); files are served through signed links on the app instead of R2 presigned URLs, so no R2 API token is needed. Revision 4, 2026-12-04: product redefined in docs/PRODUCT.md: styles replace formats, eight steps with two stops, step notes, per-video assets, worker on any machine. The old formats (news, versus, listicle, explainer3d) are still in the code until milestone 5; sections marked *planned* describe what is not built yet. Milestone 1, server side (2026-12-04): styles, sizes, the eight steps with the two stops, approvals, step notes, the per-video voice and the sound recommendation are built, with their MCP tools; the dashboard for them (Styles page, step tabs, approve button) and the deploy are next. Milestone 2, part A (2026-12-04): the Pixel Machine style (draft) with its parts kit, camera moves, three sizes and generated sound, and `upload_asset` / `preview_asset` for parts-kit objects (`PROTOCOL_VERSION` 3); its pilot (the RSA video through the studio) is next.
 
 ## 1. What you get
 
@@ -131,13 +131,13 @@ The app serves MCP at `https://<your-domain>/mcp` (Streamable HTTP; the `workers
 |---|---|
 | `list_videos`, `get_video` | Read videos: step, style and version, size, language, brief, script, sound with reasons, assets, check results per step, approvals at the stops, job status, latest step note per step |
 | `create_video` | New video in Idea, with style, size and language |
-| `list_styles`, `get_style` | The styles, and for one style: guide, sizes and length ranges, blocks with their fields, camera moves, default voice, default music and effect tags, the JSON Schema and an example. *Planned:* palette, parts kit, sound recipe, asset rules, example assets, its slice of this workspace's Library. This is how Claude learns to make a video in any style |
+| `list_styles`, `get_style` | The styles, and for one style: guide, sizes and length ranges, blocks with their fields, camera moves, default voice, default music and effect tags, the JSON Schema and an example; for styles that draw objects (`parts: ["assets"]`) the palette roles, the parts kit (kinds, limits, the asset JSON Schema, an example object) and the sound recipe. *Planned:* its slice of this workspace's Library. This is how Claude learns to make a video in any style |
 | `save_research` | Brief and sources into the video, with the Research step note |
 | `list_voices` | The voices installed on this workspace's workers (from their heartbeats) |
 | `list_sounds` | *Planned.* The Library's music and effects, filtered by kind, mood and tempo |
 | `validate_script`, `save_script` | Check a script without saving; save it. Both return the list of problems (invalid field, subtitle too long, frame not the video's size, length out of range, block the style lacks) so Claude fixes them in the same turn. `save_script` also takes the sound recommendation (a voice from `list_voices` or none, music and effects as tags or a description, each with a one-line reason, which go into the Script step note) and the step note. *Planned:* music as a Library track or one made for this video |
-| `upload_asset` | *Planned.* Store an asset: an SVG (scripts, event handlers, external links and embedded pages removed), a glTF/GLB model, a parts-kit object (JSON checked against the style's parts), an image with licence and author, a data table, an audio file, or a sound recipe (JSON checked against the recipe schema). Never code: anything else is refused. Returns restyling warnings. `request_upload` gives an upload link for a large or local file. Replaces `add_image` |
-| `preview_asset` | *Planned.* Queues a still of one asset alone in the video's style, restyled, and returns it when the worker has made it, so Claude can fix what looks wrong |
+| `upload_asset` | *Built for parts-kit objects* (kind `parts`): JSON checked against the video's style (`StyleAssetKind.check`: schema, ids and parents, explode, part count, triangles, size, thin parts, missing glyphs); errors refuse it, warnings are returned and stored. Returns `asset:<id>`. *Planned (milestone 3):* SVG (scripts, event handlers, external links and embedded pages removed), glTF/GLB, images with licence and author, data tables, audio, sound recipes; never code. Will replace `add_image` |
+| `preview_asset` | *Built.* Returns up-to-date stills of one asset alone in the video's style and size (assembled and exploded), or queues an `asset_still` job for a worker that previews that kind and says to call again when `get_job` says done |
 | `promote_asset` | *Planned.* Copy a good asset into the workspace Library's Assets tab, tagged with its style, so later videos reuse it |
 | `save_step_note`, `list_step_notes` | Save the note for a step; read every note of a video in full |
 | `move_video` | Move a video; returns what is missing if the check fails, or that it waits at a stop |
@@ -156,7 +156,7 @@ A typical session: "Make a Pixel Machine short about how RSA works." Claude read
 
 *Milestone 1 built the registry and the four legacy styles; Pixel Machine and Paper come in milestones 2 and 4.* A style is the reusable visual and audio language of a video, defined once as code and used by many videos (ADR-0001). It replaces the old formats.
 
-**Built so far.** `packages/formats` is the style registry (`listStyles`, `getStyle`, `styleSize`, `validateSpec(spec, { size })`, `styleJsonSchema`). Each style has id, version, name, status (draft or published), a `legacy` flag, sizes with length ranges, the style guide, camera moves, default sound (narrator voice and speed or none, music and effect tags) and an example; its blocks and their fields are read from its JSON Schema, so they cannot drift from validation. The four old formats are styles with `legacy: true`, published, drawing only 9:16 (what their renderer lays out); explainer3d offers the camera moves orbit, push and tilt (its card scenes' `move`). A spec still names its style in `spec.format` (`{ id, version }`): the envelope key was kept so stored specs and the renderer did not change; new styles may move to a `style` key. Videos store `style_id`, `style_version`, `size`, `language` and `pilot`; a video made in a draft style is a pilot, and only owners and admins make them. Palette, parts kit, checks per style beyond the format checks, and the Library slice are not built yet.
+**Built so far.** Pixel Machine v1 (draft, milestone 2): `packages/formats/src/pixel-machine/` (schema with the blocks hook, machine, chapter, stat, follow; the parts kit; camera moves as data; the schedule; per-size layout and text-fit checks; the sound recipe; the RSA padlock as one parts-kit object) and `packages/renderer-remotion/src/remotion/formats/pixel-machine/` (low-res toon render with outlines, dither, glow and nearest-neighbour upscale; restyling by palette role; the HUD and cards laid out per size), plus the generated soundtrack in `packages/renderer-remotion/src/sound/`. Videos in it skip Voice; the worker mixes the chiptune from the recipe into renders. `packages/formats` is the style registry (`listStyles`, `getStyle`, `styleSize`, `validateSpec(spec, { size })`, `styleJsonSchema`). Each style has id, version, name, status (draft or published), a `legacy` flag, sizes with length ranges, the style guide, camera moves, default sound (narrator voice and speed or none, music and effect tags) and an example; its blocks and their fields are read from its JSON Schema, so they cannot drift from validation. The four old formats are styles with `legacy: true`, published, drawing only 9:16 (what their renderer lays out); explainer3d offers the camera moves orbit, push and tilt (its card scenes' `move`). A spec still names its style in `spec.format` (`{ id, version }`): the envelope key was kept so stored specs and the renderer did not change; new styles may move to a `style` key. Videos store `style_id`, `style_version`, `size`, `language` and `pilot`; a video made in a draft style is a pilot, and only owners and admins make them. Palette, parts kit, asset kinds and a sound recipe are optional fields of a style (Pixel Machine has them); the Library slice is not built yet.
 
 **What a style contains**
 
@@ -215,7 +215,7 @@ A typical session: "Make a Pixel Machine short about how RSA works." Claude read
 
 **The first styles**
 
-- **Pixel Machine**, from `videos/rsa-engineered`: pixel-art, cel-shaded exploded machines built from a parts kit, chiptune, no narration (Voice is skipped).
+- **Pixel Machine** (built, draft), from `videos/rsa-engineered`: pixel-art, cel-shaded exploded machines built from a parts kit, chiptune, no narration (Voice is skipped). 9:16 20-60 s, 16:9 30-240 s, 1:1 20-90 s. Its object is one parts-kit asset (`meta.object`); restyling maps each part's palette role to the style's toon ramp, outlines and glow.
 - **Paper**, from `videos/vox-kit` (first seen in `videos/gates-farmland` and `videos/gold-rush`): narrated investigative explainer, paper backgrounds, line art, highlighted headline cards, charts.
 
 The four old formats stay, as the only working path through the studio, until milestone 5 removes them.
@@ -264,13 +264,13 @@ A second renderer is a new package that implements the interface. Voice works th
 A Node program that runs on any machine (later a service that starts at login). Today that is the development machine: no GPU (Intel integrated graphics, 4 cores, 7 GB), so 3D renders through software WebGL (`CHROMIUM_GL=swangle`), and it runs one heavy job at a time (Remotion concurrency 1, niced) because it overheats. A GPU PC or a cloud machine can be added later without design changes.
 
 1. It signs in to the app with an API key created in Settings. The key is tied to the workspaces the worker may serve and can be revoked.
-2. It sends a heartbeat every 20 seconds, with its capabilities (protocol version, renderers and the styles and versions each draws, installed voices; `list_voices` reads them). The overview shows "Worker online" from that. `PROTOCOL_VERSION` is 2 since milestone 1 (eight steps; `styles` instead of `formats`); a worker on another version gets no jobs.
+2. It sends a heartbeat every 20 seconds, with its capabilities (protocol version, renderers and the styles and versions each draws, the asset kinds each previews per style (`assets`), installed voices; `list_voices` reads them). The overview shows "Worker online" from that. `PROTOCOL_VERSION` is 3 since milestone 2 (the `asset_still` job, `assets` in capabilities, asset kinds `parts` and `preview`; 2 was milestone 1's eight steps); a worker on another version gets no jobs.
 3. It asks the app for the next job every 5 seconds. The app claims the job in one atomic statement, so a job is never handed out twice.
 4. It downloads inputs through signed links into a local cache, runs the job, uploads the result through a signed link, and posts progress as it goes.
 5. A running job with no heartbeat for two minutes goes back to the queue. A machine that shuts down mid-render loses only that attempt.
 6. The Remotion bundle is built once at start and reused for every render.
 
-Job types: `tts` (all out-of-date lines of one video), `stills`, `render` (draft or final; mixes music and effects, generating sound from a recipe when needed). *Planned:* an asset still for `preview_asset`.
+Job types: `tts` (all out-of-date lines of one video), `stills`, `render` (draft or final; for a style without narration the renderer generates the soundtrack from the style's recipe, synced to the schedule, and mixes it in), `asset_still` (`preview_asset`: one asset alone in the video's style and size, uploaded as `preview` files).
 
 ## 11. Data model and storage
 
@@ -284,7 +284,7 @@ Ours, each with a workspace id:
 | `video_steps` | Per video and step: status (incl. `skipped`), started, finished, error; at stops the approval request (by, when, note) and decision (approved or changes requested, by, when, note, hash of what was approved) |
 | `step_notes` | Append-only: video, step, author, actor kind, client and model, summary, sources used, decisions, what was left out and why, notes for the next step, time |
 | `sources` | Research facts and their source links |
-| `assets` | Every file: kind (image, audio, still, render, file), R2 key, size, length, input hash; for images licence, author, source link, label |
+| `assets` | Every file: kind (image, audio, still, render, file, parts, preview), R2 key, size, length, input hash; for images licence, author, source link, label; `meta` holds a parts asset's style, content hash, summary and warnings, and which asset and view a preview shows |
 | `jobs` | Type, payload, status, progress, attempts, worker, heartbeat, error, result |
 | `workers` | Name, last seen, capabilities from the heartbeat, workspaces it serves |
 | `events` | Activity log: who or what did what to which video |
@@ -297,7 +297,7 @@ Migration `0002_styles_steps` (milestone 1) renamed the format and stage columns
 
 | Change | Holds |
 |---|---|
-| `assets` | New kinds: `svg`, `model`, `parts`, `data`, uploaded audio file, `sound_recipe`; restyling warnings. The kind list is in `packages/contracts`, so this is a protocol bump |
+| `assets` | New kinds: `svg`, `model`, `data`, uploaded audio file, `sound_recipe` (`parts` and `preview` are built); restyling warnings. The kind list is in `packages/contracts`, so this is a protocol bump |
 | `library_sounds` (new) | Per workspace: kind (music, effect), mood tags, tempo (music), length, stored file, optional licence and source, who uploaded it |
 | `library_assets` (new) | Per workspace: name, style tag, the stored file, the video it was promoted from, who promoted it |
 
@@ -339,9 +339,8 @@ Each milestone ends in something you can use.
 
    *You can browse styles and drive a video's steps from claude.ai.*
 2. **Pixel Machine (draft → published).**
-   - Turn `videos/rsa-engineered` into blocks, a parts kit and camera moves, in all three sizes.
-   - `upload_asset` and `preview_asset` for parts-kit objects.
-   - Pilot: the RSA video, remade through the studio, at least as good as the original.
+   - *Built (part A):* `videos/rsa-engineered` turned into the `pixel-machine` v1 style (draft): blocks hook, machine, chapter, stat, follow (the HUD, answer ribbons and follow sign are part of them); a parts kit of 16 kinds with palette roles and an explode description, the RSA padlock as one object; camera moves hold, push, pull, dive, orbit, truck, return as data; 9:16, 16:9 and 1:1 laid out per size; the chiptune and effects generated at render from the sound recipe and the schedule; `upload_asset` and `preview_asset` for parts-kit objects with the `asset_still` job (`PROTOCOL_VERSION` 3).
+   - *Next (part B):* pilot: the RSA video, remade through the studio, at least as good as the original; then the owner publishes the style.
 3. **Assets and Library.** The Library page with Sounds and Assets tabs, sound upload, SVG and GLB upload, restyling at render. *Claude designs an object on claude.ai and it appears on-style.*
 4. **Paper (draft → published).**
    - Rebuild it from `videos/vox-kit`, polished to the Pixel Machine bar.

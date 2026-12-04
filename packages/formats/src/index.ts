@@ -19,20 +19,22 @@ import { blocksFromJsonSchema } from "./blocks";
 import { explainer3d } from "./explainer3d";
 import { listicle } from "./listicle";
 import { news } from "./news";
+import { pixelMachine } from "./pixel-machine";
 import type { AnyStyleSource, StyleDefinition, StyleSize } from "./types";
 import { versus } from "./versus";
 
-export type { Block, BlockField, CameraMove, LengthRange, StyleDefinition, StyleSize, StyleSound, StyleSource, StyleStatus } from "./types";
+export type { AssetIssue, Block, BlockField, CameraMove, LengthRange, StyleAssetKind, StyleDefinition, StyleSize, StyleSound, StyleSource, StyleStatus } from "./types";
 export { blocksFromJsonSchema } from "./blocks";
 export * as newsStyle from "./news";
 export * as versusStyle from "./versus";
 export * as listicleStyle from "./listicle";
 export * as explainer3dStyle from "./explainer3d";
+export * as pixelMachineStyle from "./pixel-machine";
 export { migrateLegacyContent, defaultImageMap, isLegacyContent, type MigrateOptions } from "./legacy/migrate";
 export { AssetRefSchema, ImageSchema, type Image } from "./shared/schema";
 
 /** Every style version. Add a new style or version here (and only here). */
-const SOURCES: AnyStyleSource[] = [news, versus, listicle, explainer3d];
+const SOURCES: AnyStyleSource[] = [news, versus, listicle, explainer3d, pixelMachine];
 
 const defined = new Map<AnyStyleSource, StyleDefinition>();
 /** The full definition, with blocks read from the schema (built once, on first use). */

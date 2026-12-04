@@ -29,6 +29,28 @@ export type StyleSound = {
   effectTags: string[];
 };
 
+/** An issue found in an uploaded asset. */
+export type AssetIssue = { severity: "error" | "warning"; code: string; message: string; path?: (string | number)[] };
+
+/**
+ * A kind of asset a style takes from upload_asset (ADR-0002: description, never
+ * code), with its upload checks. Milestone 2 has "parts" (parts-kit objects);
+ * SVG, glTF models and sound recipes slot in as more kinds.
+ */
+export type StyleAssetKind = {
+  kind: "parts";
+  /** What the asset is stored as. */
+  contentType: string;
+  maxBytes: number;
+  description: string;
+  /** JSON Schema of the asset, for get_style. */
+  schema: () => object;
+  /** An example asset that passes the checks (the example spec uses it). */
+  example: { id: string; name: string; value: unknown };
+  /** Parse and check an uploaded value. `summary` goes back to Claude. */
+  check(value: unknown): { ok: boolean; issues: AssetIssue[]; summary?: unknown };
+};
+
 /** Draft: still being proven by its pilot videos. Published: the owner approved its pilots. */
 export type StyleStatus = "draft" | "published";
 
@@ -62,6 +84,14 @@ export interface StyleSource<S extends VideoSpec = VideoSpec> {
   newSpec(title: string): S;
   cameraMoves: CameraMove[];
   sound: StyleSound;
+  /** Named colours (hex or ramps of hex) and, for styles that draw objects, the palette roles parts pick from. */
+  palette?: { colors: Record<string, string | readonly string[]>; roles?: { role: string; description: string; ramp: readonly string[] }[] };
+  /** The parts kit, for styles that draw objects: kinds, roles and limits (the asset schema is in `assets`). */
+  partsKit?: { id: string; kinds: { kind: string; description: string }[]; roles: { role: string; description: string }[]; limits: Record<string, number> };
+  /** Asset kinds upload_asset accepts for videos in this style. */
+  assets?: StyleAssetKind[];
+  /** Data the worker generates music and effects from when the video picked none (ADR-0002: never code). */
+  soundRecipe?: Record<string, unknown>;
 }
 
 export type BlockField = {

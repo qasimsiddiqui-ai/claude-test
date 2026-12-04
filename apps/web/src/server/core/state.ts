@@ -126,10 +126,11 @@ export async function loadVideoState(ctx: Ctx, video: VideoRow) {
     }
   }
 
-  // Assets the script uses (for the old formats: images).
+  // Assets the script uses: images, and description assets such as parts-kit objects.
   const usedImageIds = spec ? imageRefs(spec) : [];
   const imageById = new Map(ready.filter((a) => a.kind === "image").map((a) => [a.id, a]));
-  const missingImages = usedImageIds.filter((id) => !imageById.has(id));
+  const usable = new Set(ready.filter((a) => a.kind === "image" || a.kind === "parts").map((a) => a.id));
+  const missingImages = usedImageIds.filter((id) => !usable.has(id));
   const imagesWithoutCredit = usedImageIds.filter((id) => {
     const a = imageById.get(id);
     return a && (!a.license || !a.author);
@@ -170,6 +171,7 @@ export async function loadVideoState(ctx: Ctx, video: VideoRow) {
     audio,
     audioComplete,
     images: ready.filter((a) => a.kind === "image"),
+    descriptionAssets: ready.filter((a) => a.kind === "parts"),
     usedImageIds,
     missingImages,
     imagesWithoutCredit,

@@ -33,21 +33,29 @@ import { EnvelopeSchema, VoiceSchema } from "@studio/video-spec";
 /**
  * 2 (milestone 1): eight steps replace the seven stages (STEPS); renderers
  * report the `styles` they draw instead of `formats`.
+ * 3 (milestone 2): the `asset_still` job (preview_asset: one asset alone in its
+ * style), renderers report the asset kinds they preview (`assets`), and the
+ * asset kinds `parts` (a parts-kit object) and `preview` (an asset still).
  */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 export const JOB_URL_TTL_SECONDS = 6 * 60 * 60;
 /** A running job without progress or heartbeat for this long goes back to the queue. */
 export const JOB_LEASE_SECONDS = 120;
 export const HEARTBEAT_INTERVAL_SECONDS = 20;
 export const CLAIM_POLL_SECONDS = 5;
 
-export const JobTypeSchema = z.enum(["tts", "stills", "render"]);
+export const JobTypeSchema = z.enum(["tts", "stills", "render", "asset_still"]);
 export type JobType = z.infer<typeof JobTypeSchema>;
 
 export const JobStatusSchema = z.enum(["queued", "running", "done", "failed", "cancelled"]);
 export type JobStatus = z.infer<typeof JobStatusSchema>;
 
-export const AssetKindSchema = z.enum(["image", "audio", "still", "render", "file"]);
+/**
+ * Kinds of stored file. `parts` is a parts-kit object (JSON description an
+ * object-drawing style restyles at render); `preview` is a still of one asset
+ * alone in its style. Milestone 3 adds svg, model, data and sound_recipe here.
+ */
+export const AssetKindSchema = z.enum(["image", "audio", "still", "render", "file", "parts", "preview"]);
 export type AssetKind = z.infer<typeof AssetKindSchema>;
 
 const SignedUrl = z.string().url();
@@ -100,10 +108,31 @@ export const RenderPayloadSchema = RenderBase.extend({
 });
 export type RenderPayload = z.infer<typeof RenderPayloadSchema>;
 
+/** Kinds of asset an `asset_still` job can draw. */
+export const PreviewableAssetKindSchema = z.enum(["parts"]);
+
+export const AssetStillPayloadSchema = z.object({
+  type: z.literal("asset_still"),
+  videoId: z.string(),
+  renderer: z.string().default("remotion"),
+  /** The asset to draw and its signed download URL. */
+  assetId: z.string(),
+  kind: PreviewableAssetKindSchema,
+  url: SignedUrl,
+  name: z.string().optional(),
+  /** The video's style (id and version) and size: the asset is drawn as that video would draw it. */
+  style: z.object({ id: z.string(), version: z.number().int().min(1) }),
+  size: z.enum(["9:16", "16:9", "1:1"]),
+  /** Hash of the asset's content + style + size; recorded on the stills. */
+  inputHash: z.string(),
+});
+export type AssetStillPayload = z.infer<typeof AssetStillPayloadSchema>;
+
 export const JobPayloadSchema = z.discriminatedUnion("type", [
   TtsPayloadSchema,
   StillsPayloadSchema,
   RenderPayloadSchema,
+  AssetStillPayloadSchema,
 ]);
 export type JobPayload = z.infer<typeof JobPayloadSchema>;
 
@@ -153,10 +182,20 @@ export const RenderResultSchema = z.object({
   renderer: RendererRef.optional(),
 });
 
+export const AssetStillResultSchema = z.object({
+  type: z.literal("asset_still"),
+  /** The asset that was drawn. */
+  assetId: z.string(),
+  /** One `preview` asset per view ("assembled", "exploded"). */
+  stills: z.array(z.object({ view: z.string(), assetId: z.string() })).min(1),
+  renderer: RendererRef.optional(),
+});
+
 export const JobResultSchema = z.discriminatedUnion("type", [
   TtsResultSchema,
   StillsResultSchema,
   RenderResultSchema,
+  AssetStillResultSchema,
 ]);
 export type JobResult = z.infer<typeof JobResultSchema>;
 
@@ -172,6 +211,8 @@ export const WorkerCapabilitiesSchema = z.object({
       version: z.string(),
       /** Styles (ids and versions) this renderer draws. */
       styles: z.array(z.object({ id: z.string(), versions: z.array(z.number().int()) })),
+      /** Asset kinds it draws alone per style and version (asset_still jobs). */
+      assets: z.array(z.object({ id: z.string(), versions: z.array(z.number().int()), kinds: z.array(z.string()) })).optional(),
     }),
   ),
   voices: z.array(
@@ -213,6 +254,8 @@ export const CreateAssetRequestSchema = z.object({
   width: z.number().int().optional(),
   height: z.number().int().optional(),
   inputHash: z.string().optional(),
+  /** preview: which view of the asset this still shows ("assembled", "exploded"). */
+  view: z.string().optional(),
 });
 export const CreateAssetResponseSchema = z.object({ assetId: z.string(), uploadUrl: SignedUrl });
 

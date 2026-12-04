@@ -22,7 +22,7 @@ describe("config", () => {
   it("applies defaults and validates", () => {
     const c = readConfig({ STUDIO_URL: "https://s.example.com/", STUDIO_API_KEY: "k" });
     expect(c.studioUrl).toBe("https://s.example.com");
-    expect(c.jobTypes).toEqual(["tts", "stills", "render"]);
+    expect(c.jobTypes).toEqual(["tts", "stills", "render", "asset_still"]);
     expect(c.ttsUrl).toBe("http://127.0.0.1:8765");
     expect(c.ttsProvider).toBe("http");
     expect(c.cacheDir).toMatch(/shorts-studio$/);

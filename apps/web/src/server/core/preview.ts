@@ -28,7 +28,7 @@ export async function previewProps(ctx: Ctx, video: VideoRow, ttlSeconds = PREVI
   if (!state.spec) throw new InputError(`#${video.number} has no script that passes the style's schema yet, so there is nothing to preview.`);
 
   const [assets, audio] = await Promise.all([
-    Promise.all(state.images.map(async (a) => [a.id, await readUrl(ctx, a, ttlSeconds)] as const)),
+    Promise.all([...state.images, ...state.descriptionAssets].map(async (a) => [a.id, await readUrl(ctx, a, ttlSeconds)] as const)),
     Promise.all(Object.entries(state.audio).map(async ([lineId, a]) => [lineId, { url: await readUrl(ctx, { id: a.assetId }, ttlSeconds), durationMs: a.durationMs }] as const)),
   ]);
   const props: PreviewProps = { spec: state.spec, assets: Object.fromEntries(assets), audio: Object.fromEntries(audio) };
