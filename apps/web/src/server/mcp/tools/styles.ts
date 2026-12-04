@@ -5,7 +5,7 @@ import { anchorsSection, displaySection, getStyle, styleJsonSchema, type Block, 
 import { KIND_RULES, soundRecipeJsonSchema } from "@studio/assets";
 import { UPLOAD_KINDS } from "../../core/assets";
 import { styleLibrarySlice } from "../../core/library";
-import { styleDetail, styleSummary } from "../../core/styles";
+import { styleDetail, styleSummary, stylesWaitingNote } from "../../core/styles";
 import { assetLine, soundLine as librarySoundLine } from "./library";
 import { workspaceVoices } from "../../core/sound";
 import { availableStyles } from "../../core/state";
@@ -28,19 +28,21 @@ export const listStylesTool = defineTool({
   name: "list_styles",
   title: "List styles",
   description:
-    "The styles you can make a video in here: id, name, what each is for, draft or published, the sizes it draws with their length ranges, and whether it is narrated. Legacy styles are the four old formats (news, versus, listicle, explainer3d), kept until the new styles replace them. Pick one for create_video, then call get_style before writing anything.",
+    "The styles you can make a video in here: id, name, what each is for, draft or published, the sizes it draws with their length ranges, and whether it is narrated. A draft style is used only by its pilot videos, which only an owner or admin can start, until the owner publishes it. Pick one for create_video, then call get_style before writing anything.",
   input: z.object({ workspace: workspaceArg }),
   annotations: READ_ONLY,
   async run(args, session) {
     const ctx = await session.ctx(args.workspace);
     const styles = await availableStyles(ctx);
-    if (styles.length === 0) return ok("No styles are switched on in this workspace. Ask an owner or admin to switch one on in Settings.", { styles: [] });
+    const waiting = stylesWaitingNote(ctx.role);
+    if (styles.length === 0) return ok(waiting ?? "No styles are switched on in this workspace. Ask an owner or admin to switch one on in Settings.", { styles: [], waiting });
     const lines = styles.map(
       (s) =>
-        `- \`${s.id}\` v${s.version}: **${s.name}**${s.status === "draft" ? " (draft: pilots only)" : ""}${s.legacy ? " (legacy)" : ""}. ${s.description} Sizes: ${sizesLine(s)}. ${s.sound.narration ? "Narrated." : "No narration."}`,
+        `- \`${s.id}\` v${s.version}: **${s.name}**${s.status === "draft" ? " (draft: pilots only)" : ""}. ${s.description} Sizes: ${sizesLine(s)}. ${s.sound.narration ? "Narrated." : "No narration."}`,
     );
-    return ok(`${styles.length} style(s):\n${lines.join("\n")}\n\nCall get_style with an id for its style guide, blocks and fields, camera moves, sound and an example.`, {
+    return ok(`${waiting ? `${waiting}\n\n` : ""}${styles.length} style(s):\n${lines.join("\n")}\n\nCall get_style with an id for its style guide, blocks and fields, camera moves, sound and an example.`, {
       styles: styles.map(styleSummary),
+      waiting,
     });
   },
 });
@@ -61,7 +63,7 @@ export const getStyleTool = defineTool({
   description:
     "Everything needed to make a video in one style: the sizes it draws with their length ranges, its camera moves, its default voice and music and effect tags (and sound recipe), the style guide (markdown: look, pacing, script formula, every block), the blocks (scene types) with their fields, a complete valid example, and for styles that draw objects the parts kit (kinds, palette roles, limits, the asset schema and an example object for upload_asset). Read the guide and the example before writing. The script's JSON Schema (the exact contract validate_script checks) is large: ask for it with parts: [\"schema\"]. Envelope fields (specVersion, format, meta.title, frame size) and scene/line ids are optional in what you send: the server fills them in.",
   input: z.object({
-    style: z.string().describe('Style id, e.g. "news".'),
+    style: z.string().describe('Style id, e.g. "paper".'),
     version: z.number().int().positive().optional().describe("A specific version; default the latest. Use the video's styleVersion when working on an existing video."),
     parts: z
       .array(z.enum(PARTS))
@@ -77,7 +79,7 @@ export const getStyleTool = defineTool({
     if (!s) return fail(`Unknown style "${args.style}"${args.version ? ` version ${args.version}` : ""}. Call list_styles for the ids.`);
     const parts = new Set<(typeof PARTS)[number]>(args.parts?.length ? args.parts : DEFAULT_PARTS);
     const out: string[] = [
-      `# Style \`${s.id}\` v${s.version}: ${s.name}${s.status === "draft" ? " (draft)" : ""}${s.legacy ? " (legacy)" : ""}`,
+      `# Style \`${s.id}\` v${s.version}: ${s.name}${s.status === "draft" ? " (draft)" : ""}`,
       s.description,
       `Sizes: ${sizesLine(s)}. A length outside the range is an error; outside "best" a warning.`,
       `Sound: ${soundLine(s)}.`,
@@ -90,7 +92,6 @@ export const getStyleTool = defineTool({
       name: detail.name,
       description: detail.description,
       status: detail.status,
-      legacy: detail.legacy,
       sizes: detail.sizes,
       cameraMoves: detail.cameraMoves,
       sound: detail.sound,

@@ -49,7 +49,6 @@ export const paper: StyleSource<PaperSpec> = {
   description:
     "A narrated investigative explainer on charcoal paper: neutral article cards with a yellow highlighter, line art with one accent, charts on real data with source lines, extruded line-art maps and objects, word-synced captions, a calm ambient bed.",
   status: "draft",
-  legacy: false,
   sizes: (["9:16", "16:9", "1:1"] as const).map((size) => ({ size, ...PAPER_LENGTHS[size] })),
   cameraMoves: CAMERA_MOVES,
   sound: PAPER_SOUND,

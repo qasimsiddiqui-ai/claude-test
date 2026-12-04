@@ -24,7 +24,7 @@ const { createStudioServer } = await import("./server");
 const { addComment, createVideo, getVideoOrThrow } = await import("../core/pipeline");
 const { videoDetailView } = await import("../core/views");
 const { approveStop } = await import("../core/approvals");
-const { getStyle } = await import("@studio/formats");
+const { freeLine, paperScript } = await import("../core/test-styles");
 const { parseVideoRef } = await import("./refs");
 type Session = import("./session").McpSession;
 
@@ -80,7 +80,7 @@ async function connect() {
 
 describe("comments over MCP", () => {
   it("lets Claude read what people wrote and write back, tagged with a step", async () => {
-    const video = await createVideo(person, { title: "Moon base", styleId: "news" });
+    const video = await createVideo(person, { title: "Moon base", styleId: "paper" });
     await addComment(person, video.id, "Please use the ESA source for the dates.", "research");
     const { call, close } = await connect();
 
@@ -99,7 +99,7 @@ describe("comments over MCP", () => {
   });
 
   it("lists every comment in full when get_video only shows the newest", async () => {
-    const video = await createVideo(person, { title: "Moon base", styleId: "news" });
+    const video = await createVideo(person, { title: "Moon base", styleId: "paper" });
     for (let i = 1; i <= 8; i++) await addComment(person, video.id, `Note ${i}: ${"x".repeat(400)}`);
     const { call, close } = await connect();
 
@@ -119,26 +119,26 @@ describe("comments over MCP", () => {
 describe("a session continues a video mid-way", () => {
   it("saves step notes and a sound recommendation, asks for approval, and reads the answer", async () => {
     const { call, close } = await connect();
-    const created = await call("create_video", { title: "Pakistan's first astronaut", style: "news", size: "9:16" });
+    const created = await call("create_video", { title: "Gold crashed. China kept buying.", style: "paper", size: "9:16" });
     expect(created.isError).toBeFalsy();
     const video = created.structuredContent.number as number;
-    expect((await call("create_video", { title: "Wide", style: "news", size: "16:9" })).content[0]!.text).toMatch(/draws only 9:16/);
+    expect((await call("create_video", { title: "Old", style: "news", size: "9:16" })).content[0]!.text).toMatch(/not available in this workspace/);
 
     const research = await call("save_research", {
       video,
       brief: "Brief.",
-      sources: [{ fact: "Selected for Tiangong", url: "https://example.com/a" }],
+      sources: [{ fact: "Gold fell 7% in October", url: "https://example.com/a" }],
       ready: true,
-      note: { summary: "Two agencies confirm the selection.", leftOut: ["Launch date: one source only."], client: "claude.ai", model: "claude-test" },
+      note: { summary: "Two agencies confirm the drop.", leftOut: ["Poland's tonnage: one source only."], client: "claude.ai", model: "claude-test" },
     });
     expect(research.isError).toBeFalsy();
     expect((await call("move_video", { video, to: "script" })).structuredContent).toMatchObject({ moved: true, step: "script" });
 
     const saved = await call("save_script", {
       video,
-      script: getStyle("news")!.example,
+      script: paperScript(),
       sound: { music: { tags: ["pulse"], reason: "Keeps the pace." }, effects: [] },
-      note: { nextStep: "Find a licensed portrait." },
+      note: { nextStep: "Upload the price table." },
     });
     expect(saved.isError).toBeFalsy();
     expect(saved.content[0]!.text).toContain("request_approval");
@@ -151,8 +151,8 @@ describe("a session continues a video mid-way", () => {
 
     // A new session reads where things stand.
     let got = await call("get_video", { video, includeScript: false });
-    expect(got.content[0]!.text).toContain("Two agencies confirm the selection.");
-    expect(got.content[0]!.text).toContain("Launch date: one source only.");
+    expect(got.content[0]!.text).toContain("Two agencies confirm the drop.");
+    expect(got.content[0]!.text).toContain("Poland's tonnage: one source only.");
     expect(got.content[0]!.text).toContain("Music [pulse]: Keeps the pace.");
     expect(got.content[0]!.text).toMatch(/approval: requested by owner .*Check the hook/);
     const steps = got.structuredContent.steps as { step: string; approval: { requested: boolean; valid: boolean } | null; note: { client: string | null } | null }[];
@@ -166,20 +166,20 @@ describe("a session continues a video mid-way", () => {
     expect(got.structuredContent.video).toMatchObject({ step: "assets" });
 
     // Changing the script after the stop was approved reopens it, and save_script says so.
-    const changed = JSON.parse(JSON.stringify(getStyle("news")!.example));
-    changed.scenes[0].lines[0].text = `${changed.scenes[0].lines[0].text} Again.`;
+    const changed = paperScript();
+    freeLine(changed).text = `${freeLine(changed).text} Again.`;
     const resaved = await call("save_script", { video, script: changed });
     expect(resaved.structuredContent).toMatchObject({ saved: true, approvalsReopened: ["script"] });
     expect(resaved.content[0]!.text).toMatch(/Script stop was approved for the previous script/);
-    await call("save_script", { video, script: getStyle("news")!.example });
+    await call("save_script", { video, script: paperScript() });
 
     // Caption and hashtags for the Final step.
-    const fin = await call("update_final", { video, caption: "Pakistan's first astronaut trains for Tiangong.", hashtags: "#space #pakistan" });
-    expect(fin.structuredContent).toMatchObject({ caption: "Pakistan's first astronaut trains for Tiangong.", hashtags: "#space #pakistan" });
+    const fin = await call("update_final", { video, caption: "Gold fell 7%. China kept buying.", hashtags: "#gold #economy" });
+    expect(fin.structuredContent).toMatchObject({ caption: "Gold fell 7%. China kept buying.", hashtags: "#gold #economy" });
     expect((await call("update_final", { video })).isError).toBe(true);
-    expect((await call("get_video", { video, includeScript: false })).structuredContent.video).toMatchObject({ hashtags: "#space #pakistan" });
+    expect((await call("get_video", { video, includeScript: false })).structuredContent.video).toMatchObject({ hashtags: "#gold #economy" });
 
-    const note = await call("save_step_note", { video, step: "assets", summary: "Portrait from the agency press kit.", decisions: ["Duotone: the photo is low resolution."] });
+    const note = await call("save_step_note", { video, step: "assets", summary: "Price table from the LBMA averages.", decisions: ["Monthly averages: the daily series is too noisy for a short."] });
     expect(note.isError).toBeFalsy();
     const listed = await call("list_step_notes", { video });
     expect((listed.structuredContent.notes as unknown[]).length).toBe(3);

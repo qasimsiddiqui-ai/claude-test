@@ -13,6 +13,14 @@ function err(code: string, message: string): Issue {
   return { severity: "error", code, message };
 }
 
+/** Shown wherever a video's style is gone (a removed style, such as the four old formats): on the board, the video page and get_video. */
+export const STYLE_GONE_LABEL = "Style no longer available";
+
+/** Why a video whose style was removed is stuck: it can be read, sent back and archived, never moved on or rendered. */
+export function styleGoneMessage(video: { styleId: string; styleVersion: number }): string {
+  return `${STYLE_GONE_LABEL}: "${video.styleId}" v${video.styleVersion} was removed from the studio, so this video cannot move on, voice or render. It can still be read, sent back and archived.`;
+}
+
 /** Seconds a final render may run past its style's length range (encoder padding, end hold rounding). */
 const LENGTH_SLACK_SECONDS = 1.5;
 
@@ -28,13 +36,13 @@ export function isSkipped(step: Step, s: VideoState): boolean {
 
 /** What must be true for a video to leave `step` going forward. A skipped step always passes. */
 export function checkStepExit(step: Step, s: VideoState): StepCheck {
+  if (!s.style) return { step, ok: false, skipped: false, issues: [err("style.gone", styleGoneMessage(s.video))] };
   if (isSkipped(step, s)) return { step, ok: true, skipped: true, issues: [] };
   const issues: Issue[] = [];
   switch (step) {
     case "idea":
       if (!s.video.title.trim()) issues.push(err("idea.title", "Give the video a title."));
-      if (!s.style) issues.push(err("idea.style", `Style ${s.video.styleId} v${s.video.styleVersion} is not installed.`));
-      else if (!s.styleEnabled) {
+      if (!s.styleEnabled) {
         issues.push(
           err(
             "idea.style_off",
@@ -45,7 +53,7 @@ export function checkStepExit(step: Step, s: VideoState): StepCheck {
         );
       }
       if (!s.size) issues.push(err("idea.size", `"${s.video.size}" is not a size. Sizes: ${Object.keys(SIZE_DIMENSIONS).join(", ")}.`));
-      else if (s.style && !styleSize(s.style, s.size)) issues.push(err("idea.size", `${s.style.name} draws only ${sizeList(s.style)}, not ${s.size}.`));
+      else if (!styleSize(s.style, s.size)) issues.push(err("idea.size", `${s.style.name} draws only ${sizeList(s.style)}, not ${s.size}.`));
       if (!(LANGUAGES as readonly string[]).includes(s.video.language)) issues.push(err("idea.language", `Narration is English only for now ("en"), not "${s.video.language}".`));
       break;
     case "research":

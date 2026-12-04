@@ -32,7 +32,7 @@ Usage: npm run studio -- <video> [options]        <video>: its number (8 or "#8"
 
 Options:
   --force          Push even when the script changed in the app since it was pulled (overwrites that change)
-  --allow-errors   Save edits that break the format's rules as a draft (schema errors are always refused)
+  --allow-errors   Save edits that break the style's rules as a draft (schema errors are always refused)
   --resume         Reopen the last session's unpushed edit instead of the app's version, and push it
   --port <n>       Studio port (default: the first free one from 3100)
   --no-open        Do not open a browser
@@ -154,7 +154,7 @@ async function writeSession(p: SessionPaths, preview: PreviewData, spec: unknown
 function writeRoot(p: SessionPaths, preview: PreviewData, spec: unknown) {
   const v = preview.video;
   const sessionModule = path.relative(p.src, SESSION_MODULE).split(path.sep).join("/");
-  return writeFile(p.root, renderRoot({ videoNumber: v.number, title: v.title, formatId: v.format, formatVersion: v.formatVersion, sessionModule, spec }));
+  return writeFile(p.root, renderRoot({ videoNumber: v.number, title: v.title, styleId: v.style, styleVersion: v.styleVersion, sessionModule, spec }));
 }
 
 // Studio process ------------------------------------------------------------------
@@ -295,7 +295,7 @@ async function main(): Promise<number> {
   const spec = preview.props.spec;
   const lines = scriptLines(spec).length;
   const clips = Object.keys(preview.props.audio).length;
-  say(`${green("✓")} ${bold(`#${v.number} ${v.title}`)} ${dim(`(${v.format} v${v.formatVersion})`)}`);
+  say(`${green("✓")} ${bold(`#${v.number} ${v.title}`)} ${dim(`(${v.style} v${v.styleVersion}, ${v.size})`)}`);
   say(`  ${plural(spec.scenes.length, "scene")}, ${plural(lines, "line")} · ${plural(preview.images.length, "image")} · ${preview.silent ? "silent video" : `${clips}/${lines} voice clips`}`);
   if (!preview.silent && preview.linesWithoutClip.length) say(yellow(`  ${plural(preview.linesWithoutClip.length, "line")} without an up-to-date clip play silent, timed by reading pace: ${preview.linesWithoutClip.join(", ")}`));
   if (preview.missingImages.length) say(yellow(`  Not uploaded yet (shown blank): ${preview.missingImages.join(", ")}`));
@@ -425,7 +425,7 @@ async function main(): Promise<number> {
     const r = await pushLocal(opts);
     if (r === "error") say(yellow('    Your edit is kept; it is pushed with your next save, when you type "push", or when you quit.'));
     else if (r?.kind === "rejected") {
-      const draft = args.values["allow-errors"] || undraftable(r.issues) ? "" : " (or restart with --allow-errors to keep a draft that breaks the format's rules)";
+      const draft = args.values["allow-errors"] || undraftable(r.issues) ? "" : " (or restart with --allow-errors to keep a draft that breaks the style's rules)";
       say(yellow(`    Your edit is kept in Studio. Fix the fields and save again${draft}.`));
     } else if (r?.kind === "conflict") {
       say(

@@ -1,9 +1,5 @@
 /** Style ids and versions the compositions can draw. Plain module: imported by the Node adapter too. */
-export const SUPPORTED_FORMATS: { id: string; versions: number[] }[] = [
-  { id: "news", versions: [1] },
-  { id: "versus", versions: [1] },
-  { id: "listicle", versions: [1] },
-  { id: "explainer3d", versions: [1] },
+export const SUPPORTED_STYLES: { id: string; versions: number[] }[] = [
   { id: "pixel-machine", versions: [1] },
   { id: "paper", versions: [1] },
 ];
@@ -28,7 +24,6 @@ export const ASSET_VIEWS: Record<string, { frame: number; view: string }[]> = {
   data: [{ frame: 0, view: "chart" }],
   image: [{ frame: 0, view: "frame" }],
 };
-
 
 /** Composition id of the asset still (frame 0 assembled, frame 1 exploded; an SVG, a data table or an image on frame 0). */
 export const ASSET_COMPOSITION_ID = "AssetPreview";

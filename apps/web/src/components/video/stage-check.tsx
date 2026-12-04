@@ -124,7 +124,7 @@ function StepState({ step, hide }: { step: Step; hide?: (code: string) => boolea
     } else if (next) {
       detail = <span className="text-muted-foreground">Everything {STEP_LABELS[step]} needs is in place.</span>;
       action = (
-        <Button size="sm" onClick={() => void move.moveNext()} disabled={move.moving || archived} className="ml-auto">
+        <Button size="sm" onClick={() => void move.moveNext()} disabled={move.moving || archived || Boolean(data.styleGone)} className="ml-auto">
           {move.moving ? <Spinner data-icon="inline-start" /> : null}
           Move to {STEP_LABELS[next]}
           {move.moving ? null : <ArrowRightIcon data-icon="inline-end" />}

@@ -28,6 +28,7 @@ import { isOnline } from "./online";
 import { reachFinalIfRendered } from "./pipeline";
 import { resolveVoice, type SoundPlan } from "./sound";
 import { MIN_TRANSCRIPT_SCORE, RENDERER_ID, isUploadedKind, loadVideoState } from "./state";
+import { styleGoneMessage } from "./steps";
 import { getStyle } from "@studio/formats";
 
 export { isOnline, ONLINE_WINDOW_MS } from "./online";
@@ -45,6 +46,7 @@ const JOB_OUTPUT_KIND: Record<JobType, "audio" | "still" | "render" | "preview">
 export async function queueJob(ctx: Ctx, videoId: string, type: JobType, params: QueueParams) {
   const r = await changeVideo<{ job: JobRow | null; message: string }>(ctx, videoId, async (state) => {
     const video = state.video;
+    if (!state.style) throw new InputError(styleGoneMessage(video));
     if (!state.spec) throw new InputError("The video has no valid script yet.");
     const errors = state.specIssues.filter((i) => i.severity === "error");
     if (errors.length) throw new InputError(`Fix the script first: ${errors[0]!.message}`);

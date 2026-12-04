@@ -2,6 +2,7 @@
 
 import { STEPS, STEP_LABELS, STOPS, isStop, type Step, type Stop } from "@studio/contracts";
 import type { JobRow, VideoRow } from "@studio/db";
+import { getStyle } from "@studio/formats";
 import { buildTimeline, clipTimelineOptions, estimateDurationSeconds } from "@studio/video-spec";
 import { normaliseRole, type Ctx } from "../context";
 import { background } from "../env";
@@ -17,7 +18,7 @@ import { latestPerStep, listStepNotes } from "./notes";
 import { workspaceVoices } from "./sound";
 import { styleSummary } from "./styles";
 import { availableStyles, loadVideoState, type ApprovalState } from "./state";
-import { checkStepExit, isSkipped } from "./steps";
+import { checkStepExit, isSkipped, styleGoneMessage } from "./steps";
 
 export type BoardCard = {
   id: string;
@@ -31,6 +32,8 @@ export type BoardCard = {
   stepStatus: string;
   /** At Script or Preview, waiting for an owner or admin. */
   waitingAtStop: boolean;
+  /** Its style was removed from the studio: it can be read and archived, never moved on or rendered. */
+  styleGone: boolean;
   position: number;
   assigneeId: string | null;
   thumbnailUrl: string | null;
@@ -85,6 +88,7 @@ export async function boardView(ctx: Ctx) {
         step: v.step as Step,
         stepStatus: v.stepStatus,
         waitingAtStop: isStop(v.step) && v.stepStatus === "needs_review",
+        styleGone: !getStyle(v.styleId, v.styleVersion),
         position: v.position,
         assigneeId: v.assigneeId,
         thumbnailUrl: await thumb(ctx, v),
@@ -188,6 +192,8 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
       stepEnteredAt: video.stepEnteredAt.toISOString(),
     },
     style: state.style ? { ...styleSummary(state.style), cameraMoves: state.style.cameraMoves, sound: state.style.sound } : null,
+    /** Set when the video's style was removed from the studio: why it can be read and archived but not moved on or rendered. */
+    styleGone: state.style ? null : styleGoneMessage(video),
     specIssues: state.specIssues,
     estimatedSeconds: state.spec ? estimateDurationSeconds(state.spec, timing) : null,
     timeline: timeline ? { fps: timeline.fps, totalFrames: timeline.totalFrames, scenes: timeline.scenes.map((s) => ({ sceneId: s.sceneId, type: s.type, startFrame: s.startFrame, endFrame: s.endFrame })) } : null,

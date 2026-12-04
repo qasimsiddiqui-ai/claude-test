@@ -1,6 +1,5 @@
 // Registry of styles (docs/GLOSSARY.md: the reusable visual and audio language
-// of a video). Runtime-light: safe for Cloudflare Workers. The package is still
-// named "formats" until milestone 5 renames it.
+// of a video). Runtime-light: safe for Cloudflare Workers.
 
 import { z } from "zod";
 import {
@@ -17,28 +16,19 @@ import {
   type VideoSpec,
 } from "@studio/video-spec";
 import { blocksFromJsonSchema } from "./blocks";
-import { explainer3d } from "./explainer3d";
-import { listicle } from "./listicle";
-import { news } from "./news";
 import { paper } from "./paper";
 import { pixelMachine } from "./pixel-machine";
 import type { AnyStyleSource, StyleDefinition, StyleSize } from "./types";
-import { versus } from "./versus";
 
 export type { AssetIssue, Block, BlockField, CameraMove, LengthRange, StyleAssetKind, StyleDefinition, StyleSize, StyleSound, StyleSource, StyleStatus } from "./types";
 export { blocksFromJsonSchema } from "./blocks";
-export * as newsStyle from "./news";
-export * as versusStyle from "./versus";
-export * as listicleStyle from "./listicle";
-export * as explainer3dStyle from "./explainer3d";
 export * as pixelMachineStyle from "./pixel-machine";
 export * as paperStyle from "./paper";
-export { migrateLegacyContent, defaultImageMap, isLegacyContent, type MigrateOptions } from "./legacy/migrate";
-export { AnchorSchema, AssetRefSchema, ImageSchema, sceneStartField, type Image } from "./shared/schema";
+export { AnchorSchema, AssetRefSchema, sceneStartField } from "./shared/schema";
 export { anchorsSection, displaySection } from "./shared/guide";
 
 /** Every style version. Add a new style or version here (and only here). */
-const SOURCES: AnyStyleSource[] = [news, versus, listicle, explainer3d, pixelMachine, paper];
+const SOURCES: AnyStyleSource[] = [pixelMachine, paper];
 
 const defined = new Map<AnyStyleSource, StyleDefinition>();
 /** The full definition, with blocks read from the schema (built once, on first use). */

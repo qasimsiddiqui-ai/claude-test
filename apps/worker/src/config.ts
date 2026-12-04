@@ -21,7 +21,7 @@ export type WorkerConfig = {
   /** Passed to the renderer; undefined lets it pick. */
   renderConcurrency?: number;
   chromiumLibPath?: string;
-  /** Chromium's OpenGL backend for WebGL (3D formats); undefined lets the renderer pick ("angle"). */
+  /** Chromium's OpenGL backend for WebGL (3D styles); undefined lets the renderer pick ("angle"). */
   chromiumGl?: ChromiumGl;
   logLevel: LogLevel;
   /** Seconds to let the current job finish after SIGINT/SIGTERM before failing it as retryable. */

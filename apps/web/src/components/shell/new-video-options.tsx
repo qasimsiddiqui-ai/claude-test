@@ -6,7 +6,7 @@
 import { createContext, useContext } from "react";
 import type { NewVideoOptions } from "./types";
 
-const OptionsCtx = createContext<NewVideoOptions>({ styles: [], languages: ["en"] });
+const OptionsCtx = createContext<NewVideoOptions>({ styles: [], languages: ["en"], notice: null });
 
 export function NewVideoOptionsProvider({ value, children }: { value: NewVideoOptions; children: React.ReactNode }) {
   return <OptionsCtx.Provider value={value}>{children}</OptionsCtx.Provider>;

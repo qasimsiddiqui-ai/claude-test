@@ -85,7 +85,7 @@ describe("the Library over MCP", () => {
     const listed = await listLibraryTool.run({ section: "assets", style: "pixel-machine" }, session());
     expect(text(listed)).toContain(libRef);
     expect(text(listed)).toMatch(/RSA padlock\*\* · parts · style pixel-machine v1 · lock/);
-    expect(text(await listLibraryTool.run({ section: "assets", style: "news" }, session()))).toMatch(/None match/);
+    expect(text(await listLibraryTool.run({ section: "assets", style: "paper" }, session()))).toMatch(/None match/);
 
     const b = await createVideo(ctx, { title: "Engine", styleId: "pixel-machine", size: "16:9" });
     const used = await useLibraryItemTool.run({ video: b.number, item: libRef }, session());

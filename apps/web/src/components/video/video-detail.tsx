@@ -170,9 +170,16 @@ function StageMark({ state, n, changed, skipped }: { state: "done" | "current" |
 }
 
 function Banners() {
-  const { fetchError, archived } = useVideo();
+  const { data, fetchError, archived } = useVideo();
   return (
     <>
+      {data.styleGone ? (
+        <Alert>
+          <AlertTriangleIcon />
+          <AlertTitle>Style no longer available</AlertTitle>
+          <AlertDescription>{data.styleGone}</AlertDescription>
+        </Alert>
+      ) : null}
       {fetchError ? (
         <Alert variant="destructive">
           <CircleAlertIcon />

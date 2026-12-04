@@ -6,13 +6,13 @@ import { getStyle } from "@studio/formats";
 import { describe, expect, it } from "vitest";
 import { compositionIdFor, readSpecFromRoot, renderRoot, sessionMedia } from "./session-files";
 
-const example = () => structuredClone(getStyle("listicle")!.example) as unknown as {
+const example = () => structuredClone(getStyle("paper")!.example) as unknown as {
   meta: { title: string };
-  scenes: { type: string; title?: string; image?: { src: string; treatment?: string }; lines: { id: string; text: string }[] }[];
+  scenes: { type: string; title?: string; camera?: { move: string }; lines: { id: string; text: string }[] }[];
 };
 
 const root = (spec: unknown) =>
-  renderRoot({ videoNumber: 8, title: 'Top 3 "space" stations\nsecond line', formatId: "listicle", formatVersion: 1, sessionModule: "../../src/session", spec });
+  renderRoot({ videoNumber: 8, title: 'Gold "crashed"\nsecond line', styleId: "paper", styleVersion: 1, sessionModule: "../../src/session", spec });
 
 /** What Studio's server does with a save from the props panel. */
 function studioSave(content: string, defaultProps: Record<string, unknown>, enumPaths: (string | number)[][] = []) {
@@ -41,11 +41,12 @@ describe("session Root.tsx", { timeout: 30_000 }, () => {
   it("reads the spec after Studio saved an edit from its props panel", () => {
     const spec = example();
     const edited = example();
-    edited.scenes[1]!.title = "Tiangong — *China's* station";
-    edited.scenes[1]!.lines[0]!.text = 'Line with "quotes", a non-breaking space and a \\ backslash';
-    const itemWithImage = edited.scenes.findIndex((s) => s.image);
-    edited.scenes[itemWithImage]!.image!.treatment = "duotone";
-    const saved = studioSave(root(spec), { spec: edited }, [["spec", "scenes", "[]", "image", "treatment"]]);
+    const title = edited.scenes.findIndex((s) => s.type === "title");
+    edited.scenes[title]!.title = "Gold — *China's* buying";
+    edited.scenes[title]!.lines[0]!.text = 'Line with "quotes", a non-breaking space and a \\ backslash';
+    const moving = edited.scenes.findIndex((s) => s.camera);
+    edited.scenes[moving]!.camera!.move = "pull";
+    const saved = studioSave(root(spec), { spec: edited }, [["spec", "scenes", "[]", "camera", "move"]]);
     expect(saved).not.toBe(root(spec));
     expect(saved).toContain("as const");
     expect(readSpecFromRoot(saved, 8)).toEqual(edited);

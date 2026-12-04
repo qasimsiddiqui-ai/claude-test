@@ -76,7 +76,7 @@ failures list every issue with its path (`scenes[2].lines[0].text`).
 | `create_video` | New video in Idea (title, style, size, language `en`, angle) |
 | `update_idea` | Title, angle, style, size (style and size only before a script exists) |
 | `update_final` | Caption and hashtags shown with the final MP4 |
-| `list_styles` | Styles available here: draft or published, legacy, sizes with length ranges, narrated or not |
+| `list_styles` | Styles available here: draft or published, sizes with length ranges, narrated or not; says so while no style is published |
 | `get_style` | Sizes and length ranges, camera moves, default voice and music/effect tags, style guide, blocks with their fields, JSON Schema and a complete example |
 | `list_voices` | Voices this workspace's workers report, online first |
 | `save_research` | Brief (markdown) + sources `[{fact, url, title?, publisher?, publishedAt?}]` + `ready` + optional `note` (the Research step note) |

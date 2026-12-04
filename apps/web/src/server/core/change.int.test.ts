@@ -5,9 +5,9 @@
 // finishing, a voice change), and checks after each one.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getStyle, imageRefs } from "@studio/formats";
 import type { Ctx } from "../context";
 import { addImages, registerWorker, runNextJob, setupStudio } from "./test-kit";
+import { paperAssets, paperScript } from "./test-styles";
 
 vi.mock("server-only", () => ({}));
 vi.mock("../env", async () => (await import("./test-kit")).envMock);
@@ -38,25 +38,26 @@ async function expectInSync(videoId: string, after: string) {
 
 describe("stored step status", () => {
   it("equals the status computed from fresh state after every command", async () => {
-    const news = getStyle("news")!;
-    const v = await pipeline.createVideo(ctx, { title: "N", styleId: "news" });
+    const script = paperScript();
+    const assets = paperAssets();
+    const v = await pipeline.createVideo(ctx, { title: "N", styleId: "paper" });
     const id = v.id;
     const commands: [string, () => Promise<unknown>][] = [
-      ["updateIdea", () => pipeline.updateIdea(ctx, id, { title: "Pakistan's first astronaut", angle: "First in orbit" })],
+      ["updateIdea", () => pipeline.updateIdea(ctx, id, { title: "Gold crashed. China kept buying.", angle: "Why central banks buy a falling asset" })],
       ["move to research", () => pipeline.moveVideo(ctx, id, "research")],
       ["saveResearch (not ready)", () => pipeline.saveResearch(claude, id, { brief: "b", sources: [{ fact: "f", url: "https://example.com" }] })],
       ["saveResearch (ready)", () => pipeline.saveResearch(claude, id, { brief: "b", sources: [{ fact: "f", url: "https://example.com" }], ready: true })],
       ["move to script", () => pipeline.moveVideo(ctx, id, "script")],
-      ["saveScript", () => pipeline.saveScript(claude, id, news.example)],
+      ["saveScript", () => pipeline.saveScript(claude, id, script)],
       ["saveStepNote", () => notes.saveStepNote(claude, id, { step: "script", summary: "s" })],
       ["setSound", () => pipeline.setSound(ctx, id, { music: { reason: "fits the pace" } })],
       ["requestApproval", () => approvals.requestApproval(claude, id)],
       ["requestChanges", () => approvals.requestChanges(ctx, id, { stop: "script", note: "shorter" })],
       ["requestApproval again", () => approvals.requestApproval(claude, id)],
       ["approveStop script", () => approvals.approveStop(ctx, id, { stop: "script" })],
-      ["an upload finishing (blob PUT)", () => addImages(ctx, id, imageRefs(news.example).slice(0, 1))],
-      ["the other uploads", () => addImages(ctx, id, imageRefs(news.example).slice(1))],
-      ["updateImageProvenance", () => media.updateImageProvenance(ctx, id, imageRefs(news.example)[0]!, { license: "CC0", author: "B" })],
+      ["an upload finishing (blob PUT)", () => addImages(ctx, id, assets.slice(0, 1))],
+      ["the other uploads", () => addImages(ctx, id, assets.slice(1))],
+      ["updateImageProvenance", () => media.updateImageProvenance(ctx, id, assets[0]!, { license: "CC0", author: "B" })],
       ["move to voice (queues tts)", () => pipeline.moveVideo(ctx, id, "voice")],
       ["cancelJob", async () => {
         const [job] = await ctx.repo.jobs.activeForVideo(id, "tts");
@@ -88,7 +89,7 @@ describe("stored step status", () => {
       ["final render done (reaches Final)", async () => runNextJob(ctx, await registerWorker(ctx))],
       ["updateFinal", () => pipeline.updateFinal(ctx, id, { caption: "c", hashtags: "#a" })],
       ["send back to script", () => pipeline.moveVideo(ctx, id, "script")],
-      ["edit the script upstream", () => pipeline.saveScript(ctx, id, { ...structuredClone(news.example), meta: { ...news.example.meta, title: "Edited" } })],
+      ["edit the script upstream", () => pipeline.saveScript(ctx, id, { ...script, meta: { ...script.meta, title: "Edited" } })],
       ["archive", () => pipeline.archiveVideo(ctx, id)],
     ];
     for (const [label, run] of commands) {

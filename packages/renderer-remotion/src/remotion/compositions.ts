@@ -5,7 +5,7 @@
 import { buildTimeline } from "@studio/video-spec";
 import { audioTimeline, type ShortProps } from "./props";
 
-export { Short, SUPPORTED_FORMATS } from "./Short";
+export { Short, SUPPORTED_STYLES } from "./Short";
 export { audioTimeline, lineDurations, type ShortProps } from "./props";
 
 /** Size, frame rate and length of a video, from its spec and clip lengths. */

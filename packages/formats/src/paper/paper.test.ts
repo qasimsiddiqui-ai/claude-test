@@ -22,7 +22,6 @@ describe("the Paper style", () => {
 
   it("is a draft with three sizes, word anchors and Kokoro am_michael", () => {
     expect(style.status).toBe("draft");
-    expect(style.legacy).toBe(false);
     expect(style.wordAnchors).toBe(true);
     expect(style.sizes.map((s) => s.size)).toEqual(["9:16", "16:9", "1:1"]);
     expect(style.sizes.find((s) => s.size === "16:9")!.lengthSeconds.max).toBeGreaterThan(style.sizes[0]!.lengthSeconds.max);

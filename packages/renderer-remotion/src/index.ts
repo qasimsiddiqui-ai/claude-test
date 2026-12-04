@@ -39,7 +39,7 @@ import {
 } from "@studio/video-spec";
 import { checkLayout } from "./check";
 import { COMPOSITION_ID_CONST } from "./composition-id";
-import { ASSET_COMPOSITION_ID, ASSET_PREVIEWS, ASSET_VIEWS, SUPPORTED_FORMATS } from "./remotion/supported";
+import { ASSET_COMPOSITION_ID, ASSET_PREVIEWS, ASSET_VIEWS, SUPPORTED_STYLES } from "./remotion/supported";
 import { encodeWav, generatesSoundtrack, mixNarration, mixPaper, mixSoundtrack, narratedSoundtrack, SAMPLE_RATE, type ChosenSound, type Stereo } from "./sound";
 import type { DataTable } from "@studio/assets";
 
@@ -225,7 +225,7 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
       throw new Error(`Spec is not valid for ${input.spec?.format?.id} v${input.spec?.format?.version}:\n${msg}`);
     }
     const spec = v.spec;
-    const unsupported = checkLayout(spec).find((i) => i.code === "renderer.unsupported_format");
+    const unsupported = checkLayout(spec).find((i) => i.code === "renderer.unsupported_style");
     if (unsupported) throw new Error(unsupported.message);
     const missing = assetRefs({ meta: spec.meta, scenes: spec.scenes }).filter((id) => !input.assets[id]);
     if (missing.length) throw new Error(`Missing asset URLs for: ${missing.join(", ")}`);
@@ -253,7 +253,7 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
 
     styles(): RendererStyleSupport[] {
       const known = listAllStyleVersions();
-      return SUPPORTED_FORMATS.map((f) => ({ id: f.id, versions: f.versions.filter((v) => known.find((k) => k.id === f.id)?.versions.includes(v)) })).filter(
+      return SUPPORTED_STYLES.map((f) => ({ id: f.id, versions: f.versions.filter((v) => known.find((k) => k.id === f.id)?.versions.includes(v)) })).filter(
         (f) => f.versions.length > 0,
       );
     },

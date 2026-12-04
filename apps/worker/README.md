@@ -53,9 +53,9 @@ Without `fonts-noto-color-emoji`, emoji in a script render as empty boxes.
 
 If you cannot install the libraries system-wide (no sudo), unpack them into a folder and point `CHROMIUM_LIB_PATH` at it. The worker prepends it to `LD_LIBRARY_PATH` before it starts Chrome.
 
-### WebGL for the 3D format (`CHROMIUM_GL`)
+### WebGL for 3D scenes (`CHROMIUM_GL`)
 
-The 3D explainer format (`explainer3d`) draws its scenes with WebGL in Remotion's headless Chrome. `CHROMIUM_GL` picks Chrome's OpenGL backend:
+Pixel Machine (every scene) and Paper (maps and object stacks) draw with WebGL (three.js) in Remotion's headless Chrome. `CHROMIUM_GL` picks Chrome's OpenGL backend:
 
 | Value | Use it on |
 | --- | --- |
@@ -64,7 +64,7 @@ The 3D explainer format (`explainer3d`) draws its scenes with WebGL in Remotion'
 | `egl`, `angle-egl`, `vulkan` | Linux GPU machines where `angle` fails (try `angle-egl`, then `egl`). |
 | `swiftshader` | Older software path; prefer `swangle`. |
 
-The worker hands the value to the renderer as `STUDIO_CHROMIUM_GL`. The other formats are 2D and render with any backend. To check a backend, render the example's stills: `npx tsx packages/renderer-remotion/scripts/render-example.ts explainer3d --gl angle --frames 40` and look at the PNG in `packages/renderer-remotion/out/explainer3d/`. If WebGL cannot start, the render fails with `THREE.WebGLRenderer: Error creating WebGL context` (that is what `angle` does on a machine without a GPU).
+The worker hands the value to the renderer as `STUDIO_CHROMIUM_GL`. To check a backend, render the example's stills: `npx tsx packages/renderer-remotion/scripts/render-example.ts pixel-machine --gl angle --frames 40` and look at the PNG in `packages/renderer-remotion/out/pixel-machine/`. If WebGL cannot start, the render fails with `THREE.WebGLRenderer: Error creating WebGL context` (that is what `angle` does on a machine without a GPU).
 
 ### Windows
 
@@ -190,8 +190,8 @@ npm run studio -- 8           # the video's number (or "#8", or its vid_ id); sa
 
 1. **Pull.** It reads the video through the MCP tool `get_preview_props` (the spec, plus signed links to every image of the video and each line's up-to-date clip), downloads the files into the worker's cache (`CACHE_DIR`, default `~/.cache/shorts-studio`) and writes a small Remotion project in `apps/worker/.studio-sessions/<number>/` (git-ignored).
 2. **Studio.** It starts Remotion Studio on that project (port 3100 or the next free one) and opens the browser. The first start bundles the compositions, which takes a minute.
-3. **Edit.** Select the composition and use the **Default Props** panel on the right. It is a form generated from the format's schema: scene and line text, titles, details, facts, `image.src` (any `asset:` id the command lists when it starts), focus, zoom, theme colours. Studio saves a field when it loses focus. Lines without an up-to-date clip play silent, timed by reading pace; new images and new voice clips still come from the app.
-4. **Push.** Each save is sent to the app with `save_script`, so it is validated against the format and shows in the activity log under your name. The terminal shows what changed, or why the app refused it.
+3. **Edit.** Select the composition and use the **Default Props** panel on the right. It is a form generated from the style's schema: scene and line text, titles, figures, camera moves, asset references (any `asset:` id the command lists when it starts). Studio saves a field when it loses focus. Lines without an up-to-date clip play silent, timed by reading pace; new images and new voice clips still come from the app.
+4. **Push.** Each save is sent to the app with `save_script`, so it is validated against the style and shows in the activity log under your name. The terminal shows what changed, or why the app refused it.
 
 ```
 10:36:21 PM ✓ Saved → pushed to the app as #8 (1 change)
@@ -199,7 +199,7 @@ npm run studio -- 8           # the video's number (or "#8", or its vid_ id); sa
     Saved the script on #8 (0 error(s), 0 warning(s)). …
 ```
 
-- **Refused by the app** (for example a title over its length limit): the edit stays in Studio and nothing is saved. Fix the field and save again. `--allow-errors` saves a draft that breaks the format's rules, as the app's editor can; schema errors are always refused.
+- **Refused by the app** (for example a title over its length limit): the edit stays in Studio and nothing is saved. Fix the field and save again. `--allow-errors` saves a draft that breaks the style's rules, as the app's editor can; schema errors are always refused.
 - **Changed in the app meanwhile** (someone else saved the script after you pulled): the push is refused and the terminal lists what changed there. Type `force` and Enter to overwrite it with your version, or press Ctrl+C and start again from the app's version. `--force` overwrites without asking for the whole session.
 - **Ctrl+C** pushes the last saved edit, then stops Studio. An edit that could not be pushed is written to `unpushed-<time>.json` in the session folder; `npm run studio -- 8 --resume` reopens it (add `--force` to overwrite a newer app version). Nothing you saved in Studio is dropped silently.
 - Other options: `--port <n>`, `--no-open`, `--verbose` (Studio's own log), `--env-file <path>`. `npm run studio -- --help` lists them.
@@ -220,7 +220,7 @@ Remotion is free for individuals and for companies of up to three people; larger
 | `voice provider "chatterbox" is not available on this worker` | The app asked for a different engine than the server runs. Change `TTS_ENGINE`, or the voice in the app. |
 | `renderer failed to load` | Remotion is missing or broken. Run `npm install` at the root. The worker keeps doing `tts` only. |
 | Render fails with `error while loading shared libraries` | Chrome's system libraries are missing. Install them (see above) or set `CHROMIUM_LIB_PATH`. |
-| `explainer3d` render fails with `Error creating WebGL context` | WebGL did not start in headless Chrome. On a PC without a GPU set `CHROMIUM_GL=swangle`; with a GPU try `angle-egl` or `egl` (see above). |
+| A Pixel Machine or Paper render fails with `Error creating WebGL context` | WebGL did not start in headless Chrome. On a PC without a GPU set `CHROMIUM_GL=swangle`; with a GPU try `angle-egl` or `egl` (see above). |
 | Renders still look like the old style code | The renderer bundles the compositions once per worker process (the first render or still). After changing style or renderer code, restart the worker; make sure the old process is gone (`pgrep -af src/main.ts`), or it keeps claiming jobs with the old bundle. |
 | `spawn ffmpeg ENOENT` | Install ffmpeg or set `FFMPEG_PATH` / `FFPROBE_PATH`. |
 | Disk filling up | Downloads accumulate in `CACHE_DIR/files`. Deleting that folder is safe while the worker is stopped. |

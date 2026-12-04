@@ -1,6 +1,6 @@
-// The format-independent part of every video. A format (see @studio/formats)
-// adds its own scene types and fields on top of this envelope; everything that
-// works across formats (timing, subtitles, voice, checks, the board, MCP) only
+// The style-independent part of every video. A style (see @studio/formats)
+// adds its own blocks and fields on top of this envelope; everything that
+// works across styles (timing, subtitles, voice, checks, the board, MCP) only
 // relies on what is declared here.
 
 import { z } from "zod";
@@ -78,18 +78,25 @@ export const MetaBaseSchema = z.object({
 });
 
 /**
- * The style a spec is written for. The key is still `format` (milestone 1 kept
- * the stored specs as they are); the value is the video's style id and version.
+ * The style a spec is written for: the video's style id and version.
+ *
+ * `spec.format` is a historical name. Styles were called "formats" until
+ * milestone 1; the key stayed because it is in every stored spec (D1
+ * `videos.spec`) and in the wire protocol (job payloads, @studio/contracts).
+ * Renaming it would need a migration of stored specs and a protocol bump, so
+ * it stays `format` while everything else says "style". This is the one place
+ * that records why.
  */
-export const FormatRefSchema = z.object({
+export const StyleRefSchema = z.object({
   id: z.string().min(1),
   version: z.number().int().min(1),
 });
 
-/** Envelope every spec satisfies. Format schemas extend meta and scenes. */
+/** Envelope every spec satisfies. Style schemas extend meta and scenes. */
 export const EnvelopeSchema = z.object({
   specVersion: z.literal(SPEC_VERSION),
-  format: FormatRefSchema,
+  /** The style (historical key name: see StyleRefSchema). */
+  format: StyleRefSchema,
   meta: MetaBaseSchema.loose(),
   scenes: z.array(SceneBaseSchema.loose()).min(1),
 });

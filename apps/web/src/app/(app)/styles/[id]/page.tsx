@@ -59,14 +59,9 @@ export default async function StylePage({ params }: Props) {
               <span className="font-mono text-sm text-muted-foreground">
                 {s.id} v{s.version}
               </span>
-              <StyleStatusBadges status={s.status} legacy={s.legacy} />
+              <StyleStatusBadges status={s.status} />
             </div>
             <p className="max-w-2xl text-sm text-muted-foreground">{s.description}</p>
-            {s.legacy ? (
-              <p className="max-w-2xl text-xs text-muted-foreground">
-                A legacy style: one of the first four styles, kept as a working path until the new styles are published.
-              </p>
-            ) : null}
           </div>
           <div className="flex shrink-0 flex-col gap-4 rounded-xl border bg-card p-4 @4xl/main:w-80">
             <StyleSwitch styleId={s.id} name={s.name} enabled={s.enabled} canSwitch={s.canSwitch} reason={switchNote} />

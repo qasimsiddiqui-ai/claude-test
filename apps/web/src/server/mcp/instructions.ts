@@ -7,9 +7,9 @@ Videos are referenced by their number (14 or "#14") or id. Every tool takes an o
 
 Every step you do ends with a step note (save_step_note, or the note argument of save_research and save_script): a summary, the sources you used, the decisions you took with their reasons, what you deliberately left out and why, notes for the next step, and your client and model. Another session continues from those notes, so write them for a reader who was not here.
 
-Typical session: "Make a news short about Pakistan's first astronaut."
+Typical session: "Make a Paper short about why central banks keep buying gold."
 1. list_styles, then get_style for the style: read its guide, blocks, sizes and length ranges, camera moves, default sound and the example before writing anything.
-2. create_video with the style and a size the style draws (the legacy styles draw only 9:16).
+2. create_video with the style and a size the style draws. A draft style (not yet published by the owner) takes only pilot videos, which only an owner or admin can start.
 3. Research with your own web search: facts from reliable, recent sources, each with URL, title, publisher and date. save_research with the brief, one source per fact, ready=true, and the Research step note. move_video to "script".
 4. Write the script from the style's blocks. validate_script and fix every error (each has a path) until it is clean. list_voices and list_library (sounds), then save_script with the script, your sound recommendation (voice from list_voices or none; music and effects each with a one-line reason, naming a Library sound as ref "library:<id>", or the video's own audio file or sound recipe from upload_asset as ref "asset:<id>", or described by tags) and the Script step note.
 5. queue_job "stills", wait for get_job to say done, then get_stills and look at every frame: clipped or overflowing text, empty space, wrong or badly cropped images, misspelled names, wrong numbers. Fix the script and repeat.

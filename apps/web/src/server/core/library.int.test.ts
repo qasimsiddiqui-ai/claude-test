@@ -113,7 +113,7 @@ describe("signed uploads run the same checks", () => {
   });
 
   it("an SVG image (logo, flag) is sanitised too", async () => {
-    const v = await createVideo(ctx, { title: "News", styleId: "news" });
+    const v = await createVideo(ctx, { title: "Gold", styleId: "paper" });
     const { asset } = await createUpload(ctx, { videoId: v.id, kind: "image", filename: "flag.svg", contentType: "image/svg+xml", provenance: { license: "PD", author: "X" } });
     await storeCheckedUpload(ctx.env, "ws1", asset, new TextEncoder().encode(HOSTILE_SVG));
     expect(text(r2.objects.get(asset.r2Key))).not.toMatch(/script|onload/);
@@ -133,7 +133,7 @@ describe("the Library: promote, use by reference, remove", () => {
     expect(r2.objects.get(file.r2Key)).toEqual(r2.objects.get(up.asset!.r2Key));
     expect((await promoteAsset(ctx, a.id, up.asset!.id)).created).toBe(false);
     expect(await listLibraryAssets(ctx, { styleId: "pixel-machine" })).toHaveLength(1);
-    expect(await listLibraryAssets(ctx, { styleId: "news" })).toHaveLength(0);
+    expect(await listLibraryAssets(ctx, { styleId: "paper" })).toHaveLength(0);
     // Sounds and recipes are not promoted.
     const rec = await uploadAsset(ctx, a.id, { kind: "sound_recipe", name: "Bed", value: CHIPTUNE_EXAMPLE });
     await expect(promoteAsset(ctx, a.id, rec.asset!.id)).rejects.toThrow(/the Library takes parts, svg, model, image/);
@@ -171,8 +171,8 @@ describe("the Library: promote, use by reference, remove", () => {
     const a = await pixelVideo("A");
     const up = await uploadAsset(ctx, a.id, { kind: "svg", name: "Key", value: '<svg viewBox="0 0 1 1"><rect/></svg>' });
     const { entry } = await promoteAsset(ctx, a.id, up.asset!.id);
-    const news = await createVideo(ctx, { title: "News", styleId: "news" });
-    await expect(takeLibraryItem(ctx, news.id, entry.ref)).rejects.toThrow(/tagged with Pixel Machine/);
+    const paper = await createVideo(ctx, { title: "Gold", styleId: "paper" });
+    await expect(takeLibraryItem(ctx, paper.id, entry.ref)).rejects.toThrow(/tagged with Pixel Machine; #\d+ is in Paper/);
   });
 });
 

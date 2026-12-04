@@ -38,7 +38,7 @@ export function NewVideoDialog({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const { styles, languages } = useNewVideoOptions();
+  const { styles, languages, notice } = useNewVideoOptions();
   const id = useId();
   const router = useRouter();
   const [openState, setOpenState] = useState(false);
@@ -104,10 +104,13 @@ export function NewVideoDialog({
             <DialogTitle>New video</DialogTitle>
             <DialogDescription>It starts in Idea. Claude can pick it up from there for research.</DialogDescription>
           </DialogHeader>
+          {notice ? <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">{notice}</p> : null}
           {styles.length === 0 ? (
-            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-              No styles are switched on in this workspace. An owner or admin can switch one on from its Styles page.
-            </p>
+            notice ? null : (
+              <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                No styles are switched on in this workspace. An owner or admin can switch one on from its Styles page.
+              </p>
+            )
           ) : (
             <FieldGroup>
               <Field>

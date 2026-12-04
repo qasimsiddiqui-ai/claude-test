@@ -1,6 +1,6 @@
 # @studio/renderer-remotion
 
-Remotion compositions for every format, and the adapter that implements the `Renderer` interface of `@studio/video-spec`. Node only: the web app never imports it; the PC worker does.
+Remotion compositions for every style, and the adapter that implements the `Renderer` interface of `@studio/video-spec`. Node only: the web app never imports it; the PC worker does.
 
 ## Public API
 
@@ -8,8 +8,8 @@ Remotion compositions for every format, and the adapter that implements the `Ren
 import { createRemotionRenderer } from "@studio/renderer-remotion";
 
 const renderer = createRemotionRenderer({ concurrency?, chromiumLibPath?, gl?, browserExecutable?, crf?: { final?: 18, draft?: 28 }, logLevel?, onBundleProgress? });
-renderer.styles();                                   // [{ id: "news", versions: [1] }, ...] (style ids and versions it draws)
-renderer.check(spec);                                // layout warnings (display text too small), unsupported format
+renderer.styles();                                   // [{ id: "pixel-machine", versions: [1] }, { id: "paper", versions: [1] }] (style ids and versions it draws)
+renderer.check(spec);                                // a style version this renderer cannot draw (text fit is the style's own check)
 await renderer.stills({ spec, assets, audio, outDir, quality, signal? }, frames?);  // PNGs; default frames: middle of each scene's first line
 await renderer.render({ spec, assets, audio, sound?, outDir, quality, signal? }, (p) => ...); // H.264 yuv420p MP4 with the mixed sound; result.sounds says what was mixed
 renderer.assetPreviews();                            // [{ id: "pixel-machine", versions: [1], kinds: ["parts", "model", "svg"] }, { id: "paper", versions: [1], kinds: ["data", "svg", "image"] }]
@@ -23,7 +23,7 @@ await renderer.close();                              // closes the shared browse
 
 - The Remotion bundle (`src/remotion/index.ts`) is built once, lazily, and reused; one headless Chrome is shared by every call until `close()`.
 - `final`: CRF 18, full size, `final.mp4`. `draft`: CRF 28, `scale: 0.5` (540x960), `draft.mp4`. Stills are half size in draft quality too.
-- The spec is validated with its format's schema first (defaults filled in), and every `asset:` id must be in `assets`, else the call throws.
+- The spec is validated with its style's schema first (defaults filled in), and every `asset:` id must be in `assets`, else the call throws.
 - `RenderOutput` is measured from the file: duration, size, fps, bytes, and `hasAudio` (an audio stream exists).
 - `signal` aborts a render through Remotion's `makeCancelSignal`.
 - `gl` (or env `STUDIO_CHROMIUM_GL`; default `"angle"`) is Chromium's OpenGL backend, passed as `chromiumOptions.gl` to the browser, `selectComposition`, `renderStill` and `renderMedia`. See "WebGL" below. `parseChromiumGl(value)` validates a name; `CHROMIUM_GL_BACKENDS` lists them.
@@ -40,13 +40,9 @@ Composition props (`ShortProps`): `{ spec, assets: Record<assetId, url>, audio: 
 src/index.ts                     adapter (createRemotionRenderer)
 src/check.ts                     renderer-specific checks
 src/remotion/index.ts            registerRoot (Studio and bundle entry)
-src/remotion/Root.tsx            composition "Short" (+ Studio previews of the other examples)
-src/remotion/Short.tsx           switches on spec.format.id; assets context; audio track
-src/remotion/shared/             timeline adapter, subtitles, assets, fonts, animation helpers
-src/remotion/formats/news/       news explainer (ported from shorts-remotion)
-src/remotion/formats/versus/     versus (ported; subtitles now the shared style)
-src/remotion/formats/listicle/   top-N countdown (new, in the news visual language)
-src/remotion/formats/explainer3d/  3D explainer: WebGL scenes with @remotion/three (three.js + react-three-fiber)
+src/remotion/Root.tsx            composition "Short" (+ Studio previews of each style's example, the asset still)
+src/remotion/Short.tsx           switches on spec.format (style id@version); assets context; audio track
+src/remotion/shared/             assets context, audio track, the plain font for messages
 src/remotion/formats/pixel-machine/  Pixel Machine v1: engine (low-res pass, outlines, glow, upscale), materials (restyling),
                                  parts3d (parts kit -> three.js), world (object, workshop, camera), ui (HUD, cards, labels…)
 src/remotion/formats/paper/      Paper v1: PaperShort (scenes, paper, swooshes, captions), blocks/ (cards, charts, maps,
@@ -54,8 +50,8 @@ src/remotion/formats/paper/      Paper v1: PaperShort (scenes, paper, swooshes, 
                                  (preview_asset), font-data.ts (generated), geo/ (Natural Earth, US Census shapes)
 fonts/paper/                     Inter Tight, Source Serif 4, IBM Plex Mono (OFL, OFL.txt): the source of font-data.ts
 src/sound/                       generated soundtracks (chiptune and Paper's ambient bed from sound recipes and the schedule's cues), mixing, WAV encoder
-fixtures/                        CC-licensed test images, named <assetId>.<ext>, with CREDITS.md
-scripts/render-example.ts        renders a format's example for checking by eye
+fixtures/                        the style examples' assets (own work), named <assetId>.<ext>, with CREDITS.md
+scripts/render-example.ts        renders a style's example for checking by eye
 scripts/gen-paper-fonts.ts       writes paper/font-data.ts from fonts/paper/*.woff2
 scripts/make-paper-bullion.py    draws fixtures/paper-bullion.jpg (the Paper example's photo, own work)
 ```
@@ -63,11 +59,10 @@ scripts/make-paper-bullion.py    draws fixtures/paper-bullion.jpg (the Paper exa
 ## Trying it
 
 ```bash
-npx tsx packages/renderer-remotion/scripts/render-example.ts all                 # stills of every example -> packages/renderer-remotion/out/<format>/
-npx tsx packages/renderer-remotion/scripts/render-example.ts news --frames 0,300  # chosen frames
-npx tsx packages/renderer-remotion/scripts/render-example.ts listicle --video --audio   # draft MP4 with a tone clip per line
-npx tsx packages/renderer-remotion/scripts/render-example.ts explainer3d --gl swangle   # 3D format on a machine without a GPU
-npx tsx packages/renderer-remotion/scripts/render-example.ts --spec my-spec.json --gl swangle   # any spec file -> out/<format>-my-spec/
+npx tsx packages/renderer-remotion/scripts/render-example.ts all --gl swangle   # stills of every example -> packages/renderer-remotion/out/<style>/
+npx tsx packages/renderer-remotion/scripts/render-example.ts paper --gl swangle --frames 0,300  # chosen frames
+npx tsx packages/renderer-remotion/scripts/render-example.ts paper --gl swangle --video --audio   # draft MP4 with a tone clip per line
+npx tsx packages/renderer-remotion/scripts/render-example.ts --spec my-spec.json --gl swangle   # any spec file -> out/<style>-my-spec/
 npx tsx packages/renderer-remotion/scripts/render-example.ts pixel-machine --gl swangle --size 16:9   # the example in another size
 npx tsx packages/renderer-remotion/scripts/render-example.ts pixel-machine --gl swangle --video       # draft MP4 with the generated soundtrack
 npx tsx packages/renderer-remotion/scripts/render-example.ts pixel-machine --gl swangle --asset pixel-padlock   # a fixture object alone, assembled and exploded
@@ -76,24 +71,21 @@ npx tsx videos/pilots/paper/stills.ts --size 16:9          # every Paper block i
 npm run studio -w @studio/renderer-remotion                                     # Remotion Studio with the examples and fixtures
 ```
 
-## WebGL and the 3D format
+## WebGL
 
-`explainer3d` draws each scene on a transparent `<ThreeCanvas>` (from `@remotion/three`) between a CSS backdrop and HTML type. Rules it follows, and any 3D scene should:
+Pixel Machine draws every scene with three.js on its own canvas; Paper draws its map and object scenes with `@remotion/three` (three.js + react-three-fiber). Rules both follow, and any 3D scene should:
 
-- Every transform is computed from `useCurrentFrame()` (with `interpolate`/`spring`); never r3f's `useFrame`, clocks or `Math.random` (use Remotion's seeded `random()`). `<ThreeCanvas>` renders exactly one frame per Remotion frame.
-- Images become textures through `useImageTexture` (`formats/explainer3d/texture.ts`): it holds the render with `delayRender` while the image loads, crops and grades it on a 2D canvas (focus, duotone, blur), and releases the hold in the same commit that mounts the canvas, so no frame is captured without its texture. Scenes do not mount their canvas until the texture is ready.
-- No fonts in WebGL: type is HTML over the canvas (the extruded look is stacked CSS text shadows). Labels that follow 3D points use `project(rig, point)` with the same camera rig the canvas uses.
-- The land dots of the globe come from a 1-degree land mask (`landmask.ts`, from Natural Earth, public domain) shipped as data.
-- Browser-safe: no Node APIs, so `@remotion/player` previews it too (`./compositions`).
+- Every transform is computed from the frame (`useCurrentFrame()`, the style's schedule); never r3f's `useFrame`, clocks or `Math.random` (use Remotion's seeded `random()`). A canvas renders exactly one frame per Remotion frame.
+- Assets (objects, models, SVGs, data tables) are loaded before the first frame under `delayRender`, so no frame is captured without them.
+- No fonts in WebGL: type is HTML or a 2D canvas over the 3D canvas.
+- Browser-safe: no Node APIs, so `@remotion/player` previews them too (`./compositions`).
 
 Headless Chrome needs a working GL backend for WebGL, set with `gl` / `STUDIO_CHROMIUM_GL`:
 
 - `angle` (default): the GPU through ANGLE; right for a Linux or Windows PC with a GPU.
-- `swangle`: SwiftShader software WebGL through ANGLE, for machines without a GPU. On this repository's dev machine (no GPU) every 3D render uses it: `npx tsx packages/renderer-remotion/scripts/render-example.ts explainer3d --gl swangle`. With `angle` there, a 3D render fails with `Error creating WebGL context`; 2D formats render with either.
-- Cost with `swangle` on the dev machine (draft, 540x960): about 8-20 s per still (each still is a fresh page: WebGL context, shaders, reflections), about 0.4 s per video frame (the 43.5 s example in 8.5 min). A GPU with `angle` should be far faster.
+- `swangle`: SwiftShader software WebGL through ANGLE, for machines without a GPU. On this repository's dev machine (no GPU) every render uses it: `npx tsx packages/renderer-remotion/scripts/render-example.ts pixel-machine --gl swangle`. With `angle` there, a 3D render fails with `Error creating WebGL context`.
+- Cost with `swangle` on the dev machine: Paper's 3D frames about 0.3-0.6 s each; a final 9:16 Paper render of 102 s about 13 minutes. A GPU with `angle` should be far faster.
 - `angle-egl`, `egl`, `vulkan`: alternatives for Linux GPU machines where `angle` does not work.
-
-The 2D formats render with any backend.
 
 ## Pixel Machine: how the style draws
 
@@ -118,10 +110,9 @@ HTML and SVG over the paper, three.js (react-three-fiber through `@remotion/thre
 - **Asset stills** (`PaperAsset.tsx`): a data table as a line (years, dates) or bar chart, an SVG as line art, an image in its frame with the credit from the job (`credit`).
 - **Versioning**: `paper@1` → `PaperV1` in `Short.tsx`.
 
-## Adding a format's drawing code
+## Adding a style's drawing code
 
-1. Define the format in `@studio/formats` first.
-2. Make `src/remotion/formats/<id>/` with a `<Id>Short` component taking `{ content, timeline }` (`timeline` is the scene-relative view from `shared/timeline.ts`: per scene `from`, `duration`, and lines with `start`/`end` relative to the scene and their `cue`). Render each scene in a `<Sequence from={ts.from} durationInFrames={ts.duration}>`, and put the shared `<Subtitles>` on top. Reuse `formats/news/ui.tsx` (Photo, Kicker, display type, panels, theme context) and `drawn.tsx` for the house look. Resolve images with `useAssetSrc()` (or the `Photo`, `Flag`, `Logo` components, which do).
+1. Define the style in `@studio/formats` first, with its schedule and per-size layout (see that README).
+2. Make `src/remotion/formats/<id>/` with a `<Id>V1` component taking `{ spec, timeline }` (the timeline from `buildTimeline(spec, audioTimeline(audio))`, so voiced lines and word anchors use the clips). Draw every element at the beat the style's schedule gives it, in the boxes of its `layout.ts`, so the renderer and the text-fit checks agree. Resolve assets with `useAssetSrc()`. Narrated styles draw captions from `captionPages` / `captionAt` (`@studio/video-spec`).
 3. Add a case for `<id>@<version>` to the switch in `src/remotion/Short.tsx` and the id and version to `src/remotion/supported.ts` (and `ASSET_PREVIEWS` plus a case in `AssetPreview` if it previews assets).
-4. Add display-text fields to `DISPLAY_FIELDS` in `src/check.ts` if it has big type.
-5. Render the example's stills with `scripts/render-example.ts <id>` and look at every frame.
+4. Render the example's stills with `scripts/render-example.ts <id>` and look at every frame.

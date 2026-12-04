@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ClockIcon, HandIcon } from "lucide-react";
+import { ClockIcon, HandIcon, TriangleAlertIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { StageStatusBadge } from "@/components/stage-status-badge";
@@ -102,6 +102,12 @@ export function BoardCardBody({
             {days === null ? "" : days === 0 ? "today" : `${days}d`}
           </span>
         </div>
+        {card.styleGone ? (
+          <p className="flex items-center gap-1.5 rounded-md bg-amber-500/10 px-2 py-1 text-[11px] text-amber-800 dark:text-amber-300">
+            <TriangleAlertIcon className="size-3 shrink-0" />
+            Style no longer available: read or archive it
+          </p>
+        ) : null}
         {card.waitingAtStop ? (
           <p className="flex items-center gap-1.5 rounded-md bg-violet-500/10 px-2 py-1 text-[11px] text-violet-700 dark:text-violet-300">
             <HandIcon className="size-3 shrink-0" />

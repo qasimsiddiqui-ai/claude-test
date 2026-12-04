@@ -15,15 +15,9 @@ import { COMPOSITION_ID_CONST as COMPOSITION_ID } from "../composition-id";
 // timeline, so it follows the audio clip lengths when there are clips.
 export const calculateMetadata: CalculateMetadataFunction<ShortProps> = ({ props }) => shortMetadata(props);
 
-// Studio only: the fixture images (packages/renderer-remotion/fixtures, set as
+// Studio only: the fixture assets (packages/renderer-remotion/fixtures, set as
 // the public dir in remotion.config.ts) under the asset ids the examples use.
 const FIXTURES = [
-  "flag-china.svg",
-  "flag-pakistan.svg",
-  "long-march-2f-cutout.png",
-  "shenzhou-13-launch-archive.jpg",
-  "tiangong-station-render.jpg",
-  "wentian-lab-interior.jpg",
   "pixel-padlock.json",
   "paper-gold-price.json",
   "paper-vault.svg",
@@ -42,12 +36,9 @@ export const RemotionRoot: React.FC = () => (
       fps={30}
       width={1080}
       height={1920}
-      defaultProps={studio("news")}
+      defaultProps={studio("pixel-machine")}
       calculateMetadata={calculateMetadata}
     />
-    <Composition id="Versus-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("versus")} calculateMetadata={calculateMetadata} />
-    <Composition id="Listicle-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("listicle")} calculateMetadata={calculateMetadata} />
-    <Composition id="Explainer3d-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("explainer3d")} calculateMetadata={calculateMetadata} />
     <Composition id="PixelMachine-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("pixel-machine")} calculateMetadata={calculateMetadata} />
     <Composition id="Paper-example" component={Short} durationInFrames={900} fps={24} width={1080} height={1920} defaultProps={studio("paper")} calculateMetadata={calculateMetadata} />
     <Composition

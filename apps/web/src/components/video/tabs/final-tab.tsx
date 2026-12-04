@@ -119,7 +119,7 @@ function CaptionEditor() {
         </Field>
         <Field>
           <FieldLabel htmlFor="hashtags">Hashtags</FieldLabel>
-          <Input id="hashtags" value={hashtags} onChange={(e) => setHashtags(e.target.value)} placeholder="#news #space #pakistan" />
+          <Input id="hashtags" value={hashtags} onChange={(e) => setHashtags(e.target.value)} placeholder="#gold #economy #explained" />
           <FieldDescription>
             {tags.length} tag{tags.length === 1 ? "" : "s"}
             {tags.some((t) => !t.startsWith("#")) ? ". Tags usually start with #." : ""}

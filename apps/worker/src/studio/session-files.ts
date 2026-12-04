@@ -33,8 +33,8 @@ export function sessionMedia(props: Pick<PreviewProps, "assets" | "audio">, file
 export type RootFileInput = {
   videoNumber: number;
   title: string;
-  formatId: string;
-  formatVersion: number;
+  styleId: string;
+  styleVersion: number;
   /** Import path of packages/renderer-remotion/src/studio/session, relative to the session folder. */
   sessionModule: string;
   spec: unknown;
@@ -55,7 +55,7 @@ import { Composition } from "remotion";
 import { sessionComposition } from ${JSON.stringify(input.sessionModule)};
 import media from "./media.json";
 
-const session = sessionComposition(${JSON.stringify(input.formatId)}, ${input.formatVersion}, media);
+const session = sessionComposition(${JSON.stringify(input.styleId)}, ${input.styleVersion}, media);
 
 export const Root: React.FC = () => (
   <Composition

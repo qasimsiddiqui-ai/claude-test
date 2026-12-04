@@ -5,6 +5,7 @@ import { z } from "zod";
 import { STEP_LABELS, StepSchema, StepStatusSchema, isStop, type Step } from "@studio/contracts";
 import { SIZES } from "@studio/video-spec";
 import type { VideoRow } from "@studio/db";
+import { getStyle } from "@studio/formats";
 import type { Ctx } from "../../context";
 import { addComment, createVideo, moveVideo, updateFinal, updateIdea } from "../../core/pipeline";
 import { availableStyles, loadVideoState, stepIndex } from "../../core/state";
@@ -95,6 +96,7 @@ export const listVideos = defineTool({
           title: v.title,
           style: v.styleId,
           styleVersion: v.styleVersion,
+          styleGone: !getStyle(v.styleId, v.styleVersion),
           size: v.size,
           step: v.step as Step,
           status: v.stepStatus,
@@ -109,7 +111,7 @@ export const listVideos = defineTool({
     );
     if (items.length === 0) return ok(total === 0 && !args.step && !args.status && !args.search ? "No videos yet. Create one with create_video." : "No videos match.", { videos: [], total });
     const lines = items.map((v) => {
-      const head = `- **#${v.number} ${v.title}** · ${v.style} · ${v.size} · ${STEP_LABELS[v.step]} (${v.status})${v.archived ? " · archived" : ""}`;
+      const head = `- **#${v.number} ${v.title}** · ${v.style} · ${v.size} · ${STEP_LABELS[v.step]} (${v.status})${v.styleGone ? " · style no longer available" : ""}${v.archived ? " · archived" : ""}`;
       const job = v.job ? ` · ${v.job.type} job ${v.job.status}${v.job.status === "running" ? ` ${Math.round(v.job.progress * 100)}%` : ""}` : "";
       const nxt = !v.next ? "" : v.readyToMove ? `\n  ready to move to ${STEP_LABELS[v.next]}` : `\n  to reach ${STEP_LABELS[v.next]}: ${v.blockedBy.map((m) => clip(m, 120)).join("; ")}`;
       return head + job + nxt;
@@ -138,6 +140,7 @@ function detailMarkdown(d: VideoDetailView, session: McpSession, includeScript: 
     `Style: ${d.style?.name ?? v.styleId} (\`${v.styleId}\` v${v.styleVersion}${v.pilot ? ", pilot" : ""}) · Size: ${v.size} · Language: ${v.language} · Step: **${STEP_LABELS[v.step]}** (${v.stepStatus}) · Estimated length: ${seconds(d.estimatedSeconds)}${len}`,
   );
   out.push(`id \`${v.id}\` · ${videoLink(session, v)}`);
+  if (d.styleGone) out.push(`\n**${d.styleGone}**`);
 
   out.push(`\n## Idea\nAngle: ${v.angle?.trim() || "(none yet)"}`);
 
@@ -277,6 +280,7 @@ export const getVideo = defineTool({
     const structured = {
       video: { ...d.video, link: videoLink(session, d.video) },
       style: d.style ? { id: d.style.id, version: d.style.version, name: d.style.name, status: d.style.status, sizes: d.style.sizes } : null,
+      styleGone: d.styleGone,
       estimatedSeconds: d.estimatedSeconds,
       sources: d.sources,
       specIssues: issuesJson(d.specIssues),
@@ -315,11 +319,11 @@ export const createVideoTool = defineTool({
   name: "create_video",
   title: "Create video",
   description:
-    "Create a new video in the Idea step, in a style and a size. Pick a style id from list_styles; the size must be one the style draws (the legacy styles draw only 9:16). The angle is one or two sentences on what makes this video worth watching. Returns the new video number. Next: get_style to learn the style, then research.",
+    "Create a new video in the Idea step, in a style and a size. Pick a style id from list_styles; the size must be one the style draws. In a draft style (not yet published by the owner) only an owner or admin can start a video, and it is one of the style's pilots. The angle is one or two sentences on what makes this video worth watching. Returns the new video number. Next: get_style to learn the style, then research.",
   input: z.object({
     workspace: workspaceArg,
-    title: z.string().min(1).max(200).describe("Working title, e.g. \"Pakistan's first astronaut\"."),
-    style: z.string().describe('Style id from list_styles, e.g. "news".'),
+    title: z.string().min(1).max(200).describe('Working title, e.g. "Why central banks keep buying gold".'),
+    style: z.string().describe('Style id from list_styles, e.g. "paper".'),
     size: z.enum(SIZES).optional().describe('Frame size: "9:16" (Shorts, Reels; default), "16:9" (YouTube) or "1:1".'),
     language: z.literal("en").optional().describe('Narration language; English ("en") only for now.'),
     angle: z.string().max(2000).optional().describe("The angle: what the video says and why someone would watch it."),

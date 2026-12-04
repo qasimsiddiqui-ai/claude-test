@@ -12,7 +12,7 @@ beforeEach(() => {
   seedWorkspace(sqlite, "wsB", "bob");
 });
 
-const baseVideo = { title: "T", styleId: "news", styleVersion: 1, createdBy: "alice" };
+const baseVideo = { title: "T", styleId: "paper", styleVersion: 1, createdBy: "alice" };
 
 describe("workspaceRepo isolation", () => {
   it("never returns another workspace's rows", async () => {

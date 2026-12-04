@@ -45,7 +45,6 @@ describe("the style", () => {
 
   it("is a draft, narration-free style in all three sizes, with a parts kit, recipe and camera moves", () => {
     expect(style.status).toBe("draft");
-    expect(style.legacy).toBe(false);
     expect(style.version).toBe(1);
     expect(style.sizes.map((s) => s.size)).toEqual(["9:16", "16:9", "1:1"]);
     expect(style.sizes.find((s) => s.size === "9:16")!.lengthSeconds).toEqual({ min: 20, max: 60 });

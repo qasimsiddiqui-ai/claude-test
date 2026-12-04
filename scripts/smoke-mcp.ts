@@ -1,14 +1,18 @@
 // Post-deploy smoke test: drives the MCP endpoint the way Claude does.
 //
-//   STUDIO_URL=https://studio.example.com STUDIO_MCP_KEY=ss_... npx tsx scripts/smoke-mcp.ts [--images]
+//   STUDIO_URL=https://studio.example.com STUDIO_MCP_KEY=ss_... npx tsx scripts/smoke-mcp.ts [--assets]
 //
-// Creates a "Smoke test" listicle video (9:16), reads the style, saves research
-// and the style's example script, each with a step note and the script with a
-// sound recommendation, asks for approval at the Script stop and reads it all
-// back. With --images it also imports the four example images from Wikimedia,
-// points the script at them and queues stills, so a running worker renders
-// them. Create the key in Settings → Connect Claude.
+// Creates a "Smoke test" Paper video (9:16; a pilot while Paper is a draft, so
+// the key must be an owner's or admin's), reads the style, saves research and
+// the style's example script without the scenes that need assets, each with a
+// step note and the script with a sound recommendation, asks for approval at
+// the Script stop and reads it all back. With --assets it uploads the
+// example's data table, SVG and photo (upload_asset and request_upload, from
+// packages/renderer-remotion/fixtures), saves the whole example and queues
+// stills, so a running worker renders them. Create the key in Settings →
+// Connect Claude.
 
+import { readFileSync } from "node:fs";
 import { getStyle } from "@studio/formats";
 
 const base = (process.env.STUDIO_URL ?? "http://localhost:3000").replace(/\/$/, "");
@@ -17,7 +21,7 @@ if (!key) {
   console.error("Set STUDIO_MCP_KEY (Settings → Connect Claude → Create personal key).");
   process.exit(2);
 }
-const withImages = process.argv.includes("--images");
+const withAssets = process.argv.includes("--assets");
 
 let rpcId = 0;
 async function rpc(method: string, params: unknown) {
@@ -47,66 +51,53 @@ async function tool(name: string, args: Record<string, unknown>) {
   return { text, data: r.structuredContent as Record<string, unknown> | undefined };
 }
 
-// Wikimedia Commons files, with licence and author as stated on each file page.
-const IMAGES: Record<string, { url: string; license: string; author: string }> = {
-  "tiangong-station-render": {
-    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/Chinese_Tiangong_Space_Station.jpg/1280px-Chinese_Tiangong_Space_Station.jpg",
-    license: "CC BY-SA 4.0",
-    author: "Shujianyang",
-  },
-  "wentian-lab-interior": {
-    url: "https://upload.wikimedia.org/wikipedia/commons/4/4b/Interior_of_Wentian.jpg",
-    license: "CC BY 4.0",
-    author: "China Manned Space Engineering Office",
-  },
-  "shenzhou-13-launch-archive": {
-    url: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Launch_of_Shenzhou_13.jpg/1280px-Launch_of_Shenzhou_13.jpg",
-    license: "CC BY-SA 4.0",
-    author: "ForrestXYC, edited by Ib",
-  },
-  "long-march-2f-cutout": {
-    url: "https://upload.wikimedia.org/wikipedia/commons/8/8e/CZ-2F_rendering.jpg",
-    license: "CC BY-SA 4.0",
-    author: "Shujianyang",
-  },
-};
+const fixture = (file: string) => new URL(`../packages/renderer-remotion/fixtures/${file}`, import.meta.url);
 
 await rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "shorts-studio-smoke", version: "1" } });
 const tools = await rpc("tools/list", {});
 console.log(`✓ ${tools.tools.length} tools`);
 
-const created = await tool("create_video", { title: `Smoke test ${new Date().toISOString().slice(0, 16)}`, style: "listicle", size: "9:16" });
-const video = String((created.data as { number?: number; video?: { number?: number } })?.number ?? (created.data as { video?: { number?: number } })?.video?.number ?? /#(\d+)/.exec(created.text)?.[1]);
+const created = await tool("create_video", { title: `Smoke test ${new Date().toISOString().slice(0, 16)}`, style: "paper", size: "9:16" });
+const video = String((created.data as { number?: number })?.number ?? /#(\d+)/.exec(created.text)?.[1]);
 await tool("list_styles", {});
-await tool("get_style", { style: "listicle", parts: ["guide", "blocks"] });
+await tool("get_style", { style: "paper", parts: ["guide", "blocks"] });
 await tool("list_voices", {});
 const note = { client: "scripts/smoke-mcp.ts", model: "none" };
 await tool("save_research", {
   video,
   brief: "Smoke test brief.",
-  sources: [{ fact: "Tiangong is China's space station", url: "https://en.wikipedia.org/wiki/Tiangong_space_station" }],
+  sources: [{ fact: "Gold is a precious metal", url: "https://en.wikipedia.org/wiki/Gold" }],
   ready: true,
   note: { ...note, summary: "One source, enough for a smoke test." },
 });
 await tool("move_video", { video, to: "script" });
-let script = JSON.stringify(getStyle("listicle")!.example);
-if (withImages) {
-  for (const [ref, img] of Object.entries(IMAGES)) {
-    const r = await tool("add_image", { video, url: img.url, license: img.license, author: img.author });
-    const newRef = /asset:[A-Za-z0-9_]+/.exec(r.text)![0];
-    script = script.split(`asset:${ref}`).join(newRef);
-  }
+type Spec = { scenes: unknown[] };
+const example = getStyle("paper")!.example as unknown as Spec;
+let script = JSON.stringify(withAssets ? example : { ...example, scenes: example.scenes.filter((s) => !JSON.stringify(s).includes('"asset:')) });
+if (withAssets) {
+  const swap = (from: string, to: string) => (script = script.split(`asset:${from}`).join(to));
+  const data = await tool("upload_asset", { video, kind: "data", name: "Gold price", content: readFileSync(fixture("paper-gold-price.json"), "utf8") });
+  swap("paper-gold-price", (data.data as { ref: string }).ref);
+  const svg = await tool("upload_asset", { video, kind: "svg", name: "Vault door", content: readFileSync(fixture("paper-vault.svg"), "utf8") });
+  swap("paper-vault", (svg.data as { ref: string }).ref);
+  const bytes = readFileSync(fixture("paper-bullion.jpg"));
+  const up = await tool("request_upload", { video, filename: "paper-bullion.jpg", contentType: "image/jpeg", sizeBytes: bytes.byteLength, license: "CC0", author: "Shorts Studio" });
+  const { uploadUrl, ref } = up.data as { uploadUrl: string; ref: string };
+  const put = await fetch(uploadUrl, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: bytes });
+  if (!put.ok) throw new Error(`photo upload: HTTP ${put.status} ${await put.text()}`);
+  console.log("✓ photo uploaded");
+  swap("paper-bullion", ref);
 }
 await tool("validate_script", { video, script: JSON.parse(script) });
 await tool("save_script", {
   video,
   script: JSON.parse(script),
-  sound: { music: { tags: ["upbeat"], reason: "Smoke test: the style's default mood." }, effects: [] },
+  sound: { music: { tags: ["ambient"], reason: "Smoke test: the style's default mood." }, effects: [] },
   note: { ...note, nextStep: "Nothing: this is a smoke test." },
 });
 await tool("add_comment", { video, body: "Created by scripts/smoke-mcp.ts", step: "script" });
 await tool("request_approval", { video, note: "Smoke test: no need to approve." });
-if (withImages) await tool("queue_job", { video, type: "stills" });
+if (withAssets) await tool("queue_job", { video, type: "stills" });
 await tool("list_step_notes", { video });
-await tool("get_video", { video });
+await tool("get_video", { video, includeScript: false });
 console.log(`\nDone: ${base}/videos/${video}`);

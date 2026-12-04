@@ -103,19 +103,19 @@ describe("MCP server wiring", () => {
 
   it("serves get_style without a database: guide, blocks, sizes, camera moves, sound", async () => {
     const { request, close } = await connect({});
-    const r = await request("tools/call", { name: "get_style", arguments: { style: "explainer3d", parts: ["guide", "blocks"] } });
+    const r = await request("tools/call", { name: "get_style", arguments: { style: "pixel-machine", parts: ["guide", "blocks"] } });
     const result = r.result as { isError?: boolean; content: { text: string }[]; structuredContent: Record<string, unknown> };
     expect(result.isError).toBeFalsy();
     const text = result.content[0]!.text;
     expect(text).toContain("Style guide");
-    expect(text).toContain("Sizes: 9:16 (20–75s");
+    expect(text).toContain("Sizes: 9:16 (20–60s");
     expect(text).toContain("`orbit` (Orbit");
-    expect(text).toContain("default voice `kokoro/af_heart`");
-    expect(text).toMatch(/- \*\*card\*\*: .*\n  - `title`: text \(max 40\)/);
+    expect(text).toContain("no narration (the Voice step is skipped)");
+    expect(text).toMatch(/- \*\*hook\*\*: .*\n  - `title`: /);
     expect(result.structuredContent.schema).toBeUndefined();
     expect(result.structuredContent.example).toBeUndefined();
-    expect((result.structuredContent.blocks as unknown[]).length).toBe(6);
-    expect(result.structuredContent.sizes).toMatchObject([{ size: "9:16", lengthSeconds: { min: 20, max: 75 } }]);
+    expect((result.structuredContent.blocks as unknown[]).length).toBe(5);
+    expect(result.structuredContent.sizes).toMatchObject([{ size: "9:16", lengthSeconds: { min: 20, max: 60 } }, { size: "16:9" }, { size: "1:1" }]);
     // Without parts: everything but the large JSON Schema, which comes only when asked for.
     const all = (await request("tools/call", { name: "get_style", arguments: { style: "paper" } })).result as { content: { text: string }[]; structuredContent: Record<string, unknown> };
     expect(all.content[0]!.text.slice(0, 300)).toContain("Style `paper`");

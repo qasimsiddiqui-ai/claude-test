@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getStyle } from "@studio/formats";
 import { buildPreview, playheadAt, usableClips, voiceChanged, type PreviewLine } from "./model";
 
-const example = () => structuredClone(getStyle("listicle")!.example) as {
+const example = () => structuredClone(getStyle("pixel-machine")!.example) as {
   meta: Record<string, unknown>;
   scenes: { id: string; type: string; lines: { id: string; text: string }[] }[];
 };
@@ -82,7 +82,7 @@ describe("buildPreview", () => {
     expect(buildPreview(spec, [], {}).ok).toBe(true);
   });
 
-  it("refuses a spec the format's schema rejects, without throwing", () => {
+  it("refuses a spec the style's schema rejects, without throwing", () => {
     const spec = example();
     spec.scenes[0]!.type = "nonsense";
     expect(buildPreview(spec, [], {})).toEqual({ ok: false, error: "The script has 1 structural error." });

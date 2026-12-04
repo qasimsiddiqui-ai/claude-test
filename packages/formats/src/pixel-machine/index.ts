@@ -40,7 +40,6 @@ export const pixelMachine: StyleSource<PixelMachineSpec> = {
   description:
     "A slow-motion, one-shot trip into an everyday machine: cel-shaded pixel art, exploded and x-ray views with callout labels, a retro HUD, numbered question chapters, chiptune and a seamless loop. No narration.",
   status: "draft",
-  legacy: false,
   sizes: (["9:16", "16:9", "1:1"] as const).map((size) => ({ size, ...PIXEL_MACHINE_LENGTHS[size] })),
   cameraMoves: CAMERA_MOVES,
   sound: PIXEL_MACHINE_SOUND,

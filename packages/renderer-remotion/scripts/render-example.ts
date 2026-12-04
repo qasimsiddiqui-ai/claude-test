@@ -1,20 +1,20 @@
-// Renders a format's example with the real adapter, using the fixture images
+// Renders a style's example with the real adapter, using the fixture assets
 // served by a tiny local HTTP server. For checking the renderer by eye.
 //
-//   npx tsx packages/renderer-remotion/scripts/render-example.ts news
+//   npx tsx packages/renderer-remotion/scripts/render-example.ts paper
 //   npx tsx packages/renderer-remotion/scripts/render-example.ts all
-//   npx tsx packages/renderer-remotion/scripts/render-example.ts listicle --frames 0,120,400
-//   npx tsx packages/renderer-remotion/scripts/render-example.ts versus --video            # + draft MP4
-//   npx tsx packages/renderer-remotion/scripts/render-example.ts news --video --audio      # + tone clip per line
+//   npx tsx packages/renderer-remotion/scripts/render-example.ts pixel-machine --frames 0,120,400
+//   npx tsx packages/renderer-remotion/scripts/render-example.ts pixel-machine --video     # + draft MP4
+//   npx tsx packages/renderer-remotion/scripts/render-example.ts paper --video --audio     # + tone clip per line
 //   ... --final     full resolution stills / final-quality video instead of draft
-//   ... --spec my.json   render this spec instead of the format's example (output: out/<format>-<file name>/)
-//   ... --size 16:9      render the example in another size (9:16, 16:9, 1:1; output: out/<format>-16x9/)
+//   ... --spec my.json   render this spec instead of the style's example (output: out/<style>-<file name>/)
+//   ... --size 16:9      render the example in another size (9:16, 16:9, 1:1; output: out/<style>-16x9/)
 //   ... --asset pixel-padlock   stills of one fixture asset alone in the style (assembled and exploded)
 //   paper --asset paper-vault   (Paper: a data table, SVG or image fixture; the kind comes from the file)
 //   ... --gl swangle   Chromium GL backend (default: $STUDIO_CHROMIUM_GL, else "angle").
-//                      The 3D format (explainer3d) needs WebGL: use swangle on a machine without a GPU.
+//                      Pixel Machine and Paper's maps and objects need WebGL: use swangle on a machine without a GPU.
 //
-// Output: packages/renderer-remotion/out/<format>/ (stills, draft.mp4, audio/).
+// Output: packages/renderer-remotion/out/<style>/ (stills, draft.mp4, audio/).
 // Headless Chrome's system libraries and ffmpeg come from the OS (see apps/worker/README.md).
 // Overrides: $STUDIO_CHROMIUM_LIBS (extra library folder), $FFMPEG_DIR (folder with ffmpeg/ffprobe).
 
@@ -45,7 +45,7 @@ const { values: opt, positionals } = parseArgs({
   },
 });
 
-/** What to render: a spec file, or the example of one format (or of all). */
+/** What to render: a spec file, or the example of one style (or of all). */
 const jobs = (): { name: string; spec: VideoSpec; outDir: string }[] => {
   if (opt.spec) {
     const v = validateSpec(JSON.parse(readFileSync(opt.spec, "utf8")), { fillIds: true });
@@ -56,13 +56,13 @@ const jobs = (): { name: string; spec: VideoSpec; outDir: string }[] => {
   const target = positionals[0] ?? "all";
   if (opt.size && !isSize(opt.size)) throw new Error(`--size must be 9:16, 16:9 or 1:1`);
   return (target === "all" ? listStyles().map((f) => f.id) : [target]).map((id) => {
-    const format = getStyle(id);
-    if (!format) throw new Error(`Unknown format ${id}`);
+    const style = getStyle(id);
+    if (!style) throw new Error(`Unknown style ${id}`);
     if (opt.size && isSize(opt.size)) {
-      const spec = { ...format.example, meta: { ...format.example.meta, ...SIZE_DIMENSIONS[opt.size] } };
+      const spec = { ...style.example, meta: { ...style.example.meta, ...SIZE_DIMENSIONS[opt.size] } };
       return { name: `${id} ${opt.size}`, spec, outDir: path.join(pkg, "out", `${id}-${opt.size.replace(":", "x")}`) };
     }
-    return { name: id, spec: format.example, outDir: path.join(pkg, "out", id) };
+    return { name: id, spec: style.example, outDir: path.join(pkg, "out", id) };
   });
 };
 

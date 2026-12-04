@@ -67,17 +67,15 @@ export type StyleStatus = "draft" | "published";
  * registry (see ./blocks.ts), so it is not written by hand.
  */
 export interface StyleSource<S extends VideoSpec = VideoSpec> {
-  /** Stable id, e.g. "news". Stored on the video and in spec.format.id. */
+  /** Stable id, e.g. "paper". Stored on the video and in spec.format.id. */
   id: string;
   /** Integer version. A change of look is a new version; old videos keep theirs (ADR-0005). */
   version: number;
-  /** Human name, e.g. "News explainer". */
+  /** Human name, e.g. "Pixel Machine". */
   name: string;
   /** One or two sentences: what kind of video this is. */
   description: string;
   status: StyleStatus;
-  /** One of the four old formats, kept as the only working path until milestone 5 removes them. */
-  legacy: boolean;
   /** The sizes this style draws, each with its length range. */
   sizes: StyleSize[];
   /** Zod schema of the FULL spec of this style (envelope + typed meta and scenes). */

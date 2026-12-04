@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { getStyle, paperStyle, pixelMachineStyle as pm, validateSpec } from "@studio/formats";
 import { buildTimeline } from "@studio/video-spec";
-import { ASSET_PREVIEWS, SUPPORTED_FORMATS } from "../remotion/supported";
+import { ASSET_PREVIEWS, SUPPORTED_STYLES } from "../remotion/supported";
 import { ambientBed, chiptune, duckUnder, encodeWav, fitMusic, integratedLufs, mixNarration, mixPaper, mixSoundtrack, narratedSoundtrack, placeAt, SAMPLE_RATE, soundtrackFor, type Stereo } from "./index";
 
 const spec = validateSpec(pm.pixelMachineExample).spec!;
@@ -27,14 +27,14 @@ describe("sound at render", () => {
     expect(rms(at)).toBeGreaterThan(rms(at - 2205));
   });
 
-  it("narrated styles get no generated soundtrack", () => {
-    expect(soundtrackFor(getStyle("news")!.example)).toBeNull();
+  it("narrated styles get no generated soundtrack (Paper mixes its own under the voice)", () => {
+    expect(soundtrackFor(getStyle("paper")!.example)).toBeNull();
   });
 });
 
 describe("pixel-machine in the renderer", () => {
   it("is drawn by id and version, and previews parts-kit objects, models and SVGs", () => {
-    expect(SUPPORTED_FORMATS).toContainEqual({ id: "pixel-machine", versions: [1] });
+    expect(SUPPORTED_STYLES).toContainEqual({ id: "pixel-machine", versions: [1] });
     expect(ASSET_PREVIEWS).toContainEqual({ id: "pixel-machine", versions: [1], kinds: ["parts", "model", "svg"] });
   });
 
@@ -156,7 +156,7 @@ describe("Paper: narration with a generated bed", () => {
       for (let i = Math.round((l.startFrame / t.fps) * SAMPLE_RATE); i < Math.min(n, Math.round((l.endFrame / t.fps) * SAMPLE_RATE)); i++) voice.left[i] = voice.right[i] = 0.2 * Math.sin((2 * Math.PI * 180 * i) / SAMPLE_RATE);
 
   it("is drawn and voiced by the renderer, with previews of data, SVGs and images", () => {
-    expect(SUPPORTED_FORMATS).toContainEqual({ id: "paper", versions: [1] });
+    expect(SUPPORTED_STYLES).toContainEqual({ id: "paper", versions: [1] });
     expect(ASSET_PREVIEWS).toContainEqual({ id: "paper", versions: [1], kinds: ["data", "svg", "image"] });
     expect(narratedSoundtrack(paper)).toBe(true);
     expect(narratedSoundtrack(spec)).toBe(false);

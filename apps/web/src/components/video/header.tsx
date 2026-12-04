@@ -62,9 +62,15 @@ export function VideoHeader() {
           Board
         </Button>
         <span className="font-mono text-xs tabular-nums">#{v.number}</span>
-        <Badge variant="outline" render={<Link href={`/styles/${v.styleId}`} />} title="Style">
-          {data.style ? data.style.name : v.styleId} v{v.styleVersion}
-        </Badge>
+        {data.style ? (
+          <Badge variant="outline" render={<Link href={`/styles/${v.styleId}`} />} title="Style">
+            {data.style.name} v{v.styleVersion}
+          </Badge>
+        ) : (
+          <Badge variant="outline" className="border-amber-500/40 text-amber-800 dark:text-amber-300" title="This style was removed from the studio">
+            {v.styleId} v{v.styleVersion} · no longer available
+          </Badge>
+        )}
         <Badge variant="outline" className="font-mono" title="Size">
           {v.size}
         </Badge>
@@ -90,7 +96,7 @@ export function VideoHeader() {
             </Button>
           ) : null}
           {next && !approved && !atStop ? (
-            <Button onClick={() => void moveNext()} disabled={moving || archived}>
+            <Button onClick={() => void moveNext()} disabled={moving || archived || Boolean(data.styleGone)}>
               {moving ? <Spinner data-icon="inline-start" /> : null}
               <span className="hidden sm:inline">Move to</span>
               <span className="sm:hidden">Next:</span> {STEP_LABELS[next]}

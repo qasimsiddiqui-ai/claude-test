@@ -10,7 +10,7 @@ import { ReadOnlyNote, SettingsSection } from "./section";
 
 export type StyleRow = { id: string; name: string; description: string; version: number; sizes: string[] };
 
-export function StylesSection({ styles, enabled, canManage }: { styles: StyleRow[]; enabled: string[]; canManage: boolean }) {
+export function StylesSection({ styles, enabled, canManage, waiting }: { styles: StyleRow[]; enabled: string[]; canManage: boolean; waiting?: string | null }) {
   const router = useRouter();
   const [on, setOn] = useState(() => new Set(enabled));
   const [pending, startTransition] = useTransition();
@@ -36,7 +36,16 @@ export function StylesSection({ styles, enabled, canManage }: { styles: StyleRow
 
   return (
     <SettingsSection id="styles" title="Styles" description="Published styles offered when making a video. Existing videos keep their style. Open a style to read it.">
-      <ul className="divide-y rounded-lg border">
+      {styles.length === 0 ? (
+        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+          {waiting ?? "No style is published yet."}{" "}
+          <Link href="/styles" className="underline underline-offset-2">
+            See the styles
+          </Link>
+          .
+        </p>
+      ) : null}
+      <ul className={styles.length ? "divide-y rounded-lg border" : "hidden"}>
         {styles.map((f) => (
           <li key={f.id} className="flex items-start gap-3 px-3 py-3">
             <div className="min-w-0 flex-1">

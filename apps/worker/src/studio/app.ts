@@ -66,7 +66,7 @@ export class StudioMcp {
 
 /** What get_preview_props returns (apps/web/src/server/mcp/tools/preview.ts). */
 export type PreviewData = {
-  video: { id: string; number: number; title: string; format: string; formatVersion: number; link: string };
+  video: { id: string; number: number; title: string; style: string; styleVersion: number; size: string; link: string };
   props: PreviewProps;
   images: { id: string; ref: string; label: string | null; filename: string | null; used: boolean }[];
   missingImages: string[];

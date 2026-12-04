@@ -11,6 +11,7 @@ import { getAuth } from "@/server/auth";
 import { ownerEmails } from "@/server/auth/options";
 import { requirePageCtx } from "@/server/context";
 import { listWorkers, myWorkers } from "@/server/core/workers";
+import { stylesWaitingNote } from "@/server/core/styles";
 import { appUrl } from "@/server/env";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -101,6 +102,7 @@ export default async function SettingsPage() {
             styles={styles.map((f) => ({ id: f.id, name: f.name, description: f.description, version: f.version, sizes: f.sizes.map((z) => z.size) }))}
             enabled={enabled ?? styles.map((f) => f.id)}
             canManage={canManage}
+            waiting={stylesWaitingNote(ctx.role)}
           />
           <ConnectClaudeSection mcpUrl={`${base}/mcp`} />
           {isOwner ? (

@@ -42,7 +42,7 @@ function parseLanguage(language: string | undefined): string {
 /** A style a new video may use, by id (startRule: draft styles only for pilots, made by an owner or admin). */
 async function pickStyle(ctx: Ctx, styleId: string) {
   const style = listStyles().find((s) => s.id === styleId);
-  if (!style) throw new InputError(`Style "${styleId}" is not available in this workspace.`);
+  if (!style) throw new InputError(`There is no style "${styleId}". Styles: ${listStyles().map((s) => s.id).join(", ")}.`);
   const rule = startRule(style, await enabledStyleIds(ctx), ctx.role);
   if (!rule.ok) throw new InputError(rule.reason);
   return style;

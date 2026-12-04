@@ -12,6 +12,7 @@ import type { Ctx } from "../context";
 import { getVideoOrThrow, syncStepStatus } from "./change";
 import { ALLOWED_TYPES, InputError, assertAllowedFile, hashBytes } from "./media";
 import { isOnline } from "./online";
+import { styleGoneMessage } from "./steps";
 import { PreviewableAssetKindSchema, type WorkerCapabilities } from "@studio/contracts";
 
 /** What upload_asset records on the asset row (`meta`). */
@@ -28,7 +29,7 @@ export type UploadResult = { ok: boolean; asset: AssetRow | null; issues: AssetI
 
 function styleOf(video: { styleId: string; styleVersion: number }) {
   const style = getStyle(video.styleId, video.styleVersion);
-  if (!style) throw new InputError(`Style ${video.styleId} v${video.styleVersion} is not installed.`);
+  if (!style) throw new InputError(styleGoneMessage(video));
   return style;
 }
 
@@ -263,6 +264,7 @@ export async function assetPreviews(ctx: Ctx, video: { id: string; styleId: stri
  */
 export async function queueAssetPreview(ctx: Ctx, videoRef: string | number, assetRef: string) {
   const video = await getVideoOrThrow(ctx, videoRef);
+  styleOf(video);
   const asset = await getDescriptionAsset(ctx, video.id, assetRef, video);
   if (!isSize(video.size)) throw new InputError(`The video's size "${video.size}" is not a size.`);
   for (const j of await ctx.repo.jobs.activeForVideo(video.id, "asset_still")) {

@@ -30,6 +30,22 @@ export function startRule(style: Pick<StyleDefinition, "id" | "name" | "status">
   return { ok: true, pilot: false };
 }
 
+/**
+ * What to tell this person while no style is published (every style is a
+ * draft until the owner approves its pilots and publishes it), else null. The
+ * Styles page, the new-video form, list_styles and create_video all say this.
+ */
+export function stylesWaitingNote(role: Role): string | null {
+  const styles = listStyles();
+  if (styles.some((s) => s.status === "published")) return null;
+  const names = styles.map((s) => s.name);
+  const which = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are drafts` : `${names[0] ?? "Every style"} is a draft`;
+  const waiting = `No style is published yet: ${which} waiting for the owner to watch their pilot videos and publish them.`;
+  return manages(role)
+    ? `${waiting} You can make pilot videos in a draft style; everyone can make videos in a style once it is published.`
+    : `${waiting} Until then only an owner or admin can make videos (pilots); you can work on the videos already here.`;
+}
+
 /** What every list of styles shows. */
 export function styleSummary(s: StyleDefinition) {
   return {
@@ -38,7 +54,6 @@ export function styleSummary(s: StyleDefinition) {
     name: s.name,
     description: s.description,
     status: s.status,
-    legacy: s.legacy,
     sizes: s.sizes.map((z) => ({ size: z.size, label: SIZE_LABELS[z.size as Size], lengthSeconds: z.lengthSeconds, targetSeconds: z.targetSeconds })),
     narrated: Boolean(s.sound.narration),
     blockCount: s.blocks.length,
@@ -77,7 +92,7 @@ export async function stylesView(ctx: Ctx) {
 /**
  * What the new-video form offers: the styles this person may start a video in
  * (drafts only for owners and admins, marked as pilots), each with the sizes it
- * draws, and the narration languages.
+ * draws, the narration languages, and a notice while no style is published.
  */
 export async function newVideoOptions(ctx: Ctx) {
   const enabled = await enabledStyleIds(ctx);
@@ -85,7 +100,7 @@ export async function newVideoOptions(ctx: Ctx) {
     const rule = startRule(s, enabled, ctx.role);
     return rule.ok ? [{ id: s.id, name: s.name, description: s.description, status: s.status, pilot: rule.pilot, sizes: styleSummary(s).sizes }] : [];
   });
-  return { styles, languages: [...LANGUAGES] as string[] };
+  return { styles, languages: [...LANGUAGES] as string[], notice: stylesWaitingNote(ctx.role) };
 }
 export type NewVideoOptions = Awaited<ReturnType<typeof newVideoOptions>>;
 export type StylesView = Awaited<ReturnType<typeof stylesView>>;

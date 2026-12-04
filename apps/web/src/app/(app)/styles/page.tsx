@@ -4,13 +4,14 @@ import { BlocksIcon, MicIcon, MicOffIcon, VideoIcon } from "lucide-react";
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { SizeChip, StyleStatusBadges } from "@/components/styles/style-badges";
 import { requirePageCtx } from "@/server/context";
-import { stylesView } from "@/server/core/styles";
+import { stylesView, stylesWaitingNote } from "@/server/core/styles";
 
 export const metadata: Metadata = { title: "Styles" };
 
 export default async function StylesPage() {
   const ctx = await requirePageCtx();
   const styles = await stylesView(ctx);
+  const waiting = stylesWaitingNote(ctx.role);
   return (
     <div className="flex flex-1 flex-col gap-6 px-4 py-6 lg:px-6">
       <div>
@@ -20,6 +21,11 @@ export default async function StylesPage() {
           read it, switch it on or off for this workspace, or make a video in it.
         </p>
       </div>
+      {waiting ? (
+        <p role="status" className="max-w-3xl rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
+          {waiting}
+        </p>
+      ) : null}
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
         {styles.map((s) => (
           <li key={s.id}>
@@ -32,7 +38,7 @@ export default async function StylesPage() {
                   <span className="font-mono text-xs font-normal text-muted-foreground">v{s.version}</span>
                 </CardTitle>
                 <CardAction>
-                  <StyleStatusBadges status={s.status} legacy={s.legacy} />
+                  <StyleStatusBadges status={s.status} />
                 </CardAction>
                 <CardDescription className="line-clamp-3">{s.description}</CardDescription>
               </CardHeader>

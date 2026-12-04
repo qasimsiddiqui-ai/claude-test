@@ -1,9 +1,9 @@
-// Draft / published / legacy, the same on every styles screen.
+// Draft / published, the same on every styles screen.
 
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-export function StyleStatusBadges({ status, legacy, className }: { status: string; legacy: boolean; className?: string }) {
+export function StyleStatusBadges({ status, className }: { status: string; className?: string }) {
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-1.5", className)}>
       {status === "draft" ? (
@@ -15,11 +15,6 @@ export function StyleStatusBadges({ status, legacy, className }: { status: strin
           Published
         </Badge>
       )}
-      {legacy ? (
-        <Badge variant="outline" className="text-muted-foreground">
-          Legacy
-        </Badge>
-      ) : null}
     </span>
   );
 }

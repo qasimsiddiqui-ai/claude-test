@@ -13,6 +13,21 @@ import { estimateWordTimings } from "@studio/video-spec";
 import { createTestDatabase, seedWorkspace } from "../../../../../packages/db/src/test-utils";
 import type { Ctx, Role } from "../context";
 
+type Registry = typeof import("@studio/formats");
+
+/**
+ * The style registry with `ids` published, as the owner does after watching
+ * their pilots (every real style is a draft until then). For tests of the
+ * published-style rules; this file does not import the registry, so a mock
+ * factory can use it:
+ *
+ *   vi.mock("@studio/formats", async (orig) => (await import("./test-kit")).publishStyles(await orig(), ["paper"]));
+ */
+export function publishStyles(mod: Registry, ids: string[]): Registry {
+  const pub = <T extends { id: string; status: string } | undefined>(s: T): T => (s && ids.includes(s.id) ? { ...s, status: "published" } : s);
+  return { ...mod, getStyle: (id, version) => pub(mod.getStyle(id, version)), listStyles: () => mod.listStyles().map(pub) };
+}
+
 export const holder: { db?: Database; env?: Record<string, unknown> } = {};
 
 export const envMock = {
@@ -115,7 +130,7 @@ export async function runNextJob(ctx: Ctx, auth: Awaited<ReturnType<typeof regis
       durationSec: render.durationSec ?? 40,
       width: render.width ?? 1080,
       height: render.height ?? 1920,
-      fps: 30,
+      fps: payload.spec.meta.fps,
       sizeBytes: 1000,
       hasAudio: render.hasAudio ?? true,
       // What a worker reports it mixed in: the payload's sound, else the style's recipe.

@@ -4,10 +4,11 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CompleteRequestSchema, StillsPayloadSchema } from "@studio/contracts";
-import { getStyle, imageRefs, validateSpec } from "@studio/formats";
+import { validateSpec } from "@studio/formats";
 import { buildTimeline, clipTimelineOptions, estimateWordTimings } from "@studio/video-spec";
 import type { Ctx } from "../context";
 import { addImages, registerWorker, runNextJob, setupStudio } from "./test-kit";
+import { freeLine, paperAssets, paperScript } from "./test-styles";
 
 vi.mock("server-only", () => ({}));
 vi.mock("../env", async () => (await import("./test-kit")).envMock);
@@ -31,17 +32,14 @@ const session = () =>
   }) as unknown as Session;
 const text = (r: { content: { type: string; text?: string }[] }) => r.content.filter((c) => c.type === "text").map((c) => c.text).join("\n");
 
-type Spec = { scenes: { lines: { id: string; text: string; display?: string }[] }[] };
-
-async function voicedNewsVideo() {
-  const news = getStyle("news")!;
-  const v = await createVideo(ctx, { title: "N", styleId: "news" });
-  await saveScript(ctx, v.id, news.example);
-  await addImages(ctx, v.id, imageRefs(news.example));
+async function voicedPaperVideo() {
+  const v = await createVideo(ctx, { title: "Gold", styleId: "paper" });
+  await saveScript(ctx, v.id, paperScript());
+  await addImages(ctx, v.id, paperAssets());
   const auth = await registerWorker(ctx);
   await queueJob(ctx, v.id, "tts", {});
   await runNextJob(ctx, auth);
-  return { v, auth, news, video: async () => (await ctx.repo.videos.get(v.id))! };
+  return { v, auth, video: async () => (await ctx.repo.videos.get(v.id))! };
 }
 
 describe("word timings through the protocol", () => {
@@ -55,7 +53,7 @@ describe("word timings through the protocol", () => {
   });
 
   it("stores them with each clip, shows them in get_video and passes them in render payloads", async () => {
-    const { v, auth, video } = await voicedNewsVideo();
+    const { v, auth, video } = await voicedPaperVideo();
     const state = await loadVideoState(ctx, await video());
     expect(state.audioComplete).toBe(true);
     for (const l of state.lines) {
@@ -77,18 +75,18 @@ describe("word timings through the protocol", () => {
     const t = buildTimeline(payload.spec, clipTimelineOptions(payload.audio));
     const tl = t.scenes.flatMap((s) => s.lines).find((l) => l.lineId === first.lineId)!;
     expect(tl.wordsFromAudio).toBe(true);
-    expect(tl.words[1]!.startFrame).toBe(tl.startFrame + Math.round((first.words![1]!.startMs / 1000) * 30));
+    expect(tl.words[1]!.startFrame).toBe(tl.startFrame + Math.round((first.words![1]!.startMs / 1000) * payload.spec.meta.fps));
   });
 });
 
 describe("clip freshness", () => {
   it("a display override keeps the clip; a text change or a new voice makes clips out of date", async () => {
-    const { v, news, video } = await voicedNewsVideo();
-    const spec = structuredClone(news.example) as Spec;
-    const line = spec.scenes[0]!.lines[0]!;
+    const { v, video } = await voicedPaperVideo();
+    const spec = paperScript();
+    const line = freeLine(spec);
 
     // display only: the clip still matches (the voice reads `text`)
-    line.display = line.text.replace(/\bfirst\b/, "1st");
+    line.display = "Why buy while it is falling? Rewind to 2022.";
     const shown = await saveScript(ctx, v.id, spec);
     expect(shown.saved).toBe(true);
     let s = await loadVideoState(ctx, await video());
@@ -110,18 +108,17 @@ describe("clip freshness", () => {
   });
 
   it("validateSpec checks a display override with the subtitle rules", () => {
-    const spec = structuredClone(getStyle("news")!.example) as Spec;
-    spec.scenes[0]!.lines[0]!.display = "x".repeat(90);
+    const spec = paperScript();
+    freeLine(spec).display = "Why *buy* while it's *falling*? Rewind to 2022.";
     const r = validateSpec(spec);
-    expect(r.issues.find((i) => i.code === "subtitle.too_long")?.path?.at(-1)).toBe("display");
+    expect(r.issues.find((i) => i.code === "subtitle.highlights")?.path?.at(-1)).toBe("display");
   });
 });
 
 describe("get_style", () => {
   it("explains display text for narrated styles, and not for silent ones", async () => {
-    const news = text(await getStyleTool.run({ style: "news", parts: ["guide"] }, session()));
-    expect(news).toMatch(/## Spoken and shown: `display`/);
-    expect(news).not.toMatch(/## Word anchors/); // legacy styles take no anchors
+    const paper = text(await getStyleTool.run({ style: "paper", parts: ["guide"] }, session()));
+    expect(paper).toMatch(/## Spoken and shown: `display`/);
     const pm = text(await getStyleTool.run({ style: "pixel-machine", parts: ["guide"] }, session()));
     expect(pm).not.toMatch(/Spoken and shown/);
   });

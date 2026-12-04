@@ -137,7 +137,7 @@ export async function saveScriptAction(
 }
 
 // ---------------------------------------------------------------------------
-// Assets (images: the only kind of asset the legacy styles use)
+// Assets: images with their licence and author (other kinds arrive through upload_asset and the Library)
 
 const Provenance = z.object({
   license: z.string().trim().min(1, "Give the licence.").max(200),

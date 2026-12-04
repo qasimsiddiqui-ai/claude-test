@@ -4,7 +4,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDatabase, seedWorkspace } from "../../../../../../packages/db/src/test-utils";
 import { workspaceRepo } from "@studio/db";
-import { getStyle, imageRefs } from "@studio/formats";
 import type { Ctx } from "../../context";
 
 const holder: { env?: Record<string, unknown> } = {};
@@ -16,6 +15,7 @@ const { loadVideoState } = await import("../../core/state");
 const { InputError } = await import("../../core/media");
 const { verifyBlobUrl } = await import("../../blob");
 const { getPreviewPropsTool } = await import("./preview");
+const { paperAssets, paperScript } = await import("../../core/test-styles");
 type Session = import("../session").McpSession;
 
 const SECRET = "s".repeat(40);
@@ -42,10 +42,9 @@ type Structured = {
 
 describe("get_preview_props", () => {
   it("returns the spec, signed links to every image and the up-to-date clips", async () => {
-    const format = getStyle("listicle")!;
-    const video = await createVideo(ctx, { title: "Top 3", styleId: "listicle" });
-    expect((await saveScript(ctx, video.id, format.example)).saved).toBe(true);
-    for (const id of [...imageRefs(format.example), "spare-photo"]) {
+    const video = await createVideo(ctx, { title: "Gold", styleId: "paper" });
+    expect((await saveScript(ctx, video.id, paperScript())).saved).toBe(true);
+    for (const id of [...paperAssets(), "spare-photo"]) {
       await ctx.repo.assets.create({ id, videoId: video.id, kind: "image", contentType: "image/jpeg", filename: `${id}.jpg`, status: "ready", license: "CC0", author: "A" });
     }
     const state = await loadVideoState(ctx, (await ctx.repo.videos.get(video.id))!);
@@ -58,7 +57,7 @@ describe("get_preview_props", () => {
     expect(r.isError).toBeFalsy();
     const s = r.structuredContent as Structured;
     expect(s.props.spec).toEqual(state.spec);
-    expect(Object.keys(s.props.assets).sort()).toEqual([...imageRefs(format.example), "spare-photo"].sort());
+    expect(Object.keys(s.props.assets).sort()).toEqual([...paperAssets(), "spare-photo"].sort());
     expect(s.images.find((i) => i.id === "spare-photo")?.used).toBe(false);
     expect(Object.keys(s.props.audio)).toEqual([first!.lineId]);
     expect(s.props.audio[first!.lineId]!.durationMs).toBe(2100);
@@ -70,11 +69,11 @@ describe("get_preview_props", () => {
     expect(url.pathname).toBe("/api/blob/ws1/spare-photo");
     expect(await verifyBlobUrl(SECRET, "get", "ws1", "spare-photo", url.searchParams)).toBe(true);
     expect(await verifyBlobUrl(SECRET, "get", "ws1", "clip1", url.searchParams)).toBe(false);
-    expect((r.content[0] as { text: string }).text).toMatch(/5 image\(s\), 1 voice clip\(s\)/);
+    expect((r.content[0] as { text: string }).text).toMatch(/4 image\(s\), 1 voice clip\(s\)/);
   });
 
   it("refuses a video without a valid script", async () => {
-    const video = await createVideo(ctx, { title: "Empty", styleId: "listicle" });
+    const video = await createVideo(ctx, { title: "Empty", styleId: "paper" });
     await expect(getPreviewPropsTool.run({ video: video.number }, session)).rejects.toBeInstanceOf(InputError);
   });
 });

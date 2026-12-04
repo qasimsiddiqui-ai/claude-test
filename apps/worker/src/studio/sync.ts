@@ -80,7 +80,7 @@ export class SpecSync {
     const r = await this.app.saveSpec(local, { allowErrors: this.opts.allowErrors ?? false });
     if (!r.saved) return { kind: "rejected", summary: r.summary, issues: r.issues };
 
-    // The app stores the spec as its format parses it (defaults, filled ids).
+    // The app stores the spec as its style parses it (defaults, filled ids).
     // When that differs from the local file, the caller writes it back.
     const stored = await this.app.fetchSpec();
     this.base = this.synced = stored;

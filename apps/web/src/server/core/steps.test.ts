@@ -30,9 +30,9 @@ function state(over: Over = {}): VideoState {
   const { video, ...rest } = over;
   const step = (video?.step ?? rest.step ?? "idea") as VideoState["step"];
   return {
-    video: { title: "T", styleId: "news", styleVersion: 1, size: "9:16", language: "en", pilot: false, brief: "brief", briefReady: true, spec: {}, step, ...video } as VideoState["video"],
+    video: { title: "T", styleId: "paper", styleVersion: 1, size: "9:16", language: "en", pilot: false, brief: "brief", briefReady: true, spec: {}, step, ...video } as VideoState["video"],
     step,
-    style: getStyle("news")!,
+    style: getStyle("paper")!,
     size: "9:16",
     styleEnabled: true,
     spec: { meta: { fps: 30 } } as never,
@@ -65,15 +65,21 @@ function state(over: Over = {}): VideoState {
 const codes = (st: Parameters<typeof checkStepExit>[0], s: VideoState) => checkStepExit(st, s).issues.filter((i) => i.severity === "error").map((i) => i.code);
 
 describe("step exit checks", () => {
+  it("a video whose style was removed cannot leave any step", () => {
+    const gone = state({ style: null, styleEnabled: false, video: { styleId: "versus" } });
+    for (const st of STEPS) expect(codes(st, gone), st).toEqual(["style.gone"]);
+    expect(checkStepExit("voice", gone).issues[0]!.message).toMatch(/^Style no longer available: "versus" v1 was removed/);
+  });
+
   it("passes a complete video through every step", () => {
     for (const st of STEPS) expect(checkStepExit(st, state()).ok, st).toBe(true);
   });
 
-  it("idea needs a title, an installed style that is switched on, a size the style draws, English", () => {
+  it("idea needs a title, a style that is switched on, a size the style draws, English", () => {
     expect(codes("idea", state({ video: { title: " " } }))).toEqual(["idea.title"]);
-    expect(codes("idea", state({ style: null }))).toEqual(["idea.style"]);
     expect(codes("idea", state({ styleEnabled: false }))).toEqual(["idea.style_off"]);
-    expect(codes("idea", state({ size: "16:9", video: { size: "16:9" } }))).toEqual(["idea.size"]);
+    const tallOnly = { ...getStyle("paper")!, sizes: getStyle("paper")!.sizes.filter((z) => z.size === "9:16") };
+    expect(codes("idea", state({ style: tallOnly, size: "16:9", video: { size: "16:9" } }))).toEqual(["idea.size"]);
     expect(codes("idea", state({ size: null, video: { size: "4:3" } }))).toEqual(["idea.size"]);
     expect(codes("idea", state({ video: { language: "fr" } }))).toEqual(["idea.language"]);
   });
@@ -112,7 +118,7 @@ describe("step exit checks", () => {
 
   it("render runs the file checks: fresh, frame size, frame rate, length, audio", () => {
     expect(codes("render", state({ finalFresh: false }))).toEqual(["render.final"]);
-    const bad = { id: "f", width: 1920, height: 1080, durationMs: 90_000, meta: { fps: 25, hasAudio: false } } as never;
+    const bad = { id: "f", width: 1920, height: 1080, durationMs: 130_000, meta: { fps: 25, hasAudio: false } } as never;
     expect(renderFileChecks(state({ latestFinal: bad })).map((i) => i.code)).toEqual(["render.size", "render.fps", "render.length", "render.audio"]);
     expect(renderFileChecks(state({ latestFinal: bad, silent: true })).map((i) => i.code)).not.toContain("render.audio");
   });
