@@ -1,6 +1,6 @@
 "use client";
 
-import { STAGES, STAGE_LABELS, type Stage } from "@studio/contracts";
+import { STEPS, STEP_LABELS, type Step } from "@studio/contracts";
 import { AlertTriangleIcon, ArrowRightIcon, CheckIcon, CircleDashedIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -16,13 +16,13 @@ import { useVideo } from "./video-context";
  *
  * `hide` drops issues the tab already shows in its own way.
  */
-export function StageCheck({ stage, className, hide }: { stage: Stage; className?: string; hide?: (code: string) => boolean }) {
+export function StageCheck({ stage, className, hide }: { stage: Step; className?: string; hide?: (code: string) => boolean }) {
   const { data, archived, setTab, move } = useVideo();
   const v = data.video;
-  const check = data.checks[STAGES.indexOf(stage)];
+  const check = data.checks[STEPS.indexOf(stage)];
   if (!check) return null;
   const issues = hide ? check.issues.filter((i) => !hide(i.code)) : check.issues;
-  const state = stageState(stage, v.stage, Boolean(v.approvedAt));
+  const state = stageState(stage, v.step, Boolean(v.finishedAt));
 
   if (state === "done") {
     return (
@@ -31,7 +31,7 @@ export function StageCheck({ stage, className, hide }: { stage: Stage; className
           <CheckIcon className="size-4 shrink-0" aria-hidden />
           <span>
             <span className="font-medium text-foreground">Done.</span>{" "}
-            {v.stage === stage ? "The video is approved." : `The card has moved on to ${STAGE_LABELS[v.stage]}; you can still make changes here.`}
+            {v.step === stage ? "The video is approved." : `The card has moved on to ${STEP_LABELS[v.step]}; you can still make changes here.`}
           </span>
         </p>
         {!check.ok && issues.length ? (
@@ -54,15 +54,15 @@ export function StageCheck({ stage, className, hide }: { stage: Stage; className
           <CircleDashedIcon className="size-4 shrink-0" aria-hidden />
           <span>
             <span className="font-medium text-foreground">Not started yet.</span> The card is in{" "}
-            <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => setTab(v.stage)}>
-              {STAGE_LABELS[v.stage]}
+            <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => setTab(v.step)}>
+              {STEP_LABELS[v.step]}
             </button>
             .
           </span>
         </p>
         {issues.length ? (
           <>
-            <p className="mt-2 mb-1 text-xs">When it gets here, {STAGE_LABELS[stage]} needs:</p>
+            <p className="mt-2 mb-1 text-xs">When it gets here, {STEP_LABELS[stage]} needs:</p>
             <IssueList issues={issues} muted />
           </>
         ) : null}
@@ -71,11 +71,11 @@ export function StageCheck({ stage, className, hide }: { stage: Stage; className
   }
 
   // The card's current stage.
-  const status = v.stageStatus;
+  const status = v.stepStatus;
   const style = stageStatusStyle(status);
   const job = data.jobs.find((j) => j.status === "queued" || j.status === "running");
   const next = move.next;
-  const goal = next ? `To move on to ${STAGE_LABELS[next]}` : "Before approving";
+  const goal = next ? `To move on to ${STEP_LABELS[next]}` : "Before approving";
   const busy = status === "queued" || status === "running";
   const ready = check.ok && !busy && next !== null;
 
@@ -89,11 +89,11 @@ export function StageCheck({ stage, className, hide }: { stage: Stage; className
     ) : null;
   } else if (check.ok) {
     if (next) {
-      detail = <span className="text-muted-foreground">Everything {STAGE_LABELS[stage]} needs is in place.</span>;
+      detail = <span className="text-muted-foreground">Everything {STEP_LABELS[stage]} needs is in place.</span>;
       action = (
         <Button size="sm" onClick={() => void move.moveNext()} disabled={move.moving || archived} className="ml-auto">
           {move.moving ? <Spinner data-icon="inline-start" /> : null}
-          Move to {STAGE_LABELS[next]}
+          Move to {STEP_LABELS[next]}
           {move.moving ? null : <ArrowRightIcon data-icon="inline-end" />}
         </Button>
       );
@@ -118,7 +118,7 @@ export function StageCheck({ stage, className, hide }: { stage: Stage; className
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-sm">
         <span className={cn("size-2 shrink-0 rounded-full", ready ? stageStatusStyle("done").dotClassName : style.dotClassName, status === "running" && "animate-pulse")} aria-hidden />
         <span className="font-medium">
-          {ready ? `Ready to move to ${STAGE_LABELS[next]}` : `${STAGE_LABELS[stage]}: ${stageStatusLabel(status)}`}
+          {ready ? `Ready to move to ${STEP_LABELS[next]}` : `${STEP_LABELS[stage]}: ${stageStatusLabel(status)}`}
         </span>
         {detail}
         {action}

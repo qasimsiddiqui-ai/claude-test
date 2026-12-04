@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STAGES, STAGE_LABELS, type Stage } from "@studio/contracts";
+import { STEPS, STEP_LABELS, type Step } from "@studio/contracts";
 import { AlertTriangleIcon, ArchiveIcon, CheckIcon, CircleAlertIcon } from "lucide-react";
 import { cn } from "cn";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -19,10 +19,10 @@ import { VideoTab } from "./tabs/video-tab";
 import type { Detail, PageStatic } from "./types";
 import { useVideo, VideoProvider } from "./video-context";
 
-const isStage = (t: string): t is Stage => (STAGES as readonly string[]).includes(t);
+const isStage = (t: string): t is Step => (STEPS as readonly string[]).includes(t);
 
 export function VideoDetail({ initial, initialTab, statics }: { initial: Detail; initialTab: string | null; statics: PageStatic }) {
-  const [tab, setTabState] = useState<Stage>(initialTab && isStage(initialTab) ? initialTab : initial.video.stage);
+  const [tab, setTabState] = useState<Step>(initialTab && isStage(initialTab) ? initialTab : initial.video.step);
   const setTab = useCallback((t: string) => {
     if (!isStage(t)) return;
     setTabState(t);
@@ -53,13 +53,17 @@ export function VideoDetail({ initial, initialTab, statics }: { initial: Detail;
               <TabsContent value="script">
                 <ScriptTab />
               </TabsContent>
-              <TabsContent value="images">
+              <TabsContent value="assets">
                 <ImagesTab />
               </TabsContent>
-              <TabsContent value="audio">
+              <TabsContent value="voice">
                 <AudioTab />
               </TabsContent>
-              <TabsContent value="video">
+              {/* Preview and Render share the stills/draft/final tab until the UI is rebuilt for the eight steps. */}
+              <TabsContent value="preview">
+                <VideoTab />
+              </TabsContent>
+              <TabsContent value="render">
                 <VideoTab />
               </TabsContent>
               <TabsContent value="final">
@@ -81,7 +85,7 @@ export function VideoDetail({ initial, initialTab, statics }: { initial: Detail;
 function StageNav() {
   const { data, tab } = useVideo();
   const v = data.video;
-  const approved = Boolean(v.approvedAt);
+  const approved = Boolean(v.finishedAt);
   const scroller = useRef<HTMLDivElement>(null);
 
   // On narrow screens the row scrolls: keep the open tab in view.
@@ -96,19 +100,19 @@ function StageNav() {
   return (
     <div ref={scroller} className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
       <TabsList variant="line" aria-label="Stages" className="flex h-auto w-max min-w-full items-stretch justify-start gap-0 border-b p-0 group-data-horizontal/tabs:h-auto">
-        {STAGES.map((s, i) => {
-          const state = stageState(s, v.stage, approved);
+        {STEPS.map((s, i) => {
+          const state = stageState(s, v.step, approved);
           const check = data.checks[i];
-          const style = stageStatusStyle(approved ? "done" : v.stageStatus);
-          const toFix = state === "current" && v.stageStatus !== "done" ? (check?.issues.filter((x) => x.severity === "error").length ?? 0) : 0;
+          const style = stageStatusStyle(approved ? "done" : v.stepStatus);
+          const toFix = state === "current" && v.stepStatus !== "done" ? (check?.issues.filter((x) => x.severity === "error").length ?? 0) : 0;
           const changed = state === "done" && check && !check.ok && !approved;
-          const sub = state === "current" ? stageStatusLabel(v.stageStatus, approved) : STAGE_STATE_LABEL[state];
+          const sub = state === "current" ? stageStatusLabel(v.stepStatus, approved) : STAGE_STATE_LABEL[state];
           return (
             <TabsTrigger
               key={s}
               value={s}
-              aria-current={s === v.stage ? "step" : undefined}
-              aria-label={`${STAGE_LABELS[s]}: ${state === "current" ? `current stage, ${sub}${toFix ? `, ${toFix} to fix` : ""}` : sub}`}
+              aria-current={s === v.step ? "step" : undefined}
+              aria-label={`${STEP_LABELS[s]}: ${state === "current" ? `current stage, ${sub}${toFix ? `, ${toFix} to fix` : ""}` : sub}`}
               className={cn(
                 "h-auto min-w-[6.5rem] flex-auto shrink-0 flex-col items-start justify-start gap-0.5 rounded-none rounded-t-md px-2 py-2 text-left",
                 "group-data-horizontal/tabs:after:bottom-[-1px]",
@@ -117,10 +121,10 @@ function StageNav() {
             >
               <span className="flex items-center gap-1.5">
                 <StageMark state={state} n={i + 1} changed={Boolean(changed)} />
-                <span className={cn("text-sm leading-tight", state === "not_started" ? "font-normal" : "font-medium")}>{STAGE_LABELS[s]}</span>
+                <span className={cn("text-sm leading-tight", state === "not_started" ? "font-normal" : "font-medium")}>{STEP_LABELS[s]}</span>
               </span>
               <span className="flex items-center gap-1 text-[11px] leading-tight font-normal text-muted-foreground">
-                {state === "current" ? <span className={cn("size-1.5 shrink-0 rounded-full", style.dotClassName, v.stageStatus === "running" && "animate-pulse")} aria-hidden /> : null}
+                {state === "current" ? <span className={cn("size-1.5 shrink-0 rounded-full", style.dotClassName, v.stepStatus === "running" && "animate-pulse")} aria-hidden /> : null}
                 {sub}
                 {toFix ? <span className="ml-0.5 rounded-full bg-foreground/10 px-1.5 text-[10px] font-medium tabular-nums text-foreground">{toFix} to fix</span> : null}
               </span>

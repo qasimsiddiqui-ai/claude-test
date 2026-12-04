@@ -1,11 +1,11 @@
 # Shorts Studio
 
-A kanban production pipeline for short vertical videos. Each video is a ticket that moves through **Idea → Research → Script → Images → Audio → Video → Final**. Claude does research and scripting through the app's MCP server; a worker on a GPU PC generates the voice and renders with Remotion; you review and approve.
+A kanban production pipeline for short videos. Each video is made in a **style** and a **size** and moves through eight steps: **Idea → Research → Script → Assets → Voice → Preview → Render → Final**. Claude does research and scripting through the app's MCP server, leaving a step note at each step; a worker on any machine generates the voice and renders with Remotion; an owner or admin approves at the two stops, Script and Preview.
 
 - **Web app**: Next.js 16 on Cloudflare Workers, D1, R2, Better Auth (Google, invite-only, workspaces).
 - **MCP server** at `/mcp` for Claude Code and claude.ai.
-- **PC worker** that claims voice, stills and render jobs over HTTPS.
-- **Formats** as self-contained folders: news explainer, versus, listicle.
+- **Worker** that claims voice, stills and render jobs over HTTPS.
+- **Styles** as self-contained folders; today the four legacy ones (news explainer, versus, listicle, 3D explainer). See `docs/PRODUCT.md`.
 
 | Read | For |
 |---|---|
@@ -14,7 +14,7 @@ A kanban production pipeline for short vertical videos. Each video is a ticket t
 | [apps/worker/README.md](apps/worker/README.md) | Installing the worker on the GPU PC |
 | [apps/tts-server/README.md](apps/tts-server/README.md) | The local voice model server |
 | [apps/web/src/server/mcp/README.md](apps/web/src/server/mcp/README.md) | MCP tools and auth |
-| [packages/formats/README.md](packages/formats/README.md) | Adding a video format |
+| [packages/formats/README.md](packages/formats/README.md) | The style registry, and adding a style |
 
 ## Layout
 
@@ -24,8 +24,8 @@ apps/worker                 Runs on the GPU PC
 apps/tts-server             Voice model server (Python) on the GPU PC
 packages/contracts          Wire protocol between app and worker
 packages/db                 D1 schema, migrations, workspace-scoped queries
-packages/video-spec         Format-independent video description, timing, subtitles
-packages/formats            One folder per format
+packages/video-spec         Style-independent video description, sizes, timing, subtitles
+packages/formats            The style registry: one folder per style
 packages/renderer-remotion  Remotion compositions and the renderer adapter
 ```
 

@@ -24,7 +24,7 @@ export async function loadRenderer(opts: RendererOptions, log: Logger): Promise<
       throw new Error(`${RENDERER_PACKAGE} does not export createRemotionRenderer`);
     }
     const r = mod.createRemotionRenderer(opts);
-    log.info("renderer loaded", { renderer: r.id, version: r.version, formats: r.formats().map((f) => `${f.id}@${f.versions.join("/")}`).join(",") });
+    log.info("renderer loaded", { renderer: r.id, version: r.version, styles: r.styles().map((f) => `${f.id}@${f.versions.join("/")}`).join(",") });
     return r;
   } catch (err) {
     log.error("renderer failed to load; stills and render jobs are disabled on this worker", { error: errorMessage(err) });

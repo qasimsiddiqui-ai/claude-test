@@ -85,7 +85,7 @@ export function stubRenderer(o: StubRendererOptions = {}): Renderer & { inputs: 
     id: "remotion",
     version: "0.0.0-stub",
     inputs,
-    formats: () => [{ id: "stacked", versions: [1] }],
+    styles: () => [{ id: "stacked", versions: [1] }],
     check: () => [],
     async stills(input, frames): Promise<StillOutput[]> {
       inputs.push(input);

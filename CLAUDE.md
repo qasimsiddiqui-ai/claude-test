@@ -5,11 +5,13 @@ Kanban pipeline for short videos. `docs/PRODUCT.md` says what the studio is (sty
 ## Where things go
 
 - Every app-table query lives in `packages/db/src/repo.ts`, scoped by `workspaceRepo(db, workspaceId)`. `isolation.test.ts` fails when other code imports the schema or `drizzle-orm`. Cross-workspace work (worker queue, sign-in) goes through `systemRepo` with ids the caller has authorised.
-- Pipeline rules live once, in `apps/web/src/server/core/*` (stage checks, moves, job queue, media). Pages, server actions, `/mcp` tools and `/api/worker` routes all call these services; a rule added only in a UI component or a tool is a bug.
+- Pipeline rules live once, in `apps/web/src/server/core/*` (step checks, skips and status in `steps.ts`, moves in `pipeline.ts`, stops in `approvals.ts`, step notes in `notes.ts`, styles in `styles.ts`, job queue, media). Pages, server actions, `/mcp` tools and `/api/worker` routes all call these services; a rule added only in a UI component or a tool is a bug.
+- Every change to a video goes through `changeVideo` (or ends in `syncStepStatus`) in `core/change.ts`, which saves the derived step status; never write `step_status` elsewhere. `change.int.test.ts` checks the stored status equals the computed one after every command.
+- Only a person approves a stop (ADR-0006): `approveStop` and `requestChanges` are called from web server actions only; no MCP tool or API route may call them.
 - `packages/contracts` is the wire protocol between app and PC worker. Changing a schema there is a protocol change: bump `PROTOCOL_VERSION` and update both sides.
 - `packages/video-spec` and `packages/formats` run on Cloudflare Workers too: Web APIs only (`crypto.subtle`, no `node:` imports, no React).
 - `packages/renderer-remotion` has two entries. `.` (the render adapter) is Node-only and imported by the worker alone. `./compositions` is browser-safe: the web app imports it, with `@remotion/player`, only in client components loaded through `next/dynamic` with `ssr: false`, so Remotion never enters the Cloudflare Worker bundle. Server code never imports either.
-- A new video format is a folder in `packages/formats/src/<id>/` plus its compositions in `packages/renderer-remotion/src/remotion/formats/<id>/`; `packages/formats/README.md` has the steps.
+- A new style is a folder in `packages/formats/src/<id>/` (the style registry; the package keeps the name "formats" until milestone 5) plus its compositions in `packages/renderer-remotion/src/remotion/formats/<id>/`; `packages/formats/README.md` has the steps.
 
 ## Gotchas
 

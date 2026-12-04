@@ -25,7 +25,7 @@ const PREVIEW_URL_TTL_SECONDS = 6 * 60 * 60;
  */
 export async function previewProps(ctx: Ctx, video: VideoRow, ttlSeconds = PREVIEW_URL_TTL_SECONDS) {
   const state = await loadVideoState(ctx, video);
-  if (!state.spec) throw new InputError(`#${video.number} has no script that passes the format's schema yet, so there is nothing to preview.`);
+  if (!state.spec) throw new InputError(`#${video.number} has no script that passes the style's schema yet, so there is nothing to preview.`);
 
   const [assets, audio] = await Promise.all([
     Promise.all(state.images.map(async (a) => [a.id, await readUrl(ctx, a, ttlSeconds)] as const)),

@@ -1,5 +1,6 @@
 import { newId } from "@studio/video-spec";
-import type { FormatDefinition } from "../types";
+import { LEGACY_NARRATION } from "../shared/style";
+import type { CameraMove, StyleSource } from "../types";
 import { checkListicle, LISTICLE_LENGTH, LISTICLE_TARGET } from "./checks";
 import { listicleExample } from "./example";
 import { listicleGuide } from "./guide";
@@ -9,13 +10,20 @@ export * from "./schema";
 export { checkListicle } from "./checks";
 export { listicleExample } from "./example";
 
-export const listicle: FormatDefinition<ListicleSpec> = {
+/** Its scenes move on fixed animations; it offers no camera moves to pick. */
+const CAMERA_MOVES: CameraMove[] = [];
+
+export const listicle: StyleSource<ListicleSpec> = {
   id: LISTICLE_ID,
   version: LISTICLE_VERSION,
   name: "Top N countdown",
   description: 'A "top N" list counted down to number one: a hook naming the list, one scene per item (rank, title, photo or icon, detail, fact chips), and an outro with a recap question and credits.',
-  lengthSeconds: LISTICLE_LENGTH,
-  targetSeconds: LISTICLE_TARGET,
+  status: "published",
+  legacy: true,
+  // The old formats draw only 9:16 (their renderer's layouts are vertical).
+  sizes: [{ size: "9:16", lengthSeconds: LISTICLE_LENGTH, targetSeconds: LISTICLE_TARGET }],
+  cameraMoves: CAMERA_MOVES,
+  sound: { narration: LEGACY_NARRATION, musicTags: ["upbeat", "pop", "countdown"], effectTags: ["whoosh", "pop", "riser"] },
   schema: ListicleSpecSchema,
   guide: listicleGuide,
   example: listicleExample,

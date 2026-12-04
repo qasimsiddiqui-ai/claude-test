@@ -33,7 +33,7 @@ Settings (environment variables or the .env file; see apps/worker/.env.example):
   TTS_URL               Voice server URL (default: http://127.0.0.1:8765)
   RENDER_CONCURRENCY    Frames rendered in parallel (default: renderer decides)
   CHROMIUM_LIB_PATH     Extra library dir for headless Chrome (prepended to LD_LIBRARY_PATH)
-  CHROMIUM_GL           WebGL backend for 3D formats: angle (GPU, default) or swangle (no GPU, software)
+  CHROMIUM_GL           WebGL backend for 3D styles: angle (GPU, default) or swangle (no GPU, software)
   FFMPEG_PATH, FFPROBE_PATH   ffmpeg binaries if not on PATH
   SHUTDOWN_GRACE_SECONDS      Time a running job gets to finish on Ctrl+C (default: 60)
   LOG_LEVEL             debug, info, warn or error (default: info)
@@ -150,7 +150,7 @@ async function check(o: {
   out("voice", o.tts);
   out("job types", o.worker.jobTypes.join(", ") || "(none)");
   const caps = await o.worker.capabilities();
-  out("renderers", caps.renderers.map((r) => `${r.id} ${r.version}: ${r.formats.map((f) => `${f.id}@${f.versions.join("/")}`).join(", ")}`).join("; ") || "(none)");
+  out("renderers", caps.renderers.map((r) => `${r.id} ${r.version}: ${r.styles.map((f) => `${f.id}@${f.versions.join("/")}`).join(", ")}`).join("; ") || "(none)");
   out("voices", `${caps.voices.length}${caps.voices.length ? ` (${caps.voices.slice(0, 8).map((v) => v.id).join(", ")}${caps.voices.length > 8 ? ", …" : ""})` : ""}`);
   const problems: string[] = [];
   if (!ok) problems.push("ffmpeg/ffprobe missing");

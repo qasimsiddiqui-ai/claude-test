@@ -1,13 +1,15 @@
 // Create a video (same rules as the board's "New video").
 
 import { z } from "zod";
+import { SIZES } from "@studio/video-spec";
 import { requireApiCtx } from "@/server/context";
 import { createVideo } from "@/server/core/pipeline";
 import { handle, readJson } from "@/server/http/respond";
 
 const Body = z.object({
   title: z.string().trim().min(1).max(200),
-  formatId: z.string().min(1),
+  styleId: z.string().min(1),
+  size: z.enum(SIZES).optional(),
   angle: z.string().max(4000).nullable().optional(),
 });
 

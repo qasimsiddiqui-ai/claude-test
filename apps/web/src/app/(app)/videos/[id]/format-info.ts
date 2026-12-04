@@ -2,7 +2,7 @@
 // from the format registry (guide, example, starter script, scene types).
 
 import "server-only";
-import { formatJsonSchema, getFormat } from "@studio/formats";
+import { styleJsonSchema, getStyle, styleSize } from "@studio/formats";
 import { fieldsOf, type JsonSchema } from "@/components/video/script/schema-fields";
 import type { FormatInfo, SceneTypeInfo } from "@/components/video/types";
 
@@ -15,16 +15,17 @@ function scenesOf(spec: unknown): Record<string, unknown>[] {
   return Array.isArray(scenes) ? (scenes.filter((s) => s && typeof s === "object") as Record<string, unknown>[]) : [];
 }
 
-export function formatInfo(id: string, version: number, title: string): FormatInfo | null {
-  const f = getFormat(id, version);
+export function formatInfo(id: string, version: number, title: string, size: string): FormatInfo | null {
+  const f = getStyle(id, version);
   if (!f) return null;
+  const sized = styleSize(f, size) ?? f.sizes[0]!;
   const starter = f.newSpec(title || "Untitled");
   const samples = [...scenesOf(starter), ...scenesOf(f.example)];
 
   let variants: JsonSchema[] = [];
   let meta: JsonSchema | undefined;
   try {
-    const schema = formatJsonSchema(f.id, f.version) as JsonSchema;
+    const schema = styleJsonSchema(f.id, f.version) as JsonSchema;
     const items = schema.properties?.scenes?.items || undefined;
     variants = items?.oneOf ?? items?.anyOf ?? (items ? [items] : []);
     meta = schema.properties?.meta;
@@ -52,8 +53,8 @@ export function formatInfo(id: string, version: number, title: string): FormatIn
     version: f.version,
     name: f.name,
     description: f.description,
-    lengthSeconds: f.lengthSeconds,
-    targetSeconds: f.targetSeconds,
+    lengthSeconds: sized.lengthSeconds,
+    targetSeconds: sized.targetSeconds,
     guide: f.guide,
     example: f.example,
     starter,

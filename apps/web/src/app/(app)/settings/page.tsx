@@ -1,17 +1,15 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { listFormats } from "@studio/formats";
+import { listStyles } from "@studio/formats";
 import { systemRepo } from "@studio/db";
 import { ConnectClaudeSection } from "@/components/settings/connect-claude";
-import { FormatsSection } from "@/components/settings/formats";
+import { StylesSection } from "@/components/settings/styles";
 import { MembersSection, type InvitationRow } from "@/components/settings/members";
-import { VoiceSection, type VoiceOption } from "@/components/settings/voice";
 import { WorkersSection, type WorkerCaps } from "@/components/settings/workers";
 import { WorkspacesSection } from "@/components/settings/workspaces";
 import { getAuth } from "@/server/auth";
 import { ownerEmails } from "@/server/auth/options";
 import { requirePageCtx } from "@/server/context";
-import { DEFAULT_VOICE } from "@/server/core/state";
 import { listWorkers, myWorkers } from "@/server/core/workers";
 import { appUrl } from "@/server/env";
 
@@ -20,8 +18,7 @@ export const metadata: Metadata = { title: "Settings" };
 const NAV = [
   { id: "members", label: "Members" },
   { id: "workers", label: "Workers" },
-  { id: "formats", label: "Formats" },
-  { id: "voice", label: "Voice" },
+  { id: "styles", label: "Styles" },
   { id: "claude", label: "Connect Claude" },
 ];
 
@@ -54,14 +51,9 @@ export default async function SettingsPage() {
     .map((i) => ({ id: i.id, email: i.email, role: i.role, expiresAt: new Date(i.expiresAt).toISOString(), link: `${base}/invite/${i.id}` }));
 
   const caps = (w: (typeof workers)[number]) => (w.capabilities ?? null) as WorkerCaps;
-  const online = workers.filter((w) => w.online);
-  const voiceSource = online.length ? online : [];
-  const voices = new Map<string, VoiceOption>();
-  for (const w of voiceSource) for (const v of caps(w)?.voices ?? []) voices.set(`${v.provider}::${v.id}`, v);
 
-  const enabled = (settings?.enabledFormats as string[] | null) ?? null;
-  const formats = listFormats();
-  const defaultVoice = settings?.defaultVoice as { provider: string; voiceId: string } | null;
+  const enabled = (settings?.enabledStyles as string[] | null) ?? null;
+  const styles = listStyles().filter((s) => s.status === "published");
 
   const nav = isOwner ? [...NAV, { id: "workspaces", label: "Workspaces" }] : NAV;
 
@@ -105,17 +97,10 @@ export default async function SettingsPage() {
             canManage={canManage}
             appUrl={base}
           />
-          <FormatsSection
-            formats={formats.map((f) => ({ id: f.id, name: f.name, description: f.description, version: f.version, lengthSeconds: f.lengthSeconds }))}
-            enabled={enabled ?? formats.map((f) => f.id)}
+          <StylesSection
+            styles={styles.map((f) => ({ id: f.id, name: f.name, description: f.description, version: f.version, sizes: f.sizes.map((z) => z.size) }))}
+            enabled={enabled ?? styles.map((f) => f.id)}
             canManage={canManage}
-          />
-          <VoiceSection
-            current={defaultVoice?.provider ? defaultVoice : null}
-            voices={[...voices.values()]}
-            builtInDefault={DEFAULT_VOICE}
-            canManage={canManage}
-            workersOnline={online.length > 0}
           />
           <ConnectClaudeSection mcpUrl={`${base}/mcp`} />
           {isOwner ? (

@@ -4,7 +4,7 @@
 import { workspaceRepo } from "@studio/db";
 import { verifyBlobUrl } from "@/server/blob";
 import { getDb, getEnv } from "@/server/env";
-import { ALLOWED_TYPES, baseContentType } from "@/server/core/media";
+import { ALLOWED_TYPES, baseContentType, completeUpload } from "@/server/core/media";
 import type { AssetKind } from "@studio/contracts";
 
 // Files are served from the app origin. These headers make sure a file is only
@@ -27,7 +27,7 @@ async function load(request: Request, params: Params["params"], op: "get" | "put
   const repo = workspaceRepo(getDb(env), ws);
   const row = await repo.assets.get(asset);
   if (!row) return { error: new Response("Not found", { status: 404 }) };
-  return { env, repo, row, url };
+  return { env, repo, row, url, ws };
 }
 
 export async function GET(request: Request, { params }: Params) {
@@ -66,7 +66,7 @@ export async function GET(request: Request, { params }: Params) {
 export async function PUT(request: Request, { params }: Params) {
   const r = await load(request, params, "put");
   if ("error" in r) return r.error;
-  const { env, repo, row } = r;
+  const { env, row, ws } = r;
   if (row.status === "ready") return Response.json({ error: "Already uploaded" }, { status: 409 });
   // The upload must be exactly the type declared (and checked) when the link was issued.
   const contentType = baseContentType(request.headers.get("content-type"));
@@ -88,7 +88,8 @@ export async function PUT(request: Request, { params }: Params) {
   const body = Fixed ? request.body.pipeThrough(new Fixed(declared)) : await request.arrayBuffer();
   if (body instanceof ArrayBuffer && body.byteLength !== declared) return Response.json({ error: "Body length does not match Content-Length" }, { status: 400 });
   const stored = await env.MEDIA.put(row.r2Key, body, { httpMetadata: { contentType: row.contentType } });
-  await repo.assets.update(row.id, { status: "ready", sizeBytes: stored?.size ?? declared });
+  // Through the core, so the video's step status follows (an upload can finish the Assets step).
+  await completeUpload(env, ws, row.id, stored?.size ?? declared);
   return Response.json({ ok: true, assetId: row.id, sizeBytes: stored?.size ?? declared });
 }
 

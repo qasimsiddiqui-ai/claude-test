@@ -63,7 +63,7 @@ export function ImagesTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      <StageCheck stage="images" hide={(code) => code === "images.missing"} />
+      <StageCheck stage="assets" hide={(code) => code === "assets.missing"} />
 
       {data.missingImages.length ? (
         <Alert variant="destructive">

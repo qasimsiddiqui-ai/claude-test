@@ -1,193 +1,235 @@
-// One video from idea to approval through the real services: SQLite with the
-// real migrations, a fake R2 bucket, and the worker protocol driven by hand.
+// Videos through the eight steps with the real services: SQLite with the real
+// migrations, a fake R2 bucket, and the worker protocol driven by hand.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createTestDatabase, seedWorkspace } from "../../../../../packages/db/src/test-utils";
-import { systemRepo, workspaceRepo, type Database } from "@studio/db";
-import { getFormat, imageRefs } from "@studio/formats";
-import { JobPayloadSchema } from "@studio/contracts";
+import { getStyle, imageRefs } from "@studio/formats";
+import { PROTOCOL_VERSION } from "@studio/contracts";
+import { systemRepo } from "@studio/db";
 import type { Ctx } from "../context";
-
-const holder: { db?: Database; env?: Record<string, unknown> } = {};
+import { addImages, registerWorker, runNextJob, setupStudio } from "./test-kit";
 
 vi.mock("server-only", () => ({}));
-vi.mock("../env", () => ({
-  getDb: () => holder.db,
-  getEnv: () => holder.env,
-  appUrl: () => "https://studio.test",
-  background: () => {},
-}));
+vi.mock("../env", async () => (await import("./test-kit")).envMock);
 
-const { createVideo, moveVideo, saveResearch, saveScript, markReviewed, updateFinal, approveVideo } = await import("./pipeline");
+const { createVideo, moveVideo, saveResearch, saveScript, setVoice, updateIdea } = await import("./pipeline");
+const { approveStop, requestApproval, requestChanges } = await import("./approvals");
 const { claimJob, createJobAsset, completeJob, failJob, queueJob } = await import("./jobs");
 const { loadVideoState } = await import("./state");
-
-class FakeR2 {
-  objects = new Map<string, Uint8Array>();
-  async put(key: string, body: ArrayBuffer | Uint8Array | string) {
-    const bytes = typeof body === "string" ? new TextEncoder().encode(body) : new Uint8Array(body as ArrayBuffer);
-    this.objects.set(key, bytes);
-    return { size: bytes.byteLength };
-  }
-  async delete(key: string) {
-    this.objects.delete(key);
-  }
-  async get(key: string) {
-    return this.objects.get(key) ?? null;
-  }
-}
+const { listStepNotes } = await import("./notes");
 
 let ctx: Ctx;
-let r2: FakeR2;
+let claude: Ctx;
+let person: ReturnType<typeof setupStudio>["person"];
 
 beforeEach(() => {
-  const { db, sqlite } = createTestDatabase();
-  seedWorkspace(sqlite, "ws1", "owner");
-  r2 = new FakeR2();
-  holder.db = db;
-  holder.env = { APP_URL: "https://studio.test", BETTER_AUTH_SECRET: "s".repeat(40), MEDIA: r2 };
-  ctx = {
-    env: holder.env as never,
-    db,
-    repo: workspaceRepo(db, "ws1"),
-    workspaceId: "ws1",
-    userId: "owner",
-    role: "owner",
-    actor: { kind: "user", userId: "owner" },
-  };
+  ({ ctx, claude, person } = setupStudio());
 });
 
-async function registerWorker() {
-  const sys = systemRepo(ctx.db);
-  const id = await sys.workers.create({ apiKeyId: "key1", ownerUserId: "owner", name: "Test PC", workspaceIds: ["ws1"] });
-  return { worker: (await sys.workers.get(id))!, ownerUserId: "owner", workspaceIds: ["ws1"], env: ctx.env };
-}
+const video = async (id: string) => (await ctx.repo.videos.get(id))!;
+const research = { brief: "Facts with sources.", sources: [{ fact: "Selected for Tiangong", url: "https://example.com/a" }], ready: true };
 
-/** What the PC does for one job: claim, upload outputs, report completion. */
-async function runNextJob(auth: Awaited<ReturnType<typeof registerWorker>>) {
-  const job = await claimJob(auth, ["tts", "stills", "render"]);
-  expect(job).not.toBeNull();
-  const payload = JobPayloadSchema.parse(job!.payload);
-  const upload = async (input: Parameters<typeof createJobAsset>[2]) => {
-    const { assetId, uploadUrl } = await createJobAsset(auth, job!.id, input);
-    expect(uploadUrl).toContain(`/api/blob/ws1/${assetId}?op=put`);
-    await ctx.repo.assets.update(assetId, { status: "ready" }); // what the PUT route does
-    return assetId;
-  };
-  if (payload.type === "tts") {
-    const clips = [];
-    for (const l of payload.lines) {
-      const assetId = await upload({ kind: "audio", contentType: "audio/mp4", sizeBytes: 10, filename: `${l.lineId}.m4a`, lineId: l.lineId, durationMs: 1800, inputHash: l.inputHash });
-      clips.push({ lineId: l.lineId, assetId, durationMs: 1800, inputHash: l.inputHash, transcript: l.text, transcriptScore: 1 });
-    }
-    await completeJob(auth, job!.id, { type: "tts", clips });
-  } else if (payload.type === "stills") {
-    const stills = [];
-    for (const frame of [10, 200]) {
-      stills.push({ frame, assetId: await upload({ kind: "still", contentType: "image/png", sizeBytes: 10, filename: `${frame}.png`, frame, inputHash: payload.inputHash }) });
-    }
-    await completeJob(auth, job!.id, { type: "stills", stills });
-  } else {
-    const assetId = await upload({ kind: "render", contentType: "video/mp4", sizeBytes: 1000, filename: "out.mp4", inputHash: payload.inputHash });
-    await completeJob(auth, job!.id, { type: "render", assetId, quality: payload.quality, durationSec: 40, width: 1080, height: 1920, fps: 30, sizeBytes: 1000, hasAudio: true });
-  }
-  return payload;
-}
+describe("the eight steps", () => {
+  it("takes a news video from Idea to Final through both stops", async () => {
+    const news = getStyle("news")!;
+    const v = await createVideo(ctx, { title: "Pakistan's first astronaut", styleId: "news" });
+    expect(v).toMatchObject({ number: 1, styleId: "news", styleVersion: 1, size: "9:16", language: "en", step: "idea" });
 
-describe("pipeline end to end", () => {
-  it("takes a news video from idea to approved", async () => {
-    const format = getFormat("news")!;
-    const video = await createVideo(ctx, { title: "Pakistan's first astronaut", formatId: "news" });
-    expect(video.number).toBe(1);
-
-    // Forward moves run the checks of every stage passed.
-    const blocked = await moveVideo(ctx, video.id, "script");
-    expect(blocked).toMatchObject({ moved: false, blockedAt: "research" });
-
-    await moveVideo(ctx, video.id, "research");
-    await saveResearch(ctx, video.id, {
-      brief: "Facts with sources.",
-      sources: [{ fact: "Selected for Tiangong", url: "https://example.com/a" }],
-      ready: true,
-    });
+    // Forward moves run the checks of every step passed.
+    expect(await moveVideo(ctx, v.id, "script")).toMatchObject({ moved: false, blockedAt: "research" });
+    await moveVideo(ctx, v.id, "research");
+    await saveResearch(claude, v.id, { ...research, note: { summary: "Checked two agencies.", leftOut: ["The launch date: no second source."], model: "claude-test" } });
+    expect((await moveVideo(ctx, v.id, "script")).moved).toBe(true);
 
     // A script with errors is refused unless saved as a draft.
-    const bad = structuredClone(format.example) as { scenes: { lines: { text: string }[] }[] };
+    const bad = structuredClone(news.example) as { scenes: { lines: { text: string }[] }[] };
     bad.scenes[0]!.lines[0]!.text = "x".repeat(200);
-    const refused = await saveScript(ctx, video.id, bad);
-    expect(refused.saved).toBe(false);
-    expect(refused.issues.some((i) => i.severity === "error")).toBe(true);
+    expect((await saveScript(ctx, v.id, bad)).saved).toBe(false);
 
-    const saved = await saveScript(ctx, video.id, format.example);
+    const saved = await saveScript(claude, v.id, news.example, {
+      sound: { music: { tags: ["pulse"], reason: "Keeps the pace of a news short." }, effects: [{ tags: ["whoosh"], reason: "Marks each new fact." }] },
+      note: { nextStep: "Find a licensed portrait." },
+    });
     expect(saved).toMatchObject({ saved: true });
-    expect((await moveVideo(ctx, video.id, "images")).moved).toBe(true);
+    const scriptNote = (await listStepNotes(ctx, v.id, "script"))[0]!;
+    expect(scriptNote.decisions).toEqual(["Music [pulse]: Keeps the pace of a news short.", "Effect [whoosh]: Marks each new fact."]);
+    expect(scriptNote).toMatchObject({ viaClaude: true, nextStep: "Find a licensed portrait." });
 
-    // Images: the script's asset refs must exist with credits.
-    const blockedImages = await moveVideo(ctx, video.id, "audio");
-    expect(blockedImages).toMatchObject({ moved: false, blockedAt: "images" });
-    for (const id of imageRefs(format.example)) {
-      await ctx.repo.assets.create({ id, videoId: video.id, kind: "image", contentType: "image/jpeg", filename: `${id}.jpg`, status: "ready", license: "CC BY-SA 4.0", author: "A. Author" });
-    }
+    // Script is a stop: the checks pass, but the video waits for an owner or admin.
+    expect((await video(v.id)).stepStatus).toBe("needs_review");
+    const waiting = await moveVideo(claude, v.id, "assets");
+    expect(waiting).toMatchObject({ moved: false, blockedAt: "script", waitingForApproval: true, approvalRequested: true });
+    expect((await loadVideoState(ctx, await video(v.id))).approvals.script.requestedAt).toBeTruthy();
 
-    // Entering Audio queues voice generation for every line.
-    const toAudio = await moveVideo(ctx, video.id, "audio");
-    expect(toAudio).toMatchObject({ moved: true });
-    expect(toAudio.moved && toAudio.queued).toHaveLength(1);
-    expect((await ctx.repo.videos.get(video.id))!.stageStatus).toBe("queued");
+    // Approve: Claude cannot, a member cannot, an owner can, and the video moves on.
+    await expect(approveStop(claude, v.id, { stop: "script" })).rejects.toThrow(/Only a person/);
+    await expect(approveStop(person("mia", "member"), v.id, { stop: "script" })).rejects.toThrow(/owner or admin/);
+    const approved = await approveStop(person("ada", "admin"), v.id, { stop: "script", note: "Good hook." });
+    expect(approved).toMatchObject({ approved: true, move: { moved: true } });
+    expect((await video(v.id)).step).toBe("assets");
 
-    const auth = await registerWorker();
-    const tts = await runNextJob(auth);
-    expect(tts.type).toBe("tts");
-    let state = await loadVideoState(ctx, (await ctx.repo.videos.get(video.id))!);
-    expect(state.audioComplete).toBe(true);
-    expect((await ctx.repo.videos.get(video.id))!.stageStatus).toBe("needs_review");
+    // Assets: every asset the script uses must be stored, with credits.
+    expect(await moveVideo(ctx, v.id, "voice")).toMatchObject({ moved: false, blockedAt: "assets" });
+    await addImages(ctx, v.id, imageRefs(news.example));
+    expect((await video(v.id)).stepStatus).toBe("done");
 
-    expect(await moveVideo(ctx, video.id, "video")).toMatchObject({ moved: false, blockedAt: "audio" });
-    await markReviewed(ctx, video.id, "audio");
+    // Entering Voice queues the clips.
+    const toVoice = await moveVideo(ctx, v.id, "voice");
+    expect(toVoice.moved && toVoice.queued).toHaveLength(1);
+    expect((await video(v.id)).stepStatus).toBe("queued");
+    const auth = await registerWorker(ctx);
+    expect((await runNextJob(ctx, auth)).type).toBe("tts");
+    expect((await video(v.id)).stepStatus).toBe("done");
 
-    // Entering Video queues stills and the final render; render payload carries audio.
-    const toVideo = await moveVideo(ctx, video.id, "video");
-    expect(toVideo.moved && toVideo.queued).toHaveLength(2);
-    const stills = await runNextJob(auth);
-    expect(stills.type).toBe("stills");
-    const render = await runNextJob(auth);
-    expect(render.type === "render" && Object.keys(render.audio).length).toBe(state.lines.length);
-    expect(render.type === "render" && Object.keys(render.assets).sort()).toEqual(imageRefs(format.example).sort());
+    // Entering Preview queues stills and a draft; Preview is a stop too.
+    const toPreview = await moveVideo(ctx, v.id, "preview");
+    expect(toPreview.moved && toPreview.queued).toHaveLength(2);
+    const types = [(await runNextJob(ctx, auth)).type, (await runNextJob(ctx, auth)).type].sort();
+    expect(types).toEqual(["render", "stills"]);
+    expect((await video(v.id)).stepStatus).toBe("needs_review");
+    await expect(queueJob(ctx, v.id, "render", { quality: "final" })).rejects.toThrow(/Preview stop/);
 
-    state = await loadVideoState(ctx, (await ctx.repo.videos.get(video.id))!);
-    expect(state.finalFresh).toBe(true);
-    expect((await ctx.repo.videos.get(video.id))!.thumbnailAssetId).toBeTruthy();
-    await markReviewed(ctx, video.id, "video");
-    expect((await moveVideo(ctx, video.id, "final")).moved).toBe(true);
+    // Approving Preview moves to Render and queues the final render, with audio and assets.
+    const previewOk = await approveStop(ctx, v.id, { stop: "preview" });
+    expect(previewOk.move).toMatchObject({ moved: true, queued: [expect.any(String)] });
+    expect((await video(v.id)).step).toBe("render");
+    const render = await runNextJob(ctx, auth);
+    expect(render.type === "render" && render.quality).toBe("final");
+    expect(render.type === "render" && Object.keys(render.assets).sort()).toEqual(imageRefs(news.example).sort());
 
-    const notYet = await approveVideo(ctx, video.id);
-    expect(notYet.approved).toBe(false);
-    await updateFinal(ctx, video.id, { items: { facts: true, credits: true, subtitles: true, voice: true, caption: true }, caption: "c" });
-    expect((await approveVideo(ctx, video.id)).approved).toBe(true);
-    expect((await ctx.repo.videos.get(video.id))!.approvedAt).toBeTruthy();
+    // The render passed its file checks: Final is reached by itself.
+    const done = await video(v.id);
+    expect(done).toMatchObject({ step: "final", stepStatus: "done" });
+    expect(done.finishedAt).toBeTruthy();
+    expect(done.finalAssetId).toBeTruthy();
 
-    // Changing one line makes only that clip and the render stale.
-    const edited = structuredClone(format.example) as { scenes: { lines: { text: string }[] }[] };
+    // Upstream edits delete nothing; they mark dependents out of date. One changed line: one clip.
+    const edited = structuredClone(news.example) as { scenes: { lines: { text: string }[] }[] };
     edited.scenes[0]!.lines[0]!.text = "A new opening line for this one";
-    await saveScript(ctx, video.id, edited);
-    state = await loadVideoState(ctx, (await ctx.repo.videos.get(video.id))!);
+    await saveScript(ctx, v.id, edited);
+    const state = await loadVideoState(ctx, await video(v.id));
     expect(state.lines.filter((l) => !l.fresh)).toHaveLength(1);
     expect(state.finalFresh).toBe(false);
-    const retts = await queueJob(ctx, video.id, "tts", {});
-    const p = await runNextJob(auth);
-    expect(retts.job).toBeTruthy();
-    expect(p.type === "tts" && p.lines).toHaveLength(1);
+    expect(state.latestFinal).not.toBeNull();
+    expect(state.approvals.script).toMatchObject({ valid: false, outdated: true });
+    expect(state.approvals.preview).toMatchObject({ valid: false, outdated: true });
   });
 
+  it("skips Assets without assets and Voice without narration", async () => {
+    const versus = getStyle("versus")!;
+    expect(imageRefs(versus.example)).toEqual([]);
+    const v = await createVideo(ctx, { title: "A vs B", styleId: "versus" });
+    await setVoice(ctx, v.id, "none");
+    await saveResearch(ctx, v.id, research);
+    await moveVideo(ctx, v.id, "script");
+    await saveScript(ctx, v.id, versus.example);
+    const r = await approveStop(ctx, v.id, { stop: "script" });
+    expect(r.move).toMatchObject({ moved: true, skipped: ["assets", "voice"] });
+    const after = await video(v.id);
+    expect(after.step).toBe("preview");
+    const rows = await ctx.repo.steps.list(v.id);
+    expect(rows.filter((x) => x.status === "skipped").map((x) => x.step).sort()).toEqual(["assets", "voice"]);
+
+    // Sent back to a skipped step, the video shows it as skipped.
+    await moveVideo(ctx, v.id, "voice");
+    expect((await video(v.id)).stepStatus).toBe("skipped");
+  });
+
+  it("lets an owner or admin ask for changes, and anyone send a video back", async () => {
+    const news = getStyle("news")!;
+    const v = await createVideo(ctx, { title: "N", styleId: "news" });
+    await saveResearch(ctx, v.id, research);
+    await moveVideo(ctx, v.id, "script");
+    expect((await requestApproval(claude, v.id)).result).toMatchObject({ requested: false, issues: [expect.objectContaining({ code: "script.missing" })] });
+    await saveScript(ctx, v.id, news.example);
+    expect((await requestApproval(claude, v.id, { note: "Unsure about scene 3." })).result).toEqual({ requested: true, stop: "script" });
+
+    await expect(requestChanges(claude, v.id, { stop: "script", note: "no" })).rejects.toThrow(/Only a person/);
+    await requestChanges(ctx, v.id, { stop: "script", note: "Shorter hook." });
+    let s = await loadVideoState(ctx, await video(v.id));
+    expect(s.approvals.script).toMatchObject({ decision: "changes_requested", decisionNote: "Shorter hook." });
+    expect((await video(v.id)).stepStatus).toBe("todo");
+
+    // Asking again clears the old decision.
+    await requestApproval(claude, v.id);
+    s = await loadVideoState(ctx, await video(v.id));
+    expect(s.approvals.script.decision).toBeNull();
+    expect((await video(v.id)).stepStatus).toBe("needs_review");
+
+    // A member can send it back.
+    expect((await moveVideo(person("mia", "member"), v.id, "idea")).moved).toBe(true);
+  });
+
+  it("changing the voice marks every clip out of date", async () => {
+    const news = getStyle("news")!;
+    const v = await createVideo(ctx, { title: "N", styleId: "news" });
+    await saveScript(ctx, v.id, news.example);
+    await addImages(ctx, v.id, imageRefs(news.example));
+    const auth = await registerWorker(ctx);
+    await queueJob(ctx, v.id, "tts", {});
+    await runNextJob(ctx, auth);
+    expect((await loadVideoState(ctx, await video(v.id))).audioComplete).toBe(true);
+    await setVoice(ctx, v.id, { provider: "kokoro", voiceId: "am_adam" });
+    const s = await loadVideoState(ctx, await video(v.id));
+    expect(s.lines.every((l) => !l.fresh && l.clip)).toBe(true);
+    const events = await ctx.repo.events.list({ videoId: v.id });
+    expect(events.find((e) => e.event.type === "voice.changed")?.event.data).toMatchObject({ clipsOutOfDate: s.lines.length });
+  });
+
+  it("checks a recommended voice against the voices the workers report", async () => {
+    const news = getStyle("news")!;
+    const v = await createVideo(ctx, { title: "N", styleId: "news" });
+    await registerWorker(ctx, { protocol: PROTOCOL_VERSION, jobTypes: ["tts"], renderers: [], voices: [{ provider: "kokoro", id: "bf_emma", name: "Emma" }] });
+    await expect(saveScript(claude, v.id, news.example, { sound: { voice: { provider: "kokoro", voiceId: "nope", reason: "Calm and clear." } } })).rejects.toThrow(/kokoro\/bf_emma/);
+    const r = await saveScript(claude, v.id, news.example, { sound: { voice: { provider: "kokoro", voiceId: "bf_emma", reason: "Calm and clear." } } });
+    expect(r.saved).toBe(true);
+    expect((await video(v.id)).voice).toEqual({ provider: "kokoro", voiceId: "bf_emma" });
+    expect((await listStepNotes(ctx, v.id, "script"))[0]!.decisions).toEqual(["Voice kokoro/bf_emma: Calm and clear."]);
+  });
+
+  it("enforces sizes the style draws and English only", async () => {
+    await expect(createVideo(ctx, { title: "N", styleId: "news", size: "16:9" })).rejects.toThrow(/draws only 9:16/);
+    await expect(createVideo(ctx, { title: "N", styleId: "news", size: "4:3" })).rejects.toThrow(/not a size/);
+    await expect(createVideo(ctx, { title: "N", styleId: "news", language: "fr" })).rejects.toThrow(/English only/);
+    const v = await createVideo(ctx, { title: "N", styleId: "news" });
+    await expect(updateIdea(ctx, v.id, { size: "1:1" })).rejects.toThrow(/draws only 9:16/);
+
+    // A script laid out for another frame is refused.
+    const wide = structuredClone(getStyle("news")!.example) as { meta: { width: number; height: number } };
+    wide.meta.width = 1920;
+    wide.meta.height = 1080;
+    const r = await saveScript(ctx, v.id, wide);
+    expect(r.saved).toBe(false);
+    expect(r.issues.map((i) => i.code)).toContain("size.mismatch");
+  });
+
+  it("refuses a final render whose file is wrong, and stays in Render", async () => {
+    const versus = getStyle("versus")!;
+    const v = await createVideo(ctx, { title: "A vs B", styleId: "versus" });
+    await setVoice(ctx, v.id, "none");
+    await saveResearch(ctx, v.id, research);
+    await moveVideo(ctx, v.id, "script");
+    await saveScript(ctx, v.id, versus.example);
+    await approveStop(ctx, v.id, { stop: "script" });
+    const auth = await registerWorker(ctx);
+    await runNextJob(ctx, auth);
+    await runNextJob(ctx, auth);
+    await approveStop(ctx, v.id, { stop: "preview" });
+    await runNextJob(ctx, auth, { width: 1920, height: 1080 });
+    const after = await video(v.id);
+    expect(after.step).toBe("render");
+    const s = await loadVideoState(ctx, after);
+    const { renderFileChecks } = await import("./steps");
+    expect(renderFileChecks(s).map((i) => i.code)).toEqual(["render.size"]);
+  });
+});
+
+describe("the worker queue", () => {
   it("requeues retryable failures and gives up after max attempts", async () => {
-    const format = getFormat("versus")!;
-    const video = await createVideo(ctx, { title: "A vs B", formatId: "versus" });
-    await saveScript(ctx, video.id, format.example);
-    for (const id of imageRefs(format.example)) {
-      await ctx.repo.assets.create({ id, videoId: video.id, kind: "image", contentType: "image/png", status: "ready", license: "CC0", author: "x" });
-    }
-    const { job } = await queueJob(ctx, video.id, "render", { quality: "draft" });
-    const auth = await registerWorker();
+    const versus = getStyle("versus")!;
+    const v = await createVideo(ctx, { title: "A vs B", styleId: "versus" });
+    await saveScript(ctx, v.id, versus.example);
+    const { job } = await queueJob(ctx, v.id, "render", { quality: "draft" });
+    const auth = await registerWorker(ctx);
     for (let attempt = 1; attempt <= 3; attempt++) {
       const claimed = await claimJob(auth, ["render"]);
       expect(claimed?.id).toBe(job!.id);
@@ -199,36 +241,34 @@ describe("pipeline end to end", () => {
   });
 
   it("never hands a worker jobs from workspaces it does not serve", async () => {
-    const format = getFormat("news")!;
-    const video = await createVideo(ctx, { title: "N", formatId: "news" });
-    await saveScript(ctx, video.id, format.example);
-    for (const id of imageRefs(format.example)) {
-      await ctx.repo.assets.create({ id, videoId: video.id, kind: "image", contentType: "image/png", status: "ready", license: "CC0", author: "x" });
-    }
-    await queueJob(ctx, video.id, "stills", {});
-    const auth = await registerWorker();
+    const news = getStyle("news")!;
+    const v = await createVideo(ctx, { title: "N", styleId: "news" });
+    await saveScript(ctx, v.id, news.example);
+    await addImages(ctx, v.id, imageRefs(news.example));
+    await queueJob(ctx, v.id, "stills", {});
+    const auth = await registerWorker(ctx);
     expect(await claimJob({ ...auth, workspaceIds: ["other"] }, ["stills"])).toBeNull();
     expect(await claimJob(auth, ["stills"])).not.toBeNull();
   });
 
-  it("only hands out jobs the worker's heartbeat says it can run", async () => {
-    const format = getFormat("news")!;
-    const video = await createVideo(ctx, { title: "N", formatId: "news" });
-    await saveScript(ctx, video.id, format.example);
-    for (const id of imageRefs(format.example)) {
-      await ctx.repo.assets.create({ id, videoId: video.id, kind: "image", contentType: "image/png", status: "ready", license: "CC0", author: "x" });
-    }
-    await queueJob(ctx, video.id, "render", { quality: "draft" });
-    await queueJob(ctx, video.id, "tts", {});
-    const auth = await registerWorker();
+  it("only hands out jobs the worker's heartbeat says it can run, in this protocol", async () => {
+    const news = getStyle("news")!;
+    const v = await createVideo(ctx, { title: "N", styleId: "news" });
+    await saveScript(ctx, v.id, news.example);
+    await addImages(ctx, v.id, imageRefs(news.example));
+    await queueJob(ctx, v.id, "render", { quality: "draft" });
+    await queueJob(ctx, v.id, "tts", {});
+    const auth = await registerWorker(ctx);
     const sys = systemRepo(ctx.db);
-    const caps = (formats: { id: string; versions: number[] }[], provider: string) => ({
-      protocol: 1,
+    const caps = (styles: { id: string; versions: number[] }[], provider: string, protocol = PROTOCOL_VERSION) => ({
+      protocol,
       jobTypes: ["tts", "render"] as ("tts" | "render")[],
-      renderers: [{ id: "remotion", version: "1", formats }],
+      renderers: [{ id: "remotion", version: "1", styles }],
       voices: [{ provider, id: "v", name: "v" }],
     });
     await sys.workers.touch(auth.worker.id, { capabilities: caps([{ id: "versus", versions: [1] }], "chatterbox") });
+    expect(await claimJob(auth, ["render", "tts"])).toBeNull();
+    await sys.workers.touch(auth.worker.id, { capabilities: caps([{ id: "news", versions: [1] }], "kokoro", PROTOCOL_VERSION - 1) });
     expect(await claimJob(auth, ["render", "tts"])).toBeNull();
     await sys.workers.touch(auth.worker.id, { capabilities: caps([{ id: "news", versions: [1] }], "kokoro") });
     const first = await claimJob(auth, ["render", "tts"]);
@@ -236,29 +276,25 @@ describe("pipeline end to end", () => {
     expect([first?.payload.type, second?.payload.type].sort()).toEqual(["render", "tts"]);
   });
 
-  it("answers a late result for a cancelled job with a conflict", async () => {
-    const format = getFormat("news")!;
-    const video = await createVideo(ctx, { title: "N", formatId: "news" });
-    await saveScript(ctx, video.id, format.example);
-    for (const id of imageRefs(format.example)) {
-      await ctx.repo.assets.create({ id, videoId: video.id, kind: "image", contentType: "image/png", status: "ready", license: "CC0", author: "x" });
-    }
-    const { job } = await queueJob(ctx, video.id, "stills", {});
-    const auth = await registerWorker();
+  it("answers a late result for a reassigned job with a conflict", async () => {
+    const news = getStyle("news")!;
+    const v = await createVideo(ctx, { title: "N", styleId: "news" });
+    await saveScript(ctx, v.id, news.example);
+    await addImages(ctx, v.id, imageRefs(news.example));
+    const { job } = await queueJob(ctx, v.id, "stills", {});
+    const auth = await registerWorker(ctx);
     await claimJob(auth, ["stills"]);
     await systemRepo(ctx.db).jobs.reapStale(-1000); // lease expired: back to the queue
     await expect(failJob(auth, job!.id, "late", true)).rejects.toThrow(/no longer assigned|queued/);
   });
 
   it("rejects outputs of the wrong kind or type, and results for cancelled jobs", async () => {
-    const format = getFormat("news")!;
-    const video = await createVideo(ctx, { title: "N", formatId: "news" });
-    await saveScript(ctx, video.id, format.example);
-    for (const id of imageRefs(format.example)) {
-      await ctx.repo.assets.create({ id, videoId: video.id, kind: "image", contentType: "image/png", status: "ready", license: "CC0", author: "x" });
-    }
-    const { job } = await queueJob(ctx, video.id, "render", { quality: "draft" });
-    const auth = await registerWorker();
+    const news = getStyle("news")!;
+    const v = await createVideo(ctx, { title: "N", styleId: "news" });
+    await saveScript(ctx, v.id, news.example);
+    await addImages(ctx, v.id, imageRefs(news.example));
+    const { job } = await queueJob(ctx, v.id, "render", { quality: "draft" });
+    const auth = await registerWorker(ctx);
     await claimJob(auth, ["render"]);
     await expect(createJobAsset(auth, job!.id, { kind: "still", contentType: "image/png", sizeBytes: 10, filename: "x.png" })).rejects.toThrow(/render files/);
     await expect(createJobAsset(auth, job!.id, { kind: "render", contentType: "text/html", sizeBytes: 10, filename: "x.html" })).rejects.toThrow(/cannot be text\/html/);
@@ -271,13 +307,10 @@ describe("pipeline end to end", () => {
     expect((await ctx.repo.jobs.get(job!.id))!.status).toBe("cancelled");
   });
 
-  it("keeps Final for people and only assigns members", async () => {
-    const video = await createVideo(ctx, { title: "N", formatId: "news" });
-    const claude = { ...ctx, actor: { kind: "claude" as const, userId: "owner" } };
-    await expect(moveVideo(claude, video.id, "final")).rejects.toThrow(/Only a person/);
-    const { updateIdea } = await import("./pipeline");
-    await expect(updateIdea(ctx, video.id, { assigneeId: "stranger" })).rejects.toThrow(/not in this workspace/);
-    await updateIdea(ctx, video.id, { assigneeId: "owner" });
+  it("only assigns members", async () => {
+    const v = await createVideo(ctx, { title: "N", styleId: "news" });
+    await expect(updateIdea(ctx, v.id, { assigneeId: "stranger" })).rejects.toThrow(/not in this workspace/);
+    await updateIdea(ctx, v.id, { assigneeId: "owner" });
   });
 });
 
@@ -285,24 +318,23 @@ describe("comments", () => {
   it("shows comments from a person and from Claude to anyone who loads the video, oldest first", async () => {
     const { addComment } = await import("./pipeline");
     const { videoDetailView } = await import("./views");
-    const video = await createVideo(ctx, { title: "N", formatId: "news" });
-    const claude: Ctx = { ...ctx, actor: { kind: "claude", userId: "owner" } };
+    const v = await createVideo(ctx, { title: "N", styleId: "news" });
 
-    await addComment(ctx, video.id, "  Use the 2024 numbers.  ", "research");
-    await addComment(claude, video.id, "Saved the brief; one fact needs a better source.");
+    await addComment(ctx, v.id, "  Use the 2024 numbers.  ", "research");
+    await addComment(claude, v.id, "Saved the brief; one fact needs a better source.");
 
     // What the page's polling (GET /api/videos/[id]) and get_video both read.
-    const view = await videoDetailView(ctx, (await ctx.repo.videos.get(video.id))!);
+    const view = await videoDetailView(ctx, await video(v.id));
     expect(view.comments).toMatchObject([
-      { body: "Use the 2024 numbers.", viaClaude: false, authorName: "owner", stage: "research" },
-      { body: "Saved the brief; one fact needs a better source.", viaClaude: true, authorName: "owner", stage: null },
+      { body: "Use the 2024 numbers.", viaClaude: false, authorName: "owner", step: "research" },
+      { body: "Saved the brief; one fact needs a better source.", viaClaude: true, authorName: "owner", step: null },
     ]);
     expect(view.events.filter((e) => e.type === "comment.added")).toHaveLength(2);
   });
 
   it("refuses an empty comment", async () => {
     const { addComment } = await import("./pipeline");
-    const video = await createVideo(ctx, { title: "N", formatId: "news" });
-    await expect(addComment(ctx, video.id, "   ")).rejects.toThrow(/empty/);
+    const v = await createVideo(ctx, { title: "N", styleId: "news" });
+    await expect(addComment(ctx, v.id, "   ")).rejects.toThrow(/empty/);
   });
 });

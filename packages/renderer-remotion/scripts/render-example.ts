@@ -22,7 +22,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { getFormat, listFormats, validateSpec } from "@studio/formats";
+import { getStyle, listStyles, validateSpec } from "@studio/formats";
 import { buildTimeline, scriptLines, type VideoSpec } from "@studio/video-spec";
 import { createRemotionRenderer, parseChromiumGl } from "../src/index";
 
@@ -49,8 +49,8 @@ const jobs = (): { name: string; spec: VideoSpec; outDir: string }[] => {
     return [{ name: opt.spec, spec: v.spec, outDir: path.join(pkg, "out", `${v.spec.format.id}-${path.basename(opt.spec).replace(/\.json$/, "")}`) }];
   }
   const target = positionals[0] ?? "all";
-  return (target === "all" ? listFormats().map((f) => f.id) : [target]).map((id) => {
-    const format = getFormat(id);
+  return (target === "all" ? listStyles().map((f) => f.id) : [target]).map((id) => {
+    const format = getStyle(id);
     if (!format) throw new Error(`Unknown format ${id}`);
     return { name: id, spec: format.example, outDir: path.join(pkg, "out", id) };
   });

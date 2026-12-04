@@ -80,7 +80,7 @@ export function Overview({ initial, formats }: { initial: OverviewView; formats:
         <PcStatus workers={v.workers} running={v.running} />
       </div>
 
-      <StageStrip counts={v.stageCounts} />
+      <StageStrip counts={v.stepCounts} />
 
       <div className="grid grid-cols-1 gap-4 px-4 lg:px-6 @5xl/main:grid-cols-3">
         <AttentionCard items={v.attention} />
@@ -132,17 +132,17 @@ function WelcomeCard({ formats, hasWorker }: { formats: ShellFormat[]; hasWorker
 
 function StatCards({ stats, online, hasWorker }: { stats: OverviewView["stats"]; online: boolean; hasWorker: boolean }) {
   const items = [
-    { label: "In pipeline", value: stats.inPipeline, icon: LayersIcon, hint: "Cards not yet approved", href: "/board" },
+    { label: "In pipeline", value: stats.inPipeline, icon: LayersIcon, hint: "Videos not yet in Final", href: "/board" },
     {
-      label: "Waiting for PC",
-      value: stats.waitingForPc,
+      label: "Waiting for a worker",
+      value: stats.waitingForWorker,
       icon: HourglassIcon,
       hint: !hasWorker ? "No worker added yet" : online ? "Worker online" : "Worker offline: jobs wait",
       href: hasWorker ? "/board" : "/settings#workers",
-      warn: stats.waitingForPc > 0 && !online,
+      warn: stats.waitingForWorker > 0 && !online,
     },
-    { label: "Needs your review", value: stats.needsReview, icon: EyeIcon, hint: "Audio, renders and finals", href: "/board" },
-    { label: "Finished this week", value: stats.finishedThisWeek, icon: CheckCircle2Icon, hint: "Approved in the last 7 days", href: "/board" },
+    { label: "Waiting at a stop", value: stats.waitingAtStop, icon: EyeIcon, hint: "Script and Preview, for an owner or admin", href: "/board" },
+    { label: "Finished this week", value: stats.finishedThisWeek, icon: CheckCircle2Icon, hint: "Reached Final in the last 7 days", href: "/board" },
   ];
   return (
     <div className="grid grid-cols-2 gap-3 px-4 md:gap-4 lg:px-6 @5xl/main:grid-cols-4">
@@ -245,18 +245,18 @@ function PcStatus({ workers, running }: { workers: OverviewView["workers"]; runn
   );
 }
 
-function StageStrip({ counts }: { counts: OverviewView["stageCounts"] }) {
+function StageStrip({ counts }: { counts: OverviewView["stepCounts"] }) {
   const max = Math.max(1, ...counts.map((c) => c.count));
   return (
     <div className="px-4 lg:px-6">
       <Card className="gap-3 py-4">
         <CardHeader className="px-4">
-          <CardTitle className="text-sm">By stage</CardTitle>
+          <CardTitle className="text-sm">By step</CardTitle>
         </CardHeader>
         <CardContent className="px-4">
-          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
             {counts.map((c) => (
-              <li key={c.stage}>
+              <li key={c.step}>
                 <Link
                   href="/board"
                   className="flex flex-col gap-2 rounded-lg border px-3 py-2.5 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"

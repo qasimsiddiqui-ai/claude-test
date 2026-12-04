@@ -17,7 +17,8 @@ import {
   events,
   jobs,
   sources,
-  videoStages,
+  stepNotes,
+  videoSteps,
   videos,
   workerWorkspaces,
   workers,
@@ -32,7 +33,8 @@ export type EventRow = typeof events.$inferSelect;
 export type CommentRow = typeof comments.$inferSelect;
 export type SourceRow = typeof sources.$inferSelect;
 export type WorkerRow = typeof workers.$inferSelect;
-export type StageRow = typeof videoStages.$inferSelect;
+export type StepRow = typeof videoSteps.$inferSelect;
+export type StepNoteRow = typeof stepNotes.$inferSelect;
 export type SettingsRow = typeof workspaceSettings.$inferSelect;
 
 export type ActorKind = "user" | "claude" | "worker" | "system";
@@ -56,7 +58,7 @@ export function workspaceRepo(db: Database, workspaceId: string) {
           .select()
           .from(videos)
           .where(and(eq(videos.workspaceId, ws), opts.includeArchived ? undefined : isNull(videos.archivedAt)))
-          .orderBy(asc(videos.stage), asc(videos.position));
+          .orderBy(asc(videos.step), asc(videos.position));
       },
       async get(id: string) {
         const [row] = await db
@@ -87,7 +89,7 @@ export function workspaceRepo(db: Database, workspaceId: string) {
         const [pos] = await db
           .select({ minPos: sql<number | null>`min(${videos.position})` })
           .from(videos)
-          .where(and(eq(videos.workspaceId, ws), eq(videos.stage, input.stage ?? "idea")));
+          .where(and(eq(videos.workspaceId, ws), eq(videos.step, input.step ?? "idea")));
         const id = newId("vid");
         const row: VideoInsert = {
           ...input,
@@ -119,39 +121,68 @@ export function workspaceRepo(db: Database, workspaceId: string) {
       },
       async counts() {
         return db
-          .select({ stage: videos.stage, status: videos.stageStatus, n: count() })
+          .select({ step: videos.step, status: videos.stepStatus, n: count() })
           .from(videos)
           .where(and(eq(videos.workspaceId, ws), isNull(videos.archivedAt)))
-          .groupBy(videos.stage, videos.stageStatus);
+          .groupBy(videos.step, videos.stepStatus);
       },
-      async approvedSince(since: Date) {
+      async finishedSince(since: Date) {
         return db
-          .select({ id: videos.id, approvedAt: videos.approvedAt })
+          .select({ id: videos.id, finishedAt: videos.finishedAt })
           .from(videos)
-          .where(and(eq(videos.workspaceId, ws), gt(videos.approvedAt, since)));
+          .where(and(eq(videos.workspaceId, ws), gt(videos.finishedAt, since)));
+      },
+      /** Videos made in a style (any version), newest first. */
+      async listByStyle(styleId: string) {
+        return db
+          .select()
+          .from(videos)
+          .where(and(eq(videos.workspaceId, ws), eq(videos.styleId, styleId), isNull(videos.archivedAt)))
+          .orderBy(desc(videos.createdAt));
       },
     },
 
-    // ------------------------------------------------------------------ stages
-    stages: {
+    // ------------------------------------------------------------------- steps
+    steps: {
       async list(videoId: string) {
         return db
           .select()
-          .from(videoStages)
-          .where(and(eq(videoStages.workspaceId, ws), eq(videoStages.videoId, videoId)));
+          .from(videoSteps)
+          .where(and(eq(videoSteps.workspaceId, ws), eq(videoSteps.videoId, videoId)));
       },
-      /** Finished stage visits in this workspace since a date, for time-per-stage numbers. */
+      /** Finished step visits in this workspace since a date, for time-per-step numbers. */
       async finishedSince(since: Date) {
         return db
-          .select({ stage: videoStages.stage, startedAt: videoStages.startedAt, finishedAt: videoStages.finishedAt })
-          .from(videoStages)
-          .where(and(eq(videoStages.workspaceId, ws), gt(videoStages.finishedAt, since)));
+          .select({ step: videoSteps.step, startedAt: videoSteps.startedAt, finishedAt: videoSteps.finishedAt })
+          .from(videoSteps)
+          .where(and(eq(videoSteps.workspaceId, ws), gt(videoSteps.finishedAt, since)));
       },
-      async upsert(videoId: string, stage: string, patch: Partial<Omit<StageRow, "videoId" | "workspaceId" | "stage">>) {
+      async upsert(videoId: string, step: string, patch: Partial<Omit<StepRow, "videoId" | "workspaceId" | "step">>) {
         await db
-          .insert(videoStages)
-          .values({ videoId, workspaceId: ws, stage, ...patch })
-          .onConflictDoUpdate({ target: [videoStages.videoId, videoStages.stage], set: patch });
+          .insert(videoSteps)
+          .values({ videoId, workspaceId: ws, step, ...patch })
+          .onConflictDoUpdate({ target: [videoSteps.videoId, videoSteps.step], set: patch });
+      },
+    },
+
+    // -------------------------------------------------------------- step notes
+    stepNotes: {
+      /** Append a note; notes are never overwritten. */
+      async add(input: Omit<typeof stepNotes.$inferInsert, "id" | "workspaceId" | "createdAt">) {
+        const [row] = await db
+          .insert(stepNotes)
+          .values({ id: newId("snt"), workspaceId: ws, ...input })
+          .returning();
+        return row!;
+      },
+      /** A video's notes, oldest first; optionally of one step. */
+      async list(videoId: string, step?: string) {
+        return db
+          .select({ note: stepNotes, authorName: user.name })
+          .from(stepNotes)
+          .leftJoin(user, eq(user.id, stepNotes.authorId))
+          .where(and(eq(stepNotes.workspaceId, ws), eq(stepNotes.videoId, videoId), step ? eq(stepNotes.step, step) : undefined))
+          .orderBy(asc(stepNotes.createdAt), sql`${stepNotes}.rowid`);
       },
     },
 
@@ -329,7 +360,7 @@ export function workspaceRepo(db: Database, workspaceId: string) {
 
     // ---------------------------------------------------------------- comments
     comments: {
-      async add(input: { videoId: string; authorId: string; body: string; viaClaude?: boolean; stage?: string | null }) {
+      async add(input: { videoId: string; authorId: string; body: string; viaClaude?: boolean; step?: string | null }) {
         const [row] = await db
           .insert(comments)
           .values({ id: newId("cmt"), workspaceId: ws, ...input })
@@ -502,11 +533,11 @@ export function systemRepo(db: Database) {
           .returning();
         return row ?? null;
       },
-      /** Oldest queued jobs a worker may take, with the video's format, for capability matching. */
+      /** Oldest queued jobs a worker may take, with the video's style, for capability matching. */
       async candidates(workspaceIds: string[], types: string[], limit = 50, offset = 0) {
         if (workspaceIds.length === 0 || types.length === 0) return [];
         return db
-          .select({ id: jobs.id, type: jobs.type, workspaceId: jobs.workspaceId, videoId: jobs.videoId, formatId: videos.formatId, formatVersion: videos.formatVersion })
+          .select({ id: jobs.id, type: jobs.type, workspaceId: jobs.workspaceId, videoId: jobs.videoId, styleId: videos.styleId, styleVersion: videos.styleVersion })
           .from(jobs)
           .innerJoin(videos, eq(videos.id, jobs.videoId))
           .where(and(eq(jobs.status, "queued"), inArray(jobs.workspaceId, workspaceIds), inArray(jobs.type, types)))

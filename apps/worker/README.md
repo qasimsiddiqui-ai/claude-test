@@ -9,7 +9,7 @@ R2 (signed URLs)  <-- download inputs / upload results ------------->       |
                                                                      Remotion + headless Chrome
 ```
 
-- **Heartbeat** every 20 s. It reports what this PC can do: job types, renderer formats, voices, and the GPU name. Settings shows "PC online" from it.
+- **Heartbeat** every 20 s. It reports what this PC can do: protocol version, job types, the styles each renderer draws, voices, and the GPU name. Settings shows the worker online from it. The app hands jobs only to a worker on its own `PROTOCOL_VERSION` (2 since milestone 1), so update the worker together with the app.
 - **Claim** every 5 s while idle, one job at a time.
 - **Progress** while a job runs, at least every 30 s. Each progress post also renews the job's 2-minute lease. If the PC dies, the job goes back to the queue.
 - **Cancel:** a job cancelled in the app stops within one progress or heartbeat interval.
@@ -82,7 +82,7 @@ Chrome needs nothing extra on Windows. Set paths in `.env` with forward slashes 
 npm run check -w worker        # or: npx tsx apps/worker/src/main.ts --check
 ```
 
-It prints the config with the key redacted, the ffmpeg version, the voice server's status, the loaded renderer and its formats, and the voices. It ends with `OK` or a list of problems.
+It prints the config with the key redacted, the ffmpeg version, the voice server's status, the loaded renderer and its styles, and the voices. It ends with `OK` or a list of problems.
 
 ## Run
 

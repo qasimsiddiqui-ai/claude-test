@@ -25,8 +25,8 @@ export function BoardCardBody({
   overlay?: boolean;
 }) {
   const now = useNow();
-  const days = now === null ? null : daysSince(card.stageEnteredAt, now);
-  const status = card.approved ? "done" : card.stageStatus;
+  const days = now === null ? null : daysSince(card.stepEnteredAt, now);
+  const status = card.finished ? "done" : card.stepStatus;
   const running = card.job?.status === "running";
   const pct = Math.round((card.job?.progress ?? 0) * 100);
   return (
@@ -78,7 +78,7 @@ export function BoardCardBody({
           </Link>
         )}
         <div className="flex items-center gap-2">
-          <StageStatusBadge status={status} label={stageStatusLabel(card.stageStatus, card.approved)} />
+          <StageStatusBadge status={status} label={stageStatusLabel(card.stepStatus, card.finished)} />
           {card.job && card.job.status === "queued" && status !== "queued" ? (
             <span className="text-[11px] text-muted-foreground">{jobLabel(card.job.type)} queued</span>
           ) : null}

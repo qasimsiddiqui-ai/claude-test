@@ -1,31 +1,42 @@
-// Tickets: listing, reading, creating, editing the idea, moving cards, comments.
+// Videos: listing, reading, creating, editing the idea, moving between steps,
+// comments. Stops and step notes are in ./steps.ts.
 
 import { z } from "zod";
-import { STAGES, STAGE_LABELS, StageSchema, StageStatusSchema, type Stage } from "@studio/contracts";
+import { STEP_LABELS, StepSchema, StepStatusSchema, isStop, type Step } from "@studio/contracts";
+import { SIZES } from "@studio/video-spec";
 import type { VideoRow } from "@studio/db";
 import type { Ctx } from "../../context";
-import { addComment, checkStageExit, createVideo, enabledFormats, moveVideo, updateIdea } from "../../core/pipeline";
-import { loadVideoState, stageIndex } from "../../core/state";
+import { addComment, createVideo, moveVideo, updateIdea } from "../../core/pipeline";
+import { availableStyles, loadVideoState, stepIndex } from "../../core/state";
+import { checkStepExit, nextStep } from "../../core/steps";
 import { commentViews, videoDetailView, type VideoDetailView } from "../../core/views";
 import { clip, countIssues, issuesMarkdown, seconds } from "../refs";
 import { fail, issuesJson, ok } from "../results";
 import type { McpSession } from "../session";
 import { READ_ONLY, WRITE, WRITE_IDEMPOTENT, defineTool, videoArg, workspaceArg } from "./common";
+import { approvalLine, noteMarkdown } from "./steps";
 
-const nextStage = (s: Stage): Stage | null => STAGES[stageIndex(s) + 1] ?? null;
-
-function videoLink(session: McpSession, v: Pick<VideoRow, "number">) {
+export function videoLink(session: McpSession, v: Pick<VideoRow, "number">) {
   return `${session.appUrl()}/videos/${v.number}`;
 }
 
-/** One line on what stops the card from moving on, or that it can move. */
-async function blocker(ctx: Ctx, v: VideoRow): Promise<{ next: Stage | null; ready: boolean; blockedBy: string[] }> {
-  const stage = v.stage as Stage;
-  const next = nextStage(stage);
-  if (!next) return { next: null, ready: Boolean(v.approvedAt), blockedBy: v.approvedAt ? [] : ["Waiting for a person to approve it."] };
+/** What stops the video from moving on, or that it can. */
+async function blocker(ctx: Ctx, v: VideoRow): Promise<{ next: Step | null; ready: boolean; blockedBy: string[] }> {
   const state = await loadVideoState(ctx, v);
-  const check = checkStageExit(stage, state);
-  return { next, ready: check.ok, blockedBy: check.issues.filter((i) => i.severity === "error").map((i) => i.message) };
+  const step = state.step;
+  const next = nextStep(step, state);
+  if (!next) return { next: null, ready: false, blockedBy: [] };
+  const check = checkStepExit(step, state);
+  const blockedBy = check.issues.filter((i) => i.severity === "error").map((i) => i.message);
+  if (check.ok && isStop(step) && !state.approvals[step].valid) {
+    const a = state.approvals[step];
+    blockedBy.push(
+      a.decision === "changes_requested"
+        ? `Changes requested at the ${STEP_LABELS[step]} stop: ${a.decisionNote ?? ""}`
+        : `Waiting at the ${STEP_LABELS[step]} stop for an owner or admin to approve${a.requestedAt ? " (requested)" : " (not requested yet: request_approval)"}.`,
+    );
+  }
+  return { next, ready: blockedBy.length === 0, blockedBy };
 }
 
 // ---------------------------------------------------------------------------
@@ -51,11 +62,11 @@ export const listVideos = defineTool({
   name: "list_videos",
   title: "List videos",
   description:
-    "The board: each video with its number, title, format, stage (column), stage status and what blocks it from moving to the next stage. Filter by stage, status or a search on title/angle. Start here to find the video the user means, then call get_video for the full ticket.",
+    "The board: each video with its number, title, style, size, step (column), step status and what stops it from moving on (a failed check, or waiting at a stop for an owner or admin). Filter by step, status or a search on title/angle. Start here to find the video the user means, then call get_video for everything about it.",
   input: z.object({
     workspace: workspaceArg,
-    stage: StageSchema.optional().describe("Only videos in this column."),
-    status: StageStatusSchema.optional().describe("Only videos whose current stage has this status."),
+    step: StepSchema.optional().describe("Only videos in this step."),
+    status: StepStatusSchema.optional().describe("Only videos whose current step has this status (needs_review at Script or Preview: waiting for approval)."),
     search: z.string().optional().describe("Case-insensitive text to find in the title or angle."),
     includeArchived: z.boolean().optional().describe("Include archived videos. Default false."),
     limit: z.number().int().min(1).max(100).optional().describe("Maximum videos to return (default 30)."),
@@ -64,13 +75,13 @@ export const listVideos = defineTool({
   async run(args, session) {
     const ctx = await session.ctx(args.workspace);
     let rows = await ctx.repo.videos.list({ includeArchived: args.includeArchived });
-    if (args.stage) rows = rows.filter((v) => v.stage === args.stage);
-    if (args.status) rows = rows.filter((v) => v.stageStatus === args.status);
+    if (args.step) rows = rows.filter((v) => v.step === args.step);
+    if (args.status) rows = rows.filter((v) => v.stepStatus === args.status);
     if (args.search?.trim()) {
       const q = args.search.trim().toLowerCase();
       rows = rows.filter((v) => v.title.toLowerCase().includes(q) || (v.angle ?? "").toLowerCase().includes(q));
     }
-    rows.sort((a, b) => stageIndex(a.stage) - stageIndex(b.stage) || a.position - b.position);
+    rows.sort((a, b) => stepIndex(a.step) - stepIndex(b.step) || a.position - b.position);
     const total = rows.length;
     rows = rows.slice(0, args.limit ?? 30);
     const active = await ctx.repo.jobs.active();
@@ -82,10 +93,12 @@ export const listVideos = defineTool({
           number: v.number,
           id: v.id,
           title: v.title,
-          format: v.formatId,
-          stage: v.stage as Stage,
-          status: v.stageStatus,
-          approved: Boolean(v.approvedAt),
+          style: v.styleId,
+          styleVersion: v.styleVersion,
+          size: v.size,
+          step: v.step as Step,
+          status: v.stepStatus,
+          finished: v.step === "final",
           archived: Boolean(v.archivedAt),
           next: b.next,
           readyToMove: b.ready,
@@ -94,14 +107,14 @@ export const listVideos = defineTool({
         };
       }),
     );
-    if (items.length === 0) return ok(total === 0 && !args.stage && !args.status && !args.search ? "No videos yet. Create one with create_video." : "No videos match.", { videos: [], total });
+    if (items.length === 0) return ok(total === 0 && !args.step && !args.status && !args.search ? "No videos yet. Create one with create_video." : "No videos match.", { videos: [], total });
     const lines = items.map((v) => {
-      const head = `- **#${v.number} ${v.title}** · ${v.format} · ${STAGE_LABELS[v.stage]} (${v.status})${v.approved ? " · approved" : ""}${v.archived ? " · archived" : ""}`;
+      const head = `- **#${v.number} ${v.title}** · ${v.style} · ${v.size} · ${STEP_LABELS[v.step]} (${v.status})${v.archived ? " · archived" : ""}`;
       const job = v.job ? ` · ${v.job.type} job ${v.job.status}${v.job.status === "running" ? ` ${Math.round(v.job.progress * 100)}%` : ""}` : "";
-      const nxt = !v.next ? "" : v.readyToMove ? `\n  ready to move to ${STAGE_LABELS[v.next]}` : `\n  to reach ${STAGE_LABELS[v.next]}: ${v.blockedBy.map((m) => clip(m, 120)).join("; ")}`;
+      const nxt = !v.next ? "" : v.readyToMove ? `\n  ready to move to ${STEP_LABELS[v.next]}` : `\n  to reach ${STEP_LABELS[v.next]}: ${v.blockedBy.map((m) => clip(m, 120)).join("; ")}`;
       return head + job + nxt;
     });
-    const more = total > items.length ? `\n\n(${total - items.length} more not shown; narrow with stage/status/search or raise limit.)` : "";
+    const more = total > items.length ? `\n\n(${total - items.length} more not shown; narrow with step/status/search or raise limit.)` : "";
     return ok(`${total} video(s):\n${lines.join("\n")}${more}`, { videos: items, total });
   },
 });
@@ -110,9 +123,10 @@ function detailMarkdown(d: VideoDetailView, session: McpSession, includeScript: 
   const v = d.video;
   const out: string[] = [];
   out.push(`# #${v.number} ${v.title}`);
-  const len = d.format ? ` (format allows ${d.format.lengthSeconds.min}–${d.format.lengthSeconds.max}s)` : "";
+  const sizeRange = d.style?.sizes.find((s) => s.size === v.size);
+  const len = sizeRange ? ` (the style allows ${sizeRange.lengthSeconds.min}–${sizeRange.lengthSeconds.max}s at ${v.size})` : "";
   out.push(
-    `Format: ${d.format?.name ?? v.formatId} (\`${v.formatId}\` v${v.formatVersion}) · Stage: **${STAGE_LABELS[v.stage]}** (${v.stageStatus})${v.approvedAt ? " · approved" : ""} · Estimated length: ${seconds(d.estimatedSeconds)}${len}`,
+    `Style: ${d.style?.name ?? v.styleId} (\`${v.styleId}\` v${v.styleVersion}${v.pilot ? ", pilot" : ""}) · Size: ${v.size} · Language: ${v.language} · Step: **${STEP_LABELS[v.step]}** (${v.stepStatus}) · Estimated length: ${seconds(d.estimatedSeconds)}${len}`,
   );
   out.push(`id \`${v.id}\` · ${videoLink(session, v)}`);
 
@@ -141,7 +155,15 @@ function detailMarkdown(d: VideoDetailView, session: McpSession, includeScript: 
     else out.push("(script JSON left out; call get_video with includeScript true to see it)");
   }
 
-  out.push("\n## Images");
+  out.push("\n## Sound");
+  const own = v.voice as { provider?: string; voiceId?: string } | null;
+  const voiceSource = own?.provider ? "the video's own" : "the style's default";
+  out.push(d.silent ? `Voice: none (no narration; the Voice step is skipped).` : `Voice: \`${d.voice!.provider}/${d.voice!.voiceId}\` (${voiceSource})${d.sound?.voiceReason ? `: ${d.sound.voiceReason}` : ""}`);
+  out.push(`Music: ${d.sound?.music ? `${[d.sound.music.tags?.join(", "), d.sound.music.description].filter(Boolean).join(" · ")}: ${d.sound.music.reason}` : `none recommended (style tags: ${d.style?.sound.musicTags.join(", ") || "none"})`}`);
+  if (d.sound?.effects.length) for (const e of d.sound.effects) out.push(`- effect ${[e.tags?.join(", "), e.description].filter(Boolean).join(" · ")}: ${e.reason}`);
+  if (d.sound?.confirmedBy) out.push(`Confirmed at the Script stop on ${d.sound.confirmedBy.at}.`);
+
+  out.push("\n## Assets");
   if (d.images.length === 0 && d.missingImages.length === 0) out.push("None.");
   for (const a of d.images) {
     out.push(
@@ -150,26 +172,40 @@ function detailMarkdown(d: VideoDetailView, session: McpSession, includeScript: 
   }
   for (const id of d.missingImages) out.push(`- \`asset:${id}\` · used by the script but NOT uploaded`);
 
-  out.push("\n## Audio");
-  if (d.silent) out.push("Silent video (no voice).");
-  else {
+  if (!d.silent) {
+    out.push("\n## Voice clips");
     const fresh = d.lines.filter((l) => l.fresh).length;
-    out.push(`Voice: ${d.voice ? `${d.voice.provider}/${d.voice.voiceId}` : "default"} · ${fresh}/${d.lines.length} lines have an up-to-date clip · ${d.audioReviewed ? "reviewed" : "not reviewed"}`);
+    out.push(`${fresh}/${d.lines.length} lines have an up-to-date clip.`);
     const weak = d.lines.filter((l) => l.fresh && l.transcriptScore !== null && l.transcriptScore < 0.85);
     for (const l of weak) out.push(`- line ${l.lineId} may be garbled: heard "${clip(l.transcript, 80)}"`);
   }
 
-  out.push("\n## Video");
+  out.push("\n## Preview and render");
   out.push(
-    `Stills: ${d.stills.length ? `${d.stills.length} (${d.stillsFresh ? "up to date" : "out of date"})` : "none"} · Draft: ${d.draft ? (d.draft.fresh ? "up to date" : "out of date") : "none"} · Final: ${d.final ? (d.final.fresh ? "up to date" : "out of date") : "none"}${d.videoReviewed ? " · reviewed" : ""}`,
+    `Stills: ${d.stills.length ? `${d.stills.length} (${d.stillsFresh ? "up to date" : "out of date"})` : "none"} · Draft: ${d.draft ? (d.draft.fresh ? "up to date" : "out of date") : "none"} · Final: ${d.final ? (d.final.fresh ? "up to date" : "out of date") : "none"}`,
   );
+  if (v.step === "final") out.push(`Caption: ${v.caption ?? "(none)"} · Hashtags: ${v.hashtags ?? "(none)"}`);
 
-  out.push("\n## Stage checks (what must be true to leave each stage)");
-  for (const c of d.checks) {
-    const here = c.stage === v.stage ? " ← current" : "";
-    if (c.ok) out.push(`- ${STAGE_LABELS[c.stage]}: ok${here}`);
-    else out.push(`- ${STAGE_LABELS[c.stage]}: ${c.issues.map((i) => clip(i.message, 140)).slice(0, 4).join("; ")}${c.issues.length > 4 ? ` (+${c.issues.length - 4})` : ""}${here}`);
+  out.push("\n## Steps (what must be true to leave each one)");
+  for (const s of d.steps) {
+    const here = s.current ? " ← current" : "";
+    const stop = s.stop ? " [stop]" : "";
+    let line: string;
+    if (s.skipped) line = `- ${s.label}${stop}: skipped${here}`;
+    else if (s.check.ok) line = `- ${s.label}${stop}: ok${here}`;
+    else {
+      const errors = s.check.issues.filter((i) => i.severity === "error");
+      const more = errors.length > 4 ? ` (+${errors.length - 4} more)` : "";
+      line = `- ${s.label}${stop}: ${errors.slice(0, 4).map((i) => clip(i.message, 140)).join(" ")}${more}${here}`;
+    }
+    if (s.approval) line += `\n  approval: ${approvalLine(s.approval)}`;
+    out.push(line);
   }
+
+  const notes = d.steps.filter((s) => s.note);
+  out.push("\n## Step notes (latest per step; list_step_notes has every one)");
+  if (notes.length === 0) out.push("None yet. Save one with save_step_note after each step you do.");
+  for (const s of notes) out.push(noteMarkdown(s.note!));
 
   if (d.jobs.length) {
     out.push("\n## Recent jobs");
@@ -191,7 +227,7 @@ const RECENT_COMMENTS = 6;
 type CommentView = VideoDetailView["comments"][number];
 
 function commentLine(c: CommentView, max: number) {
-  const tag = c.stage ? ` [${STAGE_LABELS[c.stage]}]` : "";
+  const tag = c.step ? ` [${STEP_LABELS[c.step]}]` : "";
   return `- ${c.authorName ?? "someone"}${c.viaClaude ? " (via Claude)" : ""}, ${c.createdAt}${tag}: ${clip(c.body, max)}`;
 }
 
@@ -199,9 +235,9 @@ const commentJson = ({ authorImage: _i, ...c }: CommentView) => c;
 
 export const getVideo = defineTool({
   name: "get_video",
-  title: "Get video ticket",
+  title: "Get video",
   description:
-    "The full ticket for one video: idea and angle, research brief with sources, the script (spec JSON) with its validation issues, images with licence/author, audio and render state, the check for every stage (what is missing to move on), recent jobs and comments. Read this before working on a video.",
+    "Everything about one video, enough to continue where another session stopped: idea, style, size and language; research brief with sources; the script (spec JSON) with its validation issues; voice, music and effects with their reasons; assets with licence and author; voice clip, stills and render state; every step's check (what is missing to move on), the approval at each stop (requested, approved or changes requested, by whom, with notes); the latest step note per step; recent jobs and comments. Read this first, every time you pick up a video.",
   input: z.object({
     workspace: workspaceArg,
     video: videoArg,
@@ -213,20 +249,32 @@ export const getVideo = defineTool({
     const d = await videoDetailView(ctx, video);
     const structured = {
       video: { ...d.video, link: videoLink(session, d.video) },
-      format: d.format,
+      style: d.style ? { id: d.style.id, version: d.style.version, name: d.style.name, status: d.style.status, sizes: d.style.sizes } : null,
       estimatedSeconds: d.estimatedSeconds,
       sources: d.sources,
       specIssues: issuesJson(d.specIssues),
-      images: d.images.map(({ url: _url, ...a }) => a),
-      missingImages: d.missingImages.map((id) => `asset:${id}`),
-      audio: { silent: d.silent, voice: d.voice, complete: d.audioComplete, reviewed: d.audioReviewed, lines: d.lines.map((l) => ({ lineId: l.lineId, fresh: l.fresh, transcriptScore: l.transcriptScore })) },
+      sound: { voice: d.voice, silent: d.silent, recommendation: d.sound },
+      assets: d.images.map(({ url: _url, ...a }) => a),
+      missingAssets: d.missingImages.map((id) => `asset:${id}`),
+      voiceClips: { complete: d.audioComplete, lines: d.lines.map((l) => ({ lineId: l.lineId, fresh: l.fresh, transcriptScore: l.transcriptScore })) },
       stills: { count: d.stills.length, fresh: d.stillsFresh },
       draft: d.draft ? { id: d.draft.id, fresh: d.draft.fresh } : null,
       final: d.final ? { id: d.final.id, fresh: d.final.fresh } : null,
-      checks: d.checks.map((c) => ({ stage: c.stage, ok: c.ok, issues: issuesJson(c.issues) })),
+      steps: d.steps.map((s) => ({
+        step: s.step,
+        stop: s.stop,
+        current: s.current,
+        skipped: s.skipped,
+        status: s.status,
+        ok: s.check.ok,
+        issues: issuesJson(s.check.issues),
+        approval: s.approval,
+        note: s.note,
+      })),
       jobs: d.jobs.slice(0, 5),
       comments: d.comments.slice(-RECENT_COMMENTS).map(commentJson),
       commentCount: d.comments.length,
+      stepNoteCount: d.stepNotes.length,
     };
     return ok(detailMarkdown(d, session, args.includeScript ?? true), structured);
   },
@@ -236,24 +284,26 @@ export const createVideoTool = defineTool({
   name: "create_video",
   title: "Create video",
   description:
-    "Create a new ticket in the Idea column. Pick a format id from list_formats. The angle is one or two sentences on what makes this video worth watching. Returns the new video number. Next: get_format to learn how to write for the format, then research.",
+    "Create a new video in the Idea step, in a style and a size. Pick a style id from list_styles; the size must be one the style draws (the legacy styles draw only 9:16). The angle is one or two sentences on what makes this video worth watching. Returns the new video number. Next: get_style to learn the style, then research.",
   input: z.object({
     workspace: workspaceArg,
     title: z.string().min(1).max(200).describe("Working title, e.g. \"Pakistan's first astronaut\"."),
-    format: z.string().describe("Format id from list_formats, e.g. \"news\"."),
+    style: z.string().describe('Style id from list_styles, e.g. "news".'),
+    size: z.enum(SIZES).optional().describe('Frame size: "9:16" (Shorts, Reels; default), "16:9" (YouTube) or "1:1".'),
+    language: z.literal("en").optional().describe('Narration language; English ("en") only for now.'),
     angle: z.string().max(2000).optional().describe("The angle: what the video says and why someone would watch it."),
   }),
   annotations: WRITE,
   async run(args, session) {
     const ctx = await session.ctx(args.workspace);
-    const formats = await enabledFormats(ctx);
-    if (!formats.some((f) => f.id === args.format)) {
-      return fail(`Format "${args.format}" is not available in this workspace. Available: ${formats.map((f) => `\`${f.id}\` (${f.name})`).join(", ")}.`);
+    const styles = await availableStyles(ctx);
+    if (!styles.some((s) => s.id === args.style)) {
+      return fail(`Style "${args.style}" is not available in this workspace. Available: ${styles.map((s) => `\`${s.id}\` (${s.name})`).join(", ")}.`);
     }
-    const v = await createVideo(ctx, { title: args.title, formatId: args.format, angle: args.angle });
+    const v = await createVideo(ctx, { title: args.title, styleId: args.style, size: args.size, language: args.language, angle: args.angle });
     return ok(
-      `Created **#${v.number} ${v.title}** (${v.formatId} v${v.formatVersion}) in Idea. ${videoLink(session, v)}\n\nNext: get_format("${v.formatId}") for the writing guide and schema, research the topic, then save_research.`,
-      { number: v.number, id: v.id, title: v.title, format: v.formatId, formatVersion: v.formatVersion, stage: v.stage, link: videoLink(session, v) },
+      `Created **#${v.number} ${v.title}** (${v.styleId} v${v.styleVersion}, ${v.size}) in Idea. ${videoLink(session, v)}\n\nNext: get_style("${v.styleId}") for the style guide, blocks and sound, research the topic, then save_research with a step note.`,
+      { number: v.number, id: v.id, title: v.title, style: v.styleId, styleVersion: v.styleVersion, size: v.size, language: v.language, step: v.step, link: videoLink(session, v) },
     );
   },
 });
@@ -262,25 +312,27 @@ export const updateIdeaTool = defineTool({
   name: "update_idea",
   title: "Update idea",
   description:
-    "Change a video's title, angle or format. The format can only change before a script exists. Leave out the fields you are not changing.",
+    "Change a video's title, angle, style or size. Style and size can only change before a script exists. Leave out the fields you are not changing.",
   input: z.object({
     workspace: workspaceArg,
     video: videoArg,
     title: z.string().min(1).max(200).optional(),
     angle: z.string().max(2000).nullable().optional().describe("New angle; null clears it."),
-    format: z.string().optional().describe("New format id (only before a script exists)."),
+    style: z.string().optional().describe("New style id (only before a script exists)."),
+    size: z.enum(SIZES).optional().describe("New size (only before a script exists, and one the style draws)."),
   }),
   annotations: WRITE_IDEMPOTENT,
   async run(args, session) {
     const { ctx, video } = await session.video(args.workspace, args.video);
-    if (args.title === undefined && args.angle === undefined && args.format === undefined) return fail("Nothing to change: pass title, angle or format.");
-    const v = await updateIdea(ctx, video.id, { title: args.title, angle: args.angle, formatId: args.format });
-    return ok(`Updated #${v.number}: "${v.title}" · ${v.formatId} v${v.formatVersion} · angle: ${v.angle ?? "(none)"}`, {
+    if (args.title === undefined && args.angle === undefined && args.style === undefined && args.size === undefined) return fail("Nothing to change: pass title, angle, style or size.");
+    const v = await updateIdea(ctx, video.id, { title: args.title, angle: args.angle, styleId: args.style, size: args.size });
+    return ok(`Updated #${v.number}: "${v.title}" · ${v.styleId} v${v.styleVersion} · ${v.size} · angle: ${v.angle ?? "(none)"}`, {
       number: v.number,
       title: v.title,
       angle: v.angle,
-      format: v.formatId,
-      formatVersion: v.formatVersion,
+      style: v.styleId,
+      styleVersion: v.styleVersion,
+      size: v.size,
     });
   },
 });
@@ -289,27 +341,31 @@ export const moveVideoTool = defineTool({
   name: "move_video",
   title: "Move video",
   description:
-    "Move a card to another stage (column): idea, research, script, images, audio, video, final. Moving forward runs the check of every stage it leaves; if one fails the card stays and you get the list of what is missing. Moving into Audio queues voice generation; moving into Video queues stills and the final render on the PC. Moving backward is always allowed and deletes nothing. Do not move into Final or approve: that is for a person.",
+    "Move a video to another step: idea, research, script, assets, voice, preview, render, final. Moving forward runs the check of every step it leaves; if one fails the video stays and you get the list of what is missing. Script and Preview are stops: the video moves past them only after an owner or admin approves in the web app (moving asks for approval for you; you cannot approve). Steps the video does not need are skipped: Assets when the script uses no assets, Voice when there is no narration. Entering Voice queues the voice clips; entering Preview queues stills and a draft; entering Render queues the final render, and the video reaches Final by itself when that render passes its file checks. Moving back is always allowed and deletes nothing.",
   input: z.object({
     workspace: workspaceArg,
     video: videoArg,
-    to: StageSchema.describe("Target stage."),
+    to: StepSchema.describe("Target step."),
   }),
   annotations: WRITE,
   async run(args, session) {
     const { ctx, video } = await session.video(args.workspace, args.video);
     const r = await moveVideo(ctx, video.id, args.to);
     if (!r.moved) {
-      return fail(
-        `#${video.number} stays in ${STAGE_LABELS[video.stage as Stage]}: the ${STAGE_LABELS[r.blockedAt]} check failed.\n\n${issuesMarkdown(r.issues)}`,
-        { moved: false, blockedAt: r.blockedAt, issues: issuesJson(r.issues) },
-      );
+      const head = r.waitingForApproval
+        ? r.approvalRequested
+          ? `#${video.number} waits at the ${STEP_LABELS[r.blockedAt]} stop: an owner or admin approves it in the web app, and approval has been asked for. Read the answer later with get_video; do not wait in a loop.`
+          : `#${video.number} stays in ${STEP_LABELS[video.step as Step]}: ${STEP_LABELS[r.blockedAt]} is a stop. Move it to ${STEP_LABELS[r.blockedAt]} first; it waits there for an owner or admin.`
+        : `#${video.number} stays in ${STEP_LABELS[video.step as Step]}: the ${STEP_LABELS[r.blockedAt]} check failed.\n\n${issuesMarkdown(r.issues)}`;
+      return fail(head, { moved: false, blockedAt: r.blockedAt, waitingForApproval: r.waitingForApproval, approvalRequested: r.approvalRequested, issues: issuesJson(r.issues) });
     }
-    const queued = r.queued.length ? ` Queued job(s) on the PC: ${r.queued.map((id) => `\`${id}\``).join(", ")} (follow with get_job).` : "";
-    return ok(`Moved #${r.video.number} to **${STAGE_LABELS[r.video.stage as Stage]}** (${r.video.stageStatus}).${queued}`, {
+    const skipped = r.skipped.length ? ` Skipped: ${r.skipped.map((s) => STEP_LABELS[s]).join(", ")}.` : "";
+    const queued = r.queued.length ? ` Queued job(s) for a worker: ${r.queued.map((id) => `\`${id}\``).join(", ")} (follow with get_job).` : "";
+    return ok(`Moved #${r.video.number} to **${STEP_LABELS[r.video.step as Step]}** (${r.video.stepStatus}).${skipped}${queued}`, {
       moved: true,
-      stage: r.video.stage,
-      status: r.video.stageStatus,
+      step: r.video.step,
+      status: r.video.stepStatus,
+      skipped: r.skipped,
       queuedJobIds: r.queued,
     });
   },
@@ -319,18 +375,18 @@ export const addCommentTool = defineTool({
   name: "add_comment",
   title: "Add comment",
   description:
-    "Leave a note on the ticket for the team (shown as \"via Claude\"). Use it to hand over: what you did, what you could not verify, which images need a better licence, what a person should check.",
+    "Leave a note on the video for the team (shown as \"via Claude\"). Use it for questions and hand-overs addressed to people; record how and why you did a step with save_step_note instead.",
   input: z.object({
     workspace: workspaceArg,
     video: videoArg,
     body: z.string().min(1).max(5000).describe("Markdown text."),
-    stage: StageSchema.optional().describe("The stage the note is about (e.g. research when it concerns the sources). Shown as a tag on the comment."),
+    step: StepSchema.optional().describe("The step the note is about (e.g. research when it concerns the sources). Shown as a tag on the comment."),
   }),
   annotations: WRITE,
   async run(args, session) {
     const { ctx, video } = await session.video(args.workspace, args.video);
-    const c = await addComment(ctx, video.id, args.body, args.stage);
-    return ok(`Comment added to #${video.number}${args.stage ? ` (${STAGE_LABELS[args.stage]})` : ""}.`, { commentId: c.id });
+    const c = await addComment(ctx, video.id, args.body, args.step);
+    return ok(`Comment added to #${video.number}${args.step ? ` (${STEP_LABELS[args.step]})` : ""}.`, { commentId: c.id });
   },
 });
 
@@ -338,7 +394,7 @@ export const listCommentsTool = defineTool({
   name: "list_comments",
   title: "List comments",
   description:
-    "Every comment on a ticket in full, oldest first, with author, \"via Claude\" marker and the stage it is tagged with. get_video shows only the newest few, shortened; read this when people may have left instructions earlier in the thread.",
+    "Every comment on a video in full, oldest first, with author, \"via Claude\" marker and the step it is tagged with. get_video shows only the newest few, shortened; read this when people may have left instructions earlier in the thread.",
   input: z.object({
     workspace: workspaceArg,
     video: videoArg,

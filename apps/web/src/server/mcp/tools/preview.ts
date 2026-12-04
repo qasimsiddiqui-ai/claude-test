@@ -23,8 +23,8 @@ export const getPreviewPropsTool = defineTool({
     const clips = Object.keys(p.props.audio).length;
     const voice = p.silent ? "silent video" : `${clips} voice clip(s)${p.linesWithoutClip.length ? `, ${p.linesWithoutClip.length} line(s) without an up-to-date clip` : ""}`;
     const missing = p.missingImages.length ? ` Not uploaded: ${p.missingImages.join(", ")}.` : "";
-    return ok(`Preview props for #${video.number} "${video.title}" (${video.formatId} v${video.formatVersion}): ${p.images.length} image(s), ${voice}. Links valid until ${p.expiresAt}.${missing}`, {
-      video: { id: video.id, number: video.number, title: video.title, format: video.formatId, formatVersion: video.formatVersion, link: `${session.appUrl()}/videos/${video.number}` },
+    return ok(`Preview props for #${video.number} "${video.title}" (${video.styleId} v${video.styleVersion}, ${video.size}): ${p.images.length} image(s), ${voice}. Links valid until ${p.expiresAt}.${missing}`, {
+      video: { id: video.id, number: video.number, title: video.title, style: video.styleId, styleVersion: video.styleVersion, size: video.size, link: `${session.appUrl()}/videos/${video.number}` },
       props: p.props,
       images: p.images,
       missingImages: p.missingImages,

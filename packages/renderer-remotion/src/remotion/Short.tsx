@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { AbsoluteFill } from "remotion";
 import { buildTimeline } from "@studio/video-spec";
-import type { explainer3dFormat, listicleFormat, newsFormat, versusFormat } from "@studio/formats";
+import type { explainer3dStyle, listicleStyle, newsStyle, versusStyle } from "@studio/formats";
 import { lineDurations, type ShortProps } from "./props";
 import { AssetsProvider } from "./shared/assets";
 import { AudioTrack } from "./shared/AudioTrack";
@@ -24,16 +24,16 @@ export const Short: React.FC<ShortProps> = ({ spec, assets, audio }) => {
   let body: React.ReactNode;
   switch (spec.format.id) {
     case "news":
-      body = <NewsShort content={spec as newsFormat.NewsSpec} timeline={scenes as never} />;
+      body = <NewsShort content={spec as newsStyle.NewsSpec} timeline={scenes as never} />;
       break;
     case "versus":
-      body = <VersusShort content={spec as versusFormat.VersusSpec} timeline={scenes as never} />;
+      body = <VersusShort content={spec as versusStyle.VersusSpec} timeline={scenes as never} />;
       break;
     case "listicle":
-      body = <ListicleShort content={spec as listicleFormat.ListicleSpec} timeline={scenes as never} />;
+      body = <ListicleShort content={spec as listicleStyle.ListicleSpec} timeline={scenes as never} />;
       break;
     case "explainer3d":
-      body = <Explainer3dShort content={spec as explainer3dFormat.Explainer3dSpec} timeline={scenes as never} />;
+      body = <Explainer3dShort content={spec as explainer3dStyle.Explainer3dSpec} timeline={scenes as never} />;
       break;
     default:
       body = (

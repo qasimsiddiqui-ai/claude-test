@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { STAGE_LABELS } from "@studio/contracts";
+import { STEP_LABELS } from "@studio/contracts";
 import {
   ArchiveIcon,
   ArrowLeftIcon,
@@ -46,8 +46,8 @@ export function VideoHeader() {
   const v = data.video;
   const router = useRouter();
   const { next, moving, blocked, moveNext, dismiss } = move;
-  const approved = Boolean(v.approvedAt);
-  const style = stageStatusStyle(approved ? "done" : v.stageStatus);
+  const approved = Boolean(v.finishedAt);
+  const style = stageStatusStyle(approved ? "done" : v.stepStatus);
   const [archiveOpen, setArchiveOpen] = useState(false);
 
   return (
@@ -58,13 +58,13 @@ export function VideoHeader() {
           Board
         </Button>
         <span className="font-mono text-xs tabular-nums">#{v.number}</span>
-        <Badge variant="outline">{format ? format.name : `${v.formatId} v${v.formatVersion}`}</Badge>
+        <Badge variant="outline">{format ? format.name : `${v.styleId} v${v.styleVersion}`}</Badge>
         <Badge variant="outline" className={style.className}>
           {approved ? <CircleCheckBigIcon data-icon="inline-start" /> : <span className={cn("size-1.5 rounded-full", style.dotClassName)} aria-hidden />}
-          {STAGE_LABELS[v.stage]} · {stageStatusLabel(v.stageStatus, approved)}
+          {STEP_LABELS[v.step]} · {stageStatusLabel(v.stepStatus, approved)}
         </Badge>
         <span className="hidden text-xs sm:inline">
-          In {STAGE_LABELS[v.stage]} since <TimeAgo iso={v.stageEnteredAt} />
+          In {STEP_LABELS[v.step]} since <TimeAgo iso={v.stepEnteredAt} />
         </span>
       </div>
 
@@ -77,7 +77,7 @@ export function VideoHeader() {
             <Button onClick={() => void moveNext()} disabled={moving || archived}>
               {moving ? <Spinner data-icon="inline-start" /> : null}
               <span className="hidden sm:inline">Move to</span>
-              <span className="sm:hidden">Next:</span> {STAGE_LABELS[next]}
+              <span className="sm:hidden">Next:</span> {STEP_LABELS[next]}
               {moving ? null : <ArrowRightIcon data-icon="inline-end" />}
             </Button>
           ) : null}
@@ -98,7 +98,7 @@ export function VideoHeader() {
       {blocked ? (
         <Alert variant="destructive" className="pr-10">
           <CircleAlertIcon />
-          <AlertTitle>Cannot leave {STAGE_LABELS[blocked.at]} yet</AlertTitle>
+          <AlertTitle>Cannot leave {STEP_LABELS[blocked.at]} yet</AlertTitle>
           <AlertDescription>
             <IssueList issues={blocked.issues} className="mt-1.5 text-foreground" />
           </AlertDescription>

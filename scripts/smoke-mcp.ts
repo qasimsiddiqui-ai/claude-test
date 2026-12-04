@@ -2,12 +2,14 @@
 //
 //   STUDIO_URL=https://studio.example.com STUDIO_MCP_KEY=ss_... npx tsx scripts/smoke-mcp.ts [--images]
 //
-// Creates a "Smoke test" listicle video, saves research and the format's
-// example script, and reads it back. With --images it also imports the four
-// example images from Wikimedia, points the script at them and queues stills,
-// so a running worker renders them. Create the key in Settings → Connect Claude.
+// Creates a "Smoke test" listicle video (9:16), reads the style, saves research
+// and the style's example script, each with a step note and the script with a
+// sound recommendation, asks for approval at the Script stop and reads it all
+// back. With --images it also imports the four example images from Wikimedia,
+// points the script at them and queues stills, so a running worker renders
+// them. Create the key in Settings → Connect Claude.
 
-import { getFormat } from "@studio/formats";
+import { getStyle } from "@studio/formats";
 
 const base = (process.env.STUDIO_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const key = process.env.STUDIO_MCP_KEY;
@@ -73,16 +75,21 @@ await rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clien
 const tools = await rpc("tools/list", {});
 console.log(`✓ ${tools.tools.length} tools`);
 
-const created = await tool("create_video", { title: `Smoke test ${new Date().toISOString().slice(0, 16)}`, format: "listicle" });
+const created = await tool("create_video", { title: `Smoke test ${new Date().toISOString().slice(0, 16)}`, style: "listicle", size: "9:16" });
 const video = String((created.data as { number?: number; video?: { number?: number } })?.number ?? (created.data as { video?: { number?: number } })?.video?.number ?? /#(\d+)/.exec(created.text)?.[1]);
-await tool("get_format", { format: "listicle" });
+await tool("list_styles", {});
+await tool("get_style", { style: "listicle", parts: ["guide", "blocks"] });
+await tool("list_voices", {});
+const note = { client: "scripts/smoke-mcp.ts", model: "none" };
 await tool("save_research", {
   video,
   brief: "Smoke test brief.",
   sources: [{ fact: "Tiangong is China's space station", url: "https://en.wikipedia.org/wiki/Tiangong_space_station" }],
   ready: true,
+  note: { ...note, summary: "One source, enough for a smoke test." },
 });
-let script = JSON.stringify(getFormat("listicle")!.example);
+await tool("move_video", { video, to: "script" });
+let script = JSON.stringify(getStyle("listicle")!.example);
 if (withImages) {
   for (const [ref, img] of Object.entries(IMAGES)) {
     const r = await tool("add_image", { video, url: img.url, license: img.license, author: img.author });
@@ -91,11 +98,15 @@ if (withImages) {
   }
 }
 await tool("validate_script", { video, script: JSON.parse(script) });
-await tool("save_script", { video, script: JSON.parse(script) });
-await tool("add_comment", { video, body: "Created by scripts/smoke-mcp.ts" });
-if (withImages) {
-  await tool("move_video", { video, to: "images" });
-  await tool("queue_job", { video, type: "stills" });
-}
+await tool("save_script", {
+  video,
+  script: JSON.parse(script),
+  sound: { music: { tags: ["upbeat"], reason: "Smoke test: the style's default mood." }, effects: [] },
+  note: { ...note, nextStep: "Nothing: this is a smoke test." },
+});
+await tool("add_comment", { video, body: "Created by scripts/smoke-mcp.ts", step: "script" });
+await tool("request_approval", { video, note: "Smoke test: no need to approve." });
+if (withImages) await tool("queue_job", { video, type: "stills" });
+await tool("list_step_notes", { video });
 await tool("get_video", { video });
 console.log(`\nDone: ${base}/videos/${video}`);

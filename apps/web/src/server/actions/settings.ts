@@ -3,11 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { listFormats } from "@studio/formats";
 import { requireManager, requirePageCtx } from "../context";
 import { getAuth } from "../auth";
 import { appUrl } from "../env";
-import { SILENT_PROVIDER } from "../core/state";
+import { setEnabledStyles } from "../core/styles";
 import { attachWorker, createPersonalKey, createWorker, removeWorker } from "../core/workers";
 import { attempt, type ActionResult } from "./result";
 
@@ -96,40 +95,15 @@ export async function removeWorkerAction(workerId: string): Promise<ActionResult
   });
 }
 
-// ------------------------------------------------------------------ formats & voice
+// ------------------------------------------------------------------ styles
 
-export async function setEnabledFormatsAction(formatIds: string[]): Promise<ActionResult> {
+export async function setEnabledStylesAction(styleIds: string[]): Promise<ActionResult> {
   const ctx = await requirePageCtx();
   return attempt(async () => {
-    requireManager(ctx);
-    const known = new Set(listFormats().map((f) => f.id));
-    const ids = z.array(z.string()).parse(formatIds).filter((id) => known.has(id));
-    if (ids.length === 0) return { ok: false, error: "Keep at least one format switched on." };
-    await ctx.repo.settings.upsert({ enabledFormats: ids });
+    await setEnabledStyles(ctx, z.array(z.string()).parse(styleIds));
     revalidatePath("/settings");
     revalidatePath("/board");
-    return { ok: true };
-  });
-}
-
-const VoiceInput = z.object({ provider: z.string().trim().min(1), voiceId: z.string().trim() });
-
-export async function setDefaultVoiceAction(input: { provider: string; voiceId: string } | null): Promise<ActionResult> {
-  const ctx = await requirePageCtx();
-  return attempt(async () => {
-    requireManager(ctx);
-    if (input === null) {
-      await ctx.repo.settings.upsert({ defaultVoice: null });
-    } else {
-      const v = VoiceInput.parse(input);
-      if (v.provider === SILENT_PROVIDER) {
-        await ctx.repo.settings.upsert({ defaultVoice: { provider: SILENT_PROVIDER, voiceId: "none" } });
-      } else {
-        if (!v.voiceId) return { ok: false, error: "Pick a voice." };
-        await ctx.repo.settings.upsert({ defaultVoice: { provider: v.provider, voiceId: v.voiceId } });
-      }
-    }
-    revalidatePath("/settings");
+    revalidatePath("/styles");
     return { ok: true };
   });
 }

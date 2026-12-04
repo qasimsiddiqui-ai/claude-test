@@ -2,30 +2,32 @@
 
 // Server actions behind the video page (/videos/[id]). Each one returns
 // { ok, error?, issues? } and never throws to the client; the page re-fetches
-// GET /api/videos/[id] afterwards.
+// GET /api/videos/[id] afterwards. Approving a stop exists only here (ADR-0006):
+// no MCP tool or API route calls approveStop.
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { StageSchema } from "@studio/contracts";
-import { estimateDurationSeconds, type Issue } from "@studio/video-spec";
+import { STOPS, StepSchema } from "@studio/contracts";
+import { estimateDurationSeconds, SIZES, type Issue } from "@studio/video-spec";
 import { requirePageCtx } from "../context";
+import { approveStop, requestApproval, requestChanges } from "../core/approvals";
 import { cancelJob, queueJob } from "../core/jobs";
 import { addImageFromUrl, createUpload, InputError, updateImageProvenance } from "../core/media";
+import { saveStepNote, StepNoteInputSchema } from "../core/notes";
 import {
   addComment,
-  approveVideo,
   archiveVideo,
   checkScript,
   getVideoOrThrow,
-  markReviewed,
   moveVideo,
   saveResearch,
   saveScript,
+  setSound,
   setVoice,
   updateFinal,
   updateIdea,
 } from "../core/pipeline";
-import { SILENT_PROVIDER } from "../core/state";
+import { SoundPickSchema, SoundRecommendationSchema } from "../core/sound";
 import { attempt, type ActionResult } from "./result";
 
 const Id = z.string().min(1).max(100);
@@ -41,7 +43,8 @@ function touched() {
 const IdeaPatch = z.object({
   title: z.string().max(200).optional(),
   angle: z.string().max(4000).nullable().optional(),
-  formatId: z.string().min(1).optional(),
+  styleId: z.string().min(1).optional(),
+  size: z.enum(SIZES).optional(),
   assigneeId: z.string().nullable().optional(),
 });
 
@@ -133,7 +136,7 @@ export async function saveScriptAction(
 }
 
 // ---------------------------------------------------------------------------
-// Images
+// Assets (images: the only kind of asset the legacy styles use)
 
 const Provenance = z.object({
   license: z.string().trim().min(1, "Give the licence.").max(200),
@@ -222,20 +225,32 @@ export async function updateImageAction(videoId: string, assetId: string, input:
 }
 
 // ---------------------------------------------------------------------------
-// Audio and jobs
+// Voice, sound and jobs
 
 const VoiceInput = z
   .object({ provider: z.string().trim().min(1).max(60), voiceId: z.string().trim().min(1, "Give a voice id.").max(120) })
   .nullable();
 
-/** `null` = use the workspace default; `"silent"` = no voice. */
-export async function setVoiceAction(videoId: string, voice: z.input<typeof VoiceInput> | "silent"): Promise<ActionResult> {
+/**
+ * The video's own voice. `null` = the style's default; `"none"` = no narration
+ * (the Voice step is skipped). Changing it marks every clip out of date.
+ */
+export async function setVoiceAction(videoId: string, voice: z.input<typeof VoiceInput> | "none"): Promise<ActionResult> {
   return attempt(async () => {
     const ctx = await requirePageCtx();
-    const value = voice === "silent" ? { provider: SILENT_PROVIDER, voiceId: SILENT_PROVIDER } : VoiceInput.parse(voice);
-    await setVoice(ctx, Id.parse(videoId), value);
+    await setVoice(ctx, Id.parse(videoId), voice === "none" ? "none" : VoiceInput.parse(voice));
     touched();
     return { ok: true };
+  });
+}
+
+/** Change the recommended music or effects (recommendations only until the Library and mixing exist). */
+export async function setSoundAction(videoId: string, input: z.input<typeof SoundRecommendationSchema>): Promise<ActionResult<{ warnings: string[] }>> {
+  return attempt(async () => {
+    const ctx = await requirePageCtx();
+    const r = await setSound(ctx, Id.parse(videoId), SoundRecommendationSchema.parse(input));
+    touched();
+    return { ok: true, warnings: r.result.warnings };
   });
 }
 
@@ -269,37 +284,88 @@ export async function cancelJobAction(jobId: string): Promise<ActionResult> {
   });
 }
 
-export async function markReviewedAction(videoId: string, what: "audio" | "video"): Promise<ActionResult> {
+// ---------------------------------------------------------------------------
+// Steps, stops, step notes, final, comments
+
+export async function moveVideoToAction(
+  videoId: string,
+  to: string,
+): Promise<ActionResult<{ step: string; queued: number; skipped: string[] }>> {
   return attempt(async () => {
     const ctx = await requirePageCtx();
-    await markReviewed(ctx, Id.parse(videoId), z.enum(["audio", "video"]).parse(what));
+    const res = await moveVideo(ctx, Id.parse(videoId), StepSchema.parse(to));
+    if (!res.moved) {
+      const error = res.waitingForApproval ? "This step is a stop: an owner or admin approves it first." : "This video cannot move on yet.";
+      return { ok: false, error, issues: res.issues, blockedAt: res.blockedAt };
+    }
+    touched();
+    return { ok: true, step: res.video.step, queued: res.queued.length, skipped: res.skipped };
+  });
+}
+
+/** Ask an owner or admin to approve the stop the video waits at. */
+export async function requestApprovalAction(videoId: string, note?: string | null): Promise<ActionResult> {
+  return attempt(async () => {
+    const ctx = await requirePageCtx();
+    const r = await requestApproval(ctx, Id.parse(videoId), { note: z.string().max(2000).nullish().parse(note) });
+    if (!r.result.requested) {
+      return r.result.alreadyApproved ? { ok: true } : { ok: false, error: "The stop's check does not pass yet.", issues: r.result.issues };
+    }
     touched();
     return { ok: true };
   });
 }
 
-// ---------------------------------------------------------------------------
-// Stage, final, comments
+const ApproveInput = z.object({
+  stop: z.enum(STOPS),
+  /** At Script: the voice to confirm; "none" for no narration, null for the style's default. Leave out to keep it. */
+  voice: z.union([z.literal("none"), VoiceInput]).optional(),
+  music: SoundPickSchema.nullable().optional(),
+  effects: z.array(SoundPickSchema).max(12).optional(),
+  note: z.string().max(2000).nullish(),
+});
 
-export async function moveVideoToAction(
+/**
+ * The approve button at Script and Preview: owners and admins only. Optionally
+ * changes voice, music and effects first (Script), then moves the video on.
+ */
+export async function approveStopAction(
   videoId: string,
-  to: string,
-): Promise<ActionResult<{ stage: string; queued: number }>> {
+  input: z.input<typeof ApproveInput>,
+): Promise<ActionResult<{ step: string | null; queued: number }>> {
   return attempt(async () => {
     const ctx = await requirePageCtx();
-    const res = await moveVideo(ctx, Id.parse(videoId), StageSchema.parse(to));
-    if (!res.moved) {
-      return { ok: false, error: "This card cannot move on yet.", issues: res.issues, blockedAt: res.blockedAt };
-    }
+    const data = ApproveInput.parse(input);
+    const r = await approveStop(ctx, Id.parse(videoId), data);
+    if (!r.approved) return { ok: false, error: "The stop's check does not pass yet.", issues: r.issues };
     touched();
-    return { ok: true, stage: res.video.stage, queued: res.queued.length };
+    const move = r.move?.moved ? r.move : null;
+    return { ok: true, step: move?.video.step ?? null, queued: move?.queued.length ?? 0 };
+  });
+}
+
+/** Decline at a stop, saying what should change. Owners and admins only. */
+export async function requestChangesAction(videoId: string, input: { stop: string; note: string }): Promise<ActionResult> {
+  return attempt(async () => {
+    const ctx = await requirePageCtx();
+    const data = z.object({ stop: z.enum(STOPS), note: z.string().trim().min(1, "Say what should change.").max(4000) }).parse(input);
+    await requestChanges(ctx, Id.parse(videoId), data);
+    touched();
+    return { ok: true };
+  });
+}
+
+export async function saveStepNoteAction(videoId: string, input: z.input<typeof StepNoteInputSchema>): Promise<ActionResult<{ noteId: string }>> {
+  return attempt(async () => {
+    const ctx = await requirePageCtx();
+    const note = await saveStepNote(ctx, Id.parse(videoId), StepNoteInputSchema.parse(input));
+    return { ok: true, noteId: note.id };
   });
 }
 
 const FinalPatch = z.object({
   caption: z.string().max(5000).nullable().optional(),
   hashtags: z.string().max(2000).nullable().optional(),
-  items: z.record(z.string(), z.boolean()).optional(),
 });
 
 export async function updateFinalAction(videoId: string, patch: z.input<typeof FinalPatch>): Promise<ActionResult> {
@@ -307,16 +373,6 @@ export async function updateFinalAction(videoId: string, patch: z.input<typeof F
     const ctx = await requirePageCtx();
     const data = FinalPatch.parse(patch);
     await updateFinal(ctx, Id.parse(videoId), data);
-    touched();
-    return { ok: true };
-  });
-}
-
-export async function approveVideoAction(videoId: string): Promise<ActionResult> {
-  return attempt(async () => {
-    const ctx = await requirePageCtx();
-    const res = await approveVideo(ctx, Id.parse(videoId));
-    if (!res.approved) return { ok: false, error: "The video cannot be approved yet.", issues: res.issues };
     touched();
     return { ok: true };
   });
@@ -331,10 +387,10 @@ export async function archiveVideoAction(videoId: string): Promise<ActionResult>
   });
 }
 
-export async function addCommentAction(videoId: string, body: string, stage?: string | null): Promise<ActionResult> {
+export async function addCommentAction(videoId: string, body: string, step?: string | null): Promise<ActionResult> {
   return attempt(async () => {
     const ctx = await requirePageCtx();
-    await addComment(ctx, Id.parse(videoId), z.string().max(10_000).parse(body), StageSchema.nullish().parse(stage));
+    await addComment(ctx, Id.parse(videoId), z.string().max(10_000).parse(body), StepSchema.nullish().parse(step));
     return { ok: true };
   });
 }

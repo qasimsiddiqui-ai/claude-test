@@ -16,7 +16,9 @@
 //
 // Rules both sides rely on:
 // - The app only hands out jobs the worker can run, judged from the
-//   capabilities of its latest heartbeat (voice providers, renderer formats).
+//   capabilities of its latest heartbeat (protocol version, voice providers,
+//   the styles and style versions each renderer draws). A worker reporting
+//   another PROTOCOL_VERSION gets no jobs.
 // - The app validates every payload before handing it out; a claimed job always
 //   carries a valid payload and an id.
 // - Progress answers `cancelled: true` when the job was cancelled OR is no longer
@@ -28,7 +30,11 @@
 import { z } from "zod";
 import { EnvelopeSchema, VoiceSchema } from "@studio/video-spec";
 
-export const PROTOCOL_VERSION = 1;
+/**
+ * 2 (milestone 1): eight steps replace the seven stages (STEPS); renderers
+ * report the `styles` they draw instead of `formats`.
+ */
+export const PROTOCOL_VERSION = 2;
 export const JOB_URL_TTL_SECONDS = 6 * 60 * 60;
 /** A running job without progress or heartbeat for this long goes back to the queue. */
 export const JOB_LEASE_SECONDS = 120;
@@ -164,7 +170,8 @@ export const WorkerCapabilitiesSchema = z.object({
     z.object({
       id: z.string(),
       version: z.string(),
-      formats: z.array(z.object({ id: z.string(), versions: z.array(z.number().int()) })),
+      /** Styles (ids and versions) this renderer draws. */
+      styles: z.array(z.object({ id: z.string(), versions: z.array(z.number().int()) })),
     }),
   ),
   voices: z.array(
@@ -212,7 +219,7 @@ export const CreateAssetResponseSchema = z.object({ assetId: z.string(), uploadU
 export const CompleteRequestSchema = z.object({ result: JobResultSchema });
 export const FailRequestSchema = z.object({
   error: z.string().max(4000),
-  /** False for errors a retry cannot fix (invalid spec, unsupported format). */
+  /** False for errors a retry cannot fix (invalid spec, unsupported style). */
   retryable: z.boolean(),
 });
 
@@ -228,21 +235,32 @@ export type CompleteRequest = z.infer<typeof CompleteRequestSchema>;
 export type FailRequest = z.infer<typeof FailRequestSchema>;
 
 // ---------------------------------------------------------------------------
-// Pipeline vocabulary shared by UI, MCP and API
+// Pipeline vocabulary shared by UI, MCP and API (docs/GLOSSARY.md: step, stop)
 
-export const STAGES = ["idea", "research", "script", "images", "audio", "video", "final"] as const;
-export const StageSchema = z.enum(STAGES);
-export type Stage = z.infer<typeof StageSchema>;
+export const STEPS = ["idea", "research", "script", "assets", "voice", "preview", "render", "final"] as const;
+export const StepSchema = z.enum(STEPS);
+export type Step = z.infer<typeof StepSchema>;
 
-export const STAGE_LABELS: Record<Stage, string> = {
+export const STEP_LABELS: Record<Step, string> = {
   idea: "Idea",
   research: "Research",
   script: "Script",
-  images: "Images",
-  audio: "Audio",
-  video: "Video",
+  assets: "Assets",
+  voice: "Voice",
+  preview: "Preview",
+  render: "Render",
   final: "Final",
 };
 
-export const StageStatusSchema = z.enum(["todo", "queued", "running", "needs_review", "done", "failed"]);
-export type StageStatus = z.infer<typeof StageStatusSchema>;
+/** Steps where a video waits for an owner or admin to approve it before moving on. */
+export const STOPS = ["script", "preview"] as const satisfies readonly Step[];
+export type Stop = (typeof STOPS)[number];
+export const isStop = (step: string): step is Stop => (STOPS as readonly string[]).includes(step);
+
+/**
+ * Status of a video's current step. `needs_review` at a stop means it waits for
+ * approval; `skipped` marks a step the video does not need (Assets without
+ * assets, Voice in a style without narration).
+ */
+export const StepStatusSchema = z.enum(["todo", "queued", "running", "needs_review", "done", "failed", "skipped"]);
+export type StepStatus = z.infer<typeof StepStatusSchema>;

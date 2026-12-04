@@ -117,4 +117,4 @@ npm run db:migrate:remote     # only when packages/db/migrations changed
 npm run deploy
 ```
 
-Update the worker on the PC at the same time when `packages/contracts`, `packages/formats` or `packages/renderer-remotion` changed; the app warns when a queued render needs a format the online worker does not have.
+Update the worker on the PC at the same time when `packages/contracts`, `packages/formats` or `packages/renderer-remotion` changed; the app warns when a queued render needs a style the online worker does not have, and hands no jobs to a worker on another `PROTOCOL_VERSION`.

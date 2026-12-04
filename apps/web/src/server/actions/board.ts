@@ -2,14 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { STAGE_LABELS, StageSchema } from "@studio/contracts";
+import { STEP_LABELS, StepSchema } from "@studio/contracts";
+import { SIZES } from "@studio/video-spec";
 import { requirePageCtx } from "../context";
 import { createVideo, getVideoOrThrow, moveVideo, reorderVideo } from "../core/pipeline";
 import { attempt, type ActionResult } from "./result";
 
 const CreateInput = z.object({
   title: z.string().trim().min(1, "Give the video a title.").max(200),
-  formatId: z.string().min(1, "Pick a format."),
+  styleId: z.string().min(1, "Pick a style."),
+  size: z.enum(SIZES).optional(),
   angle: z.string().max(2000).optional().nullable(),
 });
 
@@ -26,13 +28,13 @@ export async function createVideoAction(input: z.input<typeof CreateInput>): Pro
 
 const MoveInput = z.object({
   videoId: z.string().min(1),
-  to: StageSchema,
+  to: StepSchema,
   position: z.number().finite().optional(),
 });
 
 export async function moveVideoAction(
   input: z.input<typeof MoveInput>,
-): Promise<ActionResult<{ stage: string; stageStatus: string; queued: number }>> {
+): Promise<ActionResult<{ step: string; stepStatus: string; queued: number; waitingForApproval?: boolean }>> {
   const ctx = await requirePageCtx();
   return attempt(async () => {
     const data = MoveInput.parse(input);
@@ -40,13 +42,15 @@ export async function moveVideoAction(
     if (!res.moved) {
       return {
         ok: false,
-        error: `Can't move to ${STAGE_LABELS[data.to]} yet: ${STAGE_LABELS[res.blockedAt]} isn't finished.`,
+        error: res.waitingForApproval
+          ? `${STEP_LABELS[res.blockedAt]} is a stop: an owner or admin approves it before the video moves on.`
+          : `Can't move to ${STEP_LABELS[data.to]} yet: ${STEP_LABELS[res.blockedAt]} isn't finished.`,
         blockedAt: res.blockedAt,
         issues: res.issues,
       };
     }
     revalidatePath("/");
-    return { ok: true, stage: res.video.stage, stageStatus: res.video.stageStatus, queued: res.queued.length };
+    return { ok: true, step: res.video.step, stepStatus: res.video.stepStatus, queued: res.queued.length };
   });
 }
 

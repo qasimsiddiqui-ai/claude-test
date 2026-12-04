@@ -1,9 +1,9 @@
-import type { listicleFormat } from "@studio/formats";
+import type { listicleStyle } from "@studio/formats";
 import type { TimedLine } from "../../shared/timeline";
 
-export type ListContent = listicleFormat.ListicleSpec;
-export type ListScene = listicleFormat.ListicleScene;
-export type ListHookScene = listicleFormat.ListicleSceneOf<"hook">;
-export type ListItemScene = listicleFormat.ListicleSceneOf<"item">;
-export type ListOutroScene = listicleFormat.ListicleSceneOf<"outro">;
+export type ListContent = listicleStyle.ListicleSpec;
+export type ListScene = listicleStyle.ListicleScene;
+export type ListHookScene = listicleStyle.ListicleSceneOf<"hook">;
+export type ListItemScene = listicleStyle.ListicleSceneOf<"item">;
+export type ListOutroScene = listicleStyle.ListicleSceneOf<"outro">;
 export type ListSceneProps<S> = { scene: S; lines: TimedLine[]; duration: number; content: ListContent };

@@ -1,11 +1,11 @@
-// Images (from a URL or uploaded from disk), PC jobs, and looking at stills.
+// Assets (images from a URL or uploaded from disk), worker jobs, and looking at stills.
 
 import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { buildTimeline } from "@studio/video-spec";
 import { addImageFromUrl, assetSummary, createUpload } from "../../core/media";
 import { queueJob } from "../../core/jobs";
-import { refreshStageStatus } from "../../core/pipeline";
+import { syncStepStatus } from "../../core/change";
 import { loadVideoState } from "../../core/state";
 import { pickEvenly, shellQuote } from "../refs";
 import { fail, ok } from "../results";
@@ -28,7 +28,7 @@ export const addImageTool = defineTool({
   name: "add_image",
   title: "Add image from URL",
   description:
-    "Store an image from a public URL on the video, with its licence and author. Returns `asset:<id>`: use exactly that string in the script wherever the format takes an image. Only use images whose licence allows this use (Wikimedia Commons, agency press kits, public domain, the subject's own press images); record the licence as the source states it. Never generate, edit or pass off an image as a photo of a real person; label archive and illustrative images. For a file on the user's disk use request_upload instead.",
+    "Store an image from a public URL on the video, with its licence and author. Returns `asset:<id>`: use exactly that string in the script wherever the style takes an image. Only use images whose licence allows this use (Wikimedia Commons, agency press kits, public domain, the subject's own press images); record the licence as the source states it. Never generate, edit or pass off an image as a photo of a real person; label archive and illustrative images. For a file on the user's disk use request_upload instead.",
   input: z.object({
     workspace: workspaceArg,
     video: videoArg,
@@ -49,7 +49,7 @@ export const addImageTool = defineTool({
       sourceUrl: args.sourceUrl ?? null,
     });
     await ctx.repo.events.add(ctx.actor, "image.added", { assetId: asset.id, url: args.url, license: args.license }, video.id);
-    await refreshStageStatus(ctx, video.id);
+    await syncStepStatus(ctx, video.id);
     return ok(
       `Stored image as \`asset:${asset.id}\` on #${video.number} (${asset.contentType}, ${Math.round((asset.sizeBytes ?? 0) / 1024)} KB, licence ${asset.license}, by ${asset.author}). Use "asset:${asset.id}" in the script.`,
       { ...assetSummary(asset) },
@@ -96,9 +96,9 @@ export const requestUploadTool = defineTool({
 
 export const queueJobTool = defineTool({
   name: "queue_job",
-  title: "Queue PC job",
+  title: "Queue worker job",
   description:
-    "Ask the GPU PC for work on a video: `stills` (a few rendered frames, fast: use them to check layout before a full render), `tts` (voice clips for lines that are missing or out of date), or `render` (the video; quality draft by default, final for the deliverable). Needs a valid saved script; stills and render need every referenced image uploaded. If the PC is off the job waits. Follow with get_job; for stills, then get_stills.",
+    "Ask a worker for work on a video: `stills` (a few rendered frames, fast: use them to check layout before anyone approves the script), `tts` (voice clips for lines that are missing or out of date), or `render` (the video; quality draft by default; the final render waits until the Preview stop is approved, and entering Render queues it anyway). Needs a valid saved script; stills and render need every referenced asset uploaded. If no worker is online the job waits. Follow with get_job; for stills, then get_stills.",
   input: z.object({
     workspace: workspaceArg,
     video: videoArg,
@@ -120,7 +120,7 @@ export const queueJobTool = defineTool({
 export const getJobTool = defineTool({
   name: "get_job",
   title: "Get job",
-  description: "Status of a PC job: queued, running (with progress), done, failed (with the error) or cancelled.",
+  description: "Status of a worker job: queued, running (with progress), done, failed (with the error) or cancelled.",
   input: z.object({ workspace: workspaceArg, job: z.string().describe("Job id from queue_job, move_video or get_video.") }),
   annotations: READ_ONLY,
   async run(args, session) {
@@ -133,7 +133,7 @@ export const getJobTool = defineTool({
     const pct = Math.round(j.progress * 100);
     let text = `Job \`${j.id}\` (${j.type}) for #${video?.number ?? "?"}: **${j.status}**`;
     if (j.status === "running") text += ` ${pct}%${j.message ? ` · ${j.message}` : ""}`;
-    if (j.status === "queued") text += online ? " · the PC is online and will pick it up shortly." : " · the PC is offline; it runs when the PC comes on.";
+    if (j.status === "queued") text += online ? " · a worker is online and will pick it up shortly." : " · no worker is online; it runs when one comes on.";
     if (j.error) text += `\nError: ${j.error}`;
     if (j.status === "done" && j.type === "stills") text += "\nLook at the frames with get_stills.";
     return ok(text, {
@@ -145,7 +145,7 @@ export const getJobTool = defineTool({
       error: j.error,
       attempts: j.attempts,
       videoNumber: video?.number ?? null,
-      pcOnline: online,
+      workerOnline: online,
       createdAt: j.createdAt.toISOString(),
       finishedAt: j.finishedAt?.toISOString() ?? null,
     });

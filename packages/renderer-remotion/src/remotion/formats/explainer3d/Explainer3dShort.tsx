@@ -4,7 +4,7 @@ import { Subtitles } from "../../shared/Subtitles";
 import type { TimedScene, Timeline } from "../../shared/timeline";
 import { Cuts, TopBar } from "../news/NewsShort";
 import { SUB_CENTER, ThemeCtx } from "../news/ui";
-import { explainer3dFormat } from "@studio/formats";
+import { explainer3dStyle } from "@studio/formats";
 import { Bars } from "./scenes/Bars";
 import { Card } from "./scenes/Card";
 import { Globe } from "./scenes/Globe";
@@ -17,7 +17,7 @@ import type { E3Content, E3Scene } from "./types";
 // between a CSS backdrop and HTML type, all driven by the frame number. The
 // top bar, cut sweeps and subtitles are the house ones from the news format.
 export const Explainer3dShort: React.FC<{ content: E3Content; timeline: Timeline<E3Scene> }> = ({ content, timeline }) => {
-  const t = content.meta.theme ?? explainer3dFormat.DEFAULT_EXPLAINER3D_THEME;
+  const t = content.meta.theme ?? explainer3dStyle.DEFAULT_EXPLAINER3D_THEME;
 
   const renderScene = (ts: TimedScene<E3Scene>) => {
     const p = { lines: ts.lines, duration: ts.duration, t };

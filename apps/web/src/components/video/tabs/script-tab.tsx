@@ -49,7 +49,7 @@ export function ScriptTab() {
       <Alert variant="destructive">
         <AlertTitle>Format not installed</AlertTitle>
         <AlertDescription>
-          This video uses {data.video.formatId} v{data.video.formatVersion}, which this app does not have. The script cannot be edited here.
+          This video uses {data.video.styleId} v{data.video.styleVersion}, which this app does not have. The script cannot be edited here.
         </AlertDescription>
       </Alert>
     );

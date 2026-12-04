@@ -6,3 +6,4 @@ export * from "./hash";
 export * from "./ids";
 export * from "./assets";
 export * from "./script";
+export * from "./sizes";

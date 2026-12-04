@@ -1,0 +1,126 @@
+// Styles and voices: how Claude learns to make a video in any style.
+
+import { z } from "zod";
+import { getStyle, styleJsonSchema, type Block, type StyleDefinition } from "@studio/formats";
+import { styleDetail, styleSummary } from "../../core/styles";
+import { workspaceVoices } from "../../core/sound";
+import { availableStyles } from "../../core/state";
+import { fail, ok } from "../results";
+import { READ_ONLY, defineTool, workspaceArg } from "./common";
+
+const range = (r: { min: number; max: number }) => `${r.min}–${r.max}s`;
+
+function sizesLine(s: StyleDefinition) {
+  return s.sizes.map((z) => `${z.size} (${range(z.lengthSeconds)}, best ${range(z.targetSeconds)})`).join("; ");
+}
+
+function soundLine(s: StyleDefinition) {
+  const n = s.sound.narration;
+  const voice = n ? `narrated, default voice \`${n.voice.provider}/${n.voice.voiceId}\` at speed ${n.speed}` : "no narration (the Voice step is skipped)";
+  return `${voice}; music tags: ${s.sound.musicTags.join(", ") || "none"}; effect tags: ${s.sound.effectTags.join(", ") || "none"}`;
+}
+
+export const listStylesTool = defineTool({
+  name: "list_styles",
+  title: "List styles",
+  description:
+    "The styles you can make a video in here: id, name, what each is for, draft or published, the sizes it draws with their length ranges, and whether it is narrated. Legacy styles are the four old formats (news, versus, listicle, explainer3d), kept until the new styles replace them. Pick one for create_video, then call get_style before writing anything.",
+  input: z.object({ workspace: workspaceArg }),
+  annotations: READ_ONLY,
+  async run(args, session) {
+    const ctx = await session.ctx(args.workspace);
+    const styles = await availableStyles(ctx);
+    if (styles.length === 0) return ok("No styles are switched on in this workspace. Ask an owner or admin to switch one on in Settings.", { styles: [] });
+    const lines = styles.map(
+      (s) =>
+        `- \`${s.id}\` v${s.version}: **${s.name}**${s.status === "draft" ? " (draft: pilots only)" : ""}${s.legacy ? " (legacy)" : ""}. ${s.description} Sizes: ${sizesLine(s)}. ${s.sound.narration ? "Narrated." : "No narration."}`,
+    );
+    return ok(`${styles.length} style(s):\n${lines.join("\n")}\n\nCall get_style with an id for its style guide, blocks and fields, camera moves, sound and an example.`, {
+      styles: styles.map(styleSummary),
+    });
+  },
+});
+
+const PARTS = ["guide", "blocks", "schema", "example"] as const;
+
+function blockMarkdown(b: Block) {
+  const fields = b.fields.map((f) => `  - \`${f.name}\`${f.required ? "" : " (optional)"}: ${f.type}${f.description ? `. ${f.description}` : ""}`);
+  const cues = b.cues ? `\n  - line cues: ${b.cues.join(", ")}` : "";
+  return `- **${b.type}**: ${b.description ?? ""}\n${fields.join("\n")}${cues}`;
+}
+
+export const getStyleTool = defineTool({
+  name: "get_style",
+  title: "Get style",
+  description:
+    "Everything needed to make a video in one style: the sizes it draws with their length ranges, its camera moves, its default voice and music and effect tags, the style guide (markdown: look, pacing, script formula, every block), the blocks (scene types) with their fields, the JSON Schema of the script, and a complete valid example. Read the guide and the example before writing; the schema is the exact contract validate_script checks. Envelope fields (specVersion, format, meta.title, frame size) and scene/line ids are optional in what you send: the server fills them in.",
+  input: z.object({
+    style: z.string().describe('Style id, e.g. "news".'),
+    version: z.number().int().positive().optional().describe("A specific version; default the latest. Use the video's styleVersion when working on an existing video."),
+    parts: z.array(z.enum(PARTS)).optional().describe("Which long parts to return; default all four. Sizes, camera moves and sound always come back."),
+  }),
+  annotations: READ_ONLY,
+  async run(args) {
+    const s = getStyle(args.style, args.version);
+    if (!s) return fail(`Unknown style "${args.style}"${args.version ? ` version ${args.version}` : ""}. Call list_styles for the ids.`);
+    const parts = new Set(args.parts?.length ? args.parts : PARTS);
+    const out: string[] = [
+      `# Style \`${s.id}\` v${s.version}: ${s.name}${s.status === "draft" ? " (draft)" : ""}${s.legacy ? " (legacy)" : ""}`,
+      s.description,
+      `Sizes: ${sizesLine(s)}. A length outside the range is an error; outside "best" a warning.`,
+      `Sound: ${soundLine(s)}.`,
+      `Camera moves: ${s.cameraMoves.length ? s.cameraMoves.map((m) => `\`${m.id}\` (${m.name}: ${m.description}${m.usedBy?.length ? ` Set in ${m.usedBy.join(", ")}.` : ""})`).join("; ") : "none: scenes move on fixed animations."}`,
+    ];
+    const detail = styleDetail(s);
+    const structured: Record<string, unknown> = {
+      id: detail.id,
+      version: detail.version,
+      name: detail.name,
+      description: detail.description,
+      status: detail.status,
+      legacy: detail.legacy,
+      sizes: detail.sizes,
+      cameraMoves: detail.cameraMoves,
+      sound: detail.sound,
+    };
+    if (parts.has("guide")) {
+      out.push(`\n## Style guide\n\n${s.guide.trim()}`);
+      structured.guide = s.guide;
+    }
+    if (parts.has("blocks")) {
+      out.push(`\n## Blocks (${s.blocks.length})\n\nEvery scene is one block; \`type\` picks it. Every block also has \`id\`, \`lines\` and optional \`holdSeconds\`.\n\n${s.blocks.map(blockMarkdown).join("\n")}`);
+      structured.blocks = s.blocks;
+    }
+    if (parts.has("schema")) {
+      const schema = styleJsonSchema(s.id, s.version);
+      out.push(`\n## JSON Schema of the script\n\n\`\`\`json\n${JSON.stringify(schema)}\n\`\`\``);
+      structured.schema = schema;
+    }
+    if (parts.has("example")) {
+      out.push(`\n## Complete example (valid)\n\n\`\`\`json\n${JSON.stringify(s.example, null, 1)}\n\`\`\``);
+      structured.example = s.example;
+    }
+    out.push(
+      "\nAssets in a script are references `asset:<id>` returned by add_image or request_upload. The example's asset ids are placeholders: replace them with your own after adding the images, or the Assets step will report them as missing.",
+    );
+    return ok(out.join("\n"), structured);
+  },
+});
+
+export const listVoicesTool = defineTool({
+  name: "list_voices",
+  title: "List voices",
+  description:
+    "The narrator voices installed on this workspace's workers (as their last heartbeat reported), online ones first. At the Script step, recommend one of these with save_script's `sound.voice` and a one-line reason; an owner or admin confirms or changes it at the Script stop.",
+  input: z.object({ workspace: workspaceArg }),
+  annotations: READ_ONLY,
+  async run(args, session) {
+    const ctx = await session.ctx(args.workspace);
+    const voices = await workspaceVoices(ctx);
+    if (voices.length === 0) return ok("No worker has reported any voices yet. The style's default voice is used until one does.", { voices: [] });
+    const lines = voices.map((v) => `- \`${v.provider}/${v.id}\`: ${v.name}${v.language ? ` (${v.language})` : ""}${v.online ? "" : " · worker offline"}`);
+    return ok(`${voices.length} voice(s):\n${lines.join("\n")}`, { voices });
+  },
+});
+
+export const styleTools = [listStylesTool, getStyleTool, listVoicesTool];

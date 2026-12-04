@@ -1,4 +1,4 @@
-// Turns a format's JSON schema (from `formatJsonSchema`) into the fields the
+// Turns a format's JSON schema (from `styleJsonSchema`) into the fields the
 // script editor draws as inputs. Pure, so the page can compute it on the server
 // and the tests can run it on any format.
 

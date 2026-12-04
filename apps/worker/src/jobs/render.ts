@@ -14,10 +14,11 @@ function requireRenderer(ctx: JobContext, payload: StillsPayload | RenderPayload
   if (payload.renderer !== r.id) {
     throw new JobError(`job wants renderer "${payload.renderer}" but this worker has "${r.id}"`, false);
   }
+  // spec.format holds the video's style id and version.
   const { id, version } = payload.spec.format;
-  const f = r.formats().find((x) => x.id === id);
+  const f = r.styles().find((x) => x.id === id);
   if (!f || !f.versions.includes(version)) {
-    throw new JobError(`format ${id} v${version} is not supported by renderer ${r.id} ${r.version}`, false);
+    throw new JobError(`style ${id} v${version} is not supported by renderer ${r.id} ${r.version}`, false);
   }
   const errors = r.check(payload.spec).filter((i) => i.severity === "error");
   for (const i of errors) ctx.log.warn("renderer check", { code: i.code, message: i.message, scene: i.sceneId, line: i.lineId });

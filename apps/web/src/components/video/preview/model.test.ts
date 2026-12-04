@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { getFormat } from "@studio/formats";
+import { getStyle } from "@studio/formats";
 import { buildPreview, playheadAt, usableClips, voiceChanged, type PreviewLine } from "./model";
 
-const example = () => structuredClone(getFormat("listicle")!.example) as {
+const example = () => structuredClone(getStyle("listicle")!.example) as {
   meta: Record<string, unknown>;
   scenes: { id: string; type: string; lines: { id: string; text: string }[] }[];
 };

@@ -1,10 +1,13 @@
-// The job queue as the app sees it: queueing work for the PC, building the
-// payload a worker receives when it claims a job, and applying results.
+// The job queue as the app sees it: queueing work for a worker, building the
+// payload a worker receives when it claims a job, and applying results. Every
+// path that changes a job ends in syncStepStatus, so the video's step status
+// follows its jobs.
 
 import { z } from "zod";
 import {
   JOB_LEASE_SECONDS,
   JobPayloadSchema,
+  PROTOCOL_VERSION,
   type ClaimedJob,
   type JobPayload,
   type JobResult,
@@ -13,67 +16,68 @@ import {
 } from "@studio/contracts";
 import { systemRepo, workspaceRepo, type JobRow, type VideoRow, type WorkerRow } from "@studio/db";
 import { hashJson } from "@studio/video-spec";
-import { validateSpec } from "@studio/formats";
 import type { Ctx } from "../context";
 import { getDb, type AppEnv } from "../env";
+import { changeVideo, getVideoOrThrow, syncStepStatus, systemCtx } from "./change";
 import { ConflictError, InputError, assertAllowedFile, jobReadUrl } from "./media";
-import { getVideoOrThrow, refreshStageStatus } from "./pipeline";
-import { MIN_TRANSCRIPT_SCORE, loadVideoState, resolveVoice } from "./state";
+import { isOnline } from "./online";
+import { reachFinalIfRendered } from "./pipeline";
+import { resolveVoice } from "./sound";
+import { MIN_TRANSCRIPT_SCORE, RENDERER_ID, loadVideoState } from "./state";
+import { getStyle } from "@studio/formats";
+
+export { isOnline, ONLINE_WINDOW_MS } from "./online";
 
 export type QueueParams = { lineIds?: string[]; frames?: number[]; quality?: "draft" | "final"; force?: boolean };
-
-export const ONLINE_WINDOW_MS = 60_000;
 
 /** The kind of file each job type produces. */
 const JOB_OUTPUT_KIND: Record<JobType, "audio" | "still" | "render"> = { tts: "audio", stills: "still", render: "render" };
 
-export function isOnline(w: Pick<WorkerRow, "lastSeenAt">) {
-  return Boolean(w.lastSeenAt && Date.now() - new Date(w.lastSeenAt).getTime() < ONLINE_WINDOW_MS);
-}
-
 /**
- * Queue a job for the PC. Replaces an already queued job of the same type for
- * the video (latest request wins) and refuses work that cannot run yet.
+ * Queue a job for a worker. Replaces an already queued job of the same type for
+ * the video (latest request wins) and refuses work that cannot run yet. The
+ * final render waits for the Preview stop's approval.
  */
 export async function queueJob(ctx: Ctx, videoId: string, type: JobType, params: QueueParams) {
-  const video = await getVideoOrThrow(ctx, videoId);
-  const state = await loadVideoState(ctx, video);
-  if (!state.spec) throw new InputError("The video has no valid script yet.");
-  const errors = state.specIssues.filter((i) => i.severity === "error");
-  if (errors.length) throw new InputError(`Fix the script first: ${errors[0]!.message}`);
+  const r = await changeVideo<{ job: JobRow | null; message: string }>(ctx, videoId, async (state) => {
+    const video = state.video;
+    if (!state.spec) throw new InputError("The video has no valid script yet.");
+    const errors = state.specIssues.filter((i) => i.severity === "error");
+    if (errors.length) throw new InputError(`Fix the script first: ${errors[0]!.message}`);
 
-  if (type === "tts") {
-    if (state.silent) throw new InputError("This video is set to have no voice.");
-    const wanted = params.lineIds?.length ? state.lines.filter((l) => params.lineIds!.includes(l.lineId)) : state.lines;
-    const todo = params.force ? wanted : wanted.filter((l) => !l.fresh);
-    if (todo.length === 0) return { job: null, message: "Every line already has an up-to-date clip." };
-    params = { ...params, lineIds: todo.map((l) => l.lineId) };
-  } else {
-    if (state.missingImages.length) {
-      throw new InputError(`The script uses images that are not uploaded: ${state.missingImages.map((i) => `asset:${i}`).join(", ")}.`);
+    if (type === "tts") {
+      if (state.silent) throw new InputError("This video has no narration, so it has no voice clips.");
+      const wanted = params.lineIds?.length ? state.lines.filter((l) => params.lineIds!.includes(l.lineId)) : state.lines;
+      const todo = params.force ? wanted : wanted.filter((l) => !l.fresh);
+      if (todo.length === 0) return { result: { job: null, message: "Every line already has an up-to-date clip." } };
+      params = { ...params, lineIds: todo.map((l) => l.lineId) };
+    } else {
+      if (state.missingImages.length) {
+        throw new InputError(`The script uses assets that are not uploaded: ${state.missingImages.map((i) => `asset:${i}`).join(", ")}.`);
+      }
+      if (type === "render" && !params.quality) params = { ...params, quality: "draft" };
+      if (type === "render" && params.quality === "final" && !state.approvals.preview.valid) {
+        throw new InputError("The final render waits for the Preview stop: an owner or admin approves the stills and draft first.");
+      }
     }
-    if (type === "render" && !params.quality) params = { ...params, quality: "draft" };
-  }
 
-  // Latest request wins: drop queued duplicates.
-  for (const j of await ctx.repo.jobs.activeForVideo(video.id, type)) {
-    if (j.status === "queued") await ctx.repo.jobs.cancel(j.id);
-  }
-  const job = await ctx.repo.jobs.create({ videoId: video.id, type, params, createdBy: ctx.userId });
-  await ctx.repo.events.add(ctx.actor, "job.queued", { jobId: job.id, type, params }, video.id);
-  await refreshStageStatus(ctx, video.id);
+    // Latest request wins: drop queued duplicates.
+    for (const j of await ctx.repo.jobs.activeForVideo(video.id, type)) {
+      if (j.status === "queued") await ctx.repo.jobs.cancel(j.id);
+    }
+    const job = await ctx.repo.jobs.create({ videoId: video.id, type, params, createdBy: ctx.userId });
 
-  const workers = await ctx.repo.workers.list();
-  const online = workers.filter(isOnline);
-  let message = online.length ? "Queued." : "Queued. Waiting for the PC to come online.";
-  if (online.length && type !== "tts") {
-    const caps = online.map((w) => w.capabilities as WorkerCapabilities | null);
-    const supported = caps.some((c) =>
-      c?.renderers.some((r) => r.formats.some((f) => f.id === video.formatId && f.versions.includes(video.formatVersion))),
-    );
-    if (!supported) message = `Queued, but no online worker renders ${video.formatId} v${video.formatVersion}. Update the worker.`;
-  }
-  return { job, message };
+    const workers = await ctx.repo.workers.list();
+    const online = workers.filter(isOnline);
+    let message = online.length ? "Queued." : "Queued. Waiting for a worker to come online.";
+    if (online.length && type !== "tts") {
+      const caps = online.map((w) => w.capabilities as WorkerCapabilities | null);
+      const supported = caps.some((c) => c?.renderers.some((rr) => rr.styles?.some((f) => f.id === video.styleId && f.versions.includes(video.styleVersion))));
+      if (!supported) message = `Queued, but no online worker renders ${video.styleId} v${video.styleVersion}. Update the worker.`;
+    }
+    return { events: [{ type: "job.queued", data: { jobId: job.id, type, params } }], result: { job, message } };
+  });
+  return r.result;
 }
 
 /** The payload a worker receives for a claimed job, built from the video's current state. */
@@ -102,7 +106,7 @@ export async function buildPayload(ctx: Ctx, job: JobRow, video: VideoRow): Prom
   for (const [lineId, a] of Object.entries(state.audio)) {
     audio[lineId] = { url: await jobReadUrl(ctx, a.assetId), durationMs: a.durationMs };
   }
-  const base = { videoId: video.id, renderer: "remotion", spec: state.spec, assets, audio, inputHash: state.renderHash! };
+  const base = { videoId: video.id, renderer: RENDERER_ID, spec: state.spec, assets, audio, inputHash: state.renderHash! };
   if (job.type === "stills") return { ...base, type: "stills", frames: params.frames };
   return { ...base, type: "render", quality: params.quality ?? "draft" };
 }
@@ -140,22 +144,26 @@ export async function reapStaleJobs(env: AppEnv) {
   for (const j of reaped) {
     const repo = workspaceRepo(db, j.workspaceId);
     await repo.events.add({ kind: "system" }, "job.lease_expired", { jobId: j.id, type: j.type }, j.videoId);
+    await syncStepStatus(systemCtx(env, j.workspaceId, j.createdBy ?? "system"), j.videoId).catch(() => {});
   }
   return reaped.length;
 }
 
-/** Can this worker run the job, judged from its latest heartbeat? Unknown capabilities mean yes. */
-async function workerCanRun(ctx: Ctx, caps: WorkerCapabilities | null, c: { type: string; videoId: string; formatId: string; formatVersion: number }) {
+/**
+ * Can this worker run the job, judged from its latest heartbeat? It must speak
+ * this PROTOCOL_VERSION; beyond that, unknown capabilities mean yes.
+ */
+async function workerCanRun(ctx: Ctx, caps: WorkerCapabilities | null, c: { type: string; videoId: string; styleId: string; styleVersion: number }) {
   if (!caps) return true;
+  if (caps.protocol !== PROTOCOL_VERSION) return false;
   if (c.type === "tts") {
     if (caps.voices.length === 0) return true;
     const video = await ctx.repo.videos.get(c.videoId);
     if (!video) return false;
-    const spec = video.spec ? (validateSpec(video.spec).spec ?? null) : null;
-    const voice = await resolveVoice(ctx, video, spec);
+    const voice = resolveVoice(video, getStyle(video.styleId, video.styleVersion) ?? null);
     return !voice || caps.voices.some((v) => v.provider === voice.provider);
   }
-  return caps.renderers.some((r) => r.formats.some((f) => f.id === c.formatId && f.versions.includes(c.formatVersion)));
+  return caps.renderers.some((r) => r.styles?.some((f) => f.id === c.styleId && f.versions.includes(c.styleVersion)));
 }
 
 export async function claimJob(auth: WorkerAuth, types: JobType[]): Promise<ClaimedJob | null> {
@@ -179,13 +187,13 @@ export async function claimJob(auth: WorkerAuth, types: JobType[]): Promise<Clai
       // Validated here so a claimed job always carries a valid payload.
       const payload = JobPayloadSchema.parse(await buildPayload(ctx, job, video));
       await ctx.repo.events.add(ctx.actor, "job.started", { jobId: job.id, type: job.type, worker: auth.worker.name }, job.videoId);
-      await refreshStageStatus(ctx, job.videoId);
+      await syncStepStatus(ctx, job.videoId);
       return { id: job.id, workspaceId: job.workspaceId, attempt: job.attempts, payload };
     } catch (e) {
       const message = e instanceof z.ZodError ? `invalid payload: ${e.issues[0]?.message}` : (e as Error).message;
       await sys.jobs.finish(job.id, auth.worker.id, { status: "failed", error: `Could not start: ${message}` });
       await ctx.repo.events.add(ctx.actor, "job.failed", { jobId: job.id, error: message }, job.videoId);
-      await refreshStageStatus(ctx, job.videoId).catch(() => {});
+      await syncStepStatus(ctx, job.videoId).catch(() => {});
     }
   }
   return null;
@@ -282,7 +290,7 @@ export async function completeJob(auth: WorkerAuth, jobId: string, result: JobRe
   }
   if (job.cancelRequested) {
     await systemRepo(getDb(auth.env)).jobs.finish(job.id, auth.worker.id, { status: "cancelled", error: "Cancelled before it finished." });
-    await refreshStageStatus(ctx, job.videoId);
+    await syncStepStatus(ctx, job.videoId);
     throw new ConflictError("This job was cancelled; the result is not needed.");
   }
   const finished = await systemRepo(getDb(auth.env)).jobs.finish(job.id, auth.worker.id, { status: "done", result });
@@ -296,7 +304,9 @@ export async function completeJob(auth: WorkerAuth, jobId: string, result: JobRe
   }
   await ctx.repo.events.add(ctx.actor, "job.done", { jobId: job.id, type: job.type, worker: auth.worker.name }, job.videoId);
   await pruneOldFiles(ctx, video.id);
-  await refreshStageStatus(ctx, video.id);
+  await syncStepStatus(ctx, video.id);
+  // A final render that passes its file checks takes the video to Final.
+  if (result.type === "render" && result.quality === "final") await reachFinalIfRendered({ ...ctx, actor: { kind: "system", userId: ctx.userId } }, video.id);
   return { ok: true as const };
 }
 
@@ -311,7 +321,7 @@ export async function failJob(auth: WorkerAuth, jobId: string, error: string, re
   });
   if (!finished) throw new ConflictError("This job is no longer running for this worker.");
   await ctx.repo.events.add(ctx.actor, retry ? "job.retrying" : "job.failed", { jobId: job.id, type: job.type, error: error.slice(0, 500) }, job.videoId);
-  await refreshStageStatus(ctx, job.videoId);
+  await syncStepStatus(ctx, job.videoId);
   return { ok: true as const };
 }
 
@@ -343,7 +353,7 @@ export async function cancelJob(ctx: Ctx, jobId: string) {
   const job = await ctx.repo.jobs.cancel(jobId);
   if (!job) throw new InputError("Job not found.");
   await ctx.repo.events.add(ctx.actor, "job.cancelled", { jobId }, job.videoId);
-  await refreshStageStatus(ctx, job.videoId);
+  await syncStepStatus(ctx, job.videoId);
   return job;
 }
 

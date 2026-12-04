@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatJsonSchema } from "@studio/formats";
+import { styleJsonSchema } from "@studio/formats";
 import { fieldFromSchema, fieldLabel, fieldsOf, type JsonSchema } from "./schema-fields";
 
 const SHARED = new Set(["id", "type", "lines"]);
 
 function sceneSchema(format: string, type: string): JsonSchema {
-  const schema = formatJsonSchema(format) as JsonSchema;
+  const schema = styleJsonSchema(format) as JsonSchema;
   const items = schema.properties!.scenes!.items as JsonSchema;
   return (items.oneOf ?? items.anyOf ?? [items]).find((v) => v.properties?.type?.const === type)!;
 }
@@ -58,7 +58,7 @@ describe("fieldsOf (real formats)", () => {
   });
 
   it("maps meta: colours, nested theme, and deeply nested objects fall back to JSON", () => {
-    const meta = (formatJsonSchema("versus") as JsonSchema).properties!.meta!;
+    const meta = (styleJsonSchema("versus") as JsonSchema).properties!.meta!;
     const f = byName(fieldsOf(meta));
     expect(f.title).toMatchObject({ required: true, type: { kind: "text" } });
     expect(f.sides!.type.kind).toBe("object");
@@ -68,7 +68,7 @@ describe("fieldsOf (real formats)", () => {
     const a = sides.a!.type.kind === "object" ? byName(sides.a!.type.fields) : {};
     expect(a.font!.type).toMatchObject({ kind: "enum" });
     expect(a.colors!.type).toEqual({ kind: "json" });
-    const news = byName(fieldsOf((formatJsonSchema("news") as JsonSchema).properties!.meta!));
+    const news = byName(fieldsOf((styleJsonSchema("news") as JsonSchema).properties!.meta!));
     const theme = news.theme!.type.kind === "object" ? byName(news.theme!.type.fields) : {};
     expect(theme.accent!.type).toEqual({ kind: "color" });
   });

@@ -40,10 +40,10 @@ export function NewVideoDialog({
   const setOpen = onOpenChangeProp ?? setOpenState;
   const [title, setTitle] = useState("");
   const [angle, setAngle] = useState("");
-  const [formatId, setFormatId] = useState<string | null>(formats[0]?.id ?? null);
+  const [styleId, setFormatId] = useState<string | null>(formats[0]?.id ?? null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const selected = formats.find((f) => f.id === formatId);
+  const selected = formats.find((f) => f.id === styleId);
 
   function reset() {
     setTitle("");
@@ -53,13 +53,13 @@ export function NewVideoDialog({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!formatId) {
+    if (!styleId) {
       setError("Pick a format.");
       return;
     }
     setError(null);
     startTransition(async () => {
-      const res = await createVideoAction({ title, formatId, angle: angle || null });
+      const res = await createVideoAction({ title, styleId, angle: angle || null });
       if (!res.ok) {
         setError(res.error);
         return;
@@ -108,7 +108,7 @@ export function NewVideoDialog({
                 <FieldLabel htmlFor={`${id}-format`}>Format</FieldLabel>
                 <Select
                   items={formats.map((f) => ({ value: f.id, label: f.name }))}
-                  value={formatId}
+                  value={styleId}
                   onValueChange={(v) => setFormatId(v as string | null)}
                 >
                   <SelectTrigger id={`${id}-format`} className="w-full">

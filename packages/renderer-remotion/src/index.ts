@@ -17,7 +17,7 @@ import {
   type ChromiumOptions,
   type LogLevel,
 } from "@remotion/renderer";
-import { listAllFormatVersions, validateSpec } from "@studio/formats";
+import { listAllStyleVersions, validateSpec } from "@studio/formats";
 import {
   assetRefs,
   buildTimeline,
@@ -26,7 +26,7 @@ import {
   type RenderInput,
   type RenderOutput,
   type Renderer,
-  type RendererFormatSupport,
+  type RendererStyleSupport,
   type StillOutput,
   type VideoSpec,
 } from "@studio/video-spec";
@@ -143,8 +143,8 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
     id: RENDERER_ID,
     version: RENDERER_VERSION,
 
-    formats(): RendererFormatSupport[] {
-      const known = listAllFormatVersions();
+    styles(): RendererStyleSupport[] {
+      const known = listAllStyleVersions();
       return SUPPORTED_FORMATS.map((f) => ({ id: f.id, versions: f.versions.filter((v) => known.find((k) => k.id === f.id)?.versions.includes(v)) })).filter(
         (f) => f.versions.length > 0,
       );

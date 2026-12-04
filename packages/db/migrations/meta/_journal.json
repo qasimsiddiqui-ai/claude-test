@@ -15,6 +15,13 @@
       "when": 1795989689650,
       "tag": "0001_comment_stage",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796347817516,
+      "tag": "0002_styles_steps",
+      "breakpoints": true
     }
   ]
 }

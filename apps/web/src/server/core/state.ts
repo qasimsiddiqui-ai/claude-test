@@ -1,31 +1,18 @@
-// Everything known about one video, computed from its rows: parsed spec, its
-// format, the voice, each line's clip and whether it is up to date, images,
-// renders, and the hash a render must match to be current.
+// Everything known about one video, computed from its rows: its style and size,
+// parsed spec, the voice, each line's clip and whether it is up to date, the
+// assets the script uses, renders, jobs, step rows and approvals, and the
+// hashes an approval or a render must match to be current. Step checks and the
+// step status (./steps.ts) are pure functions of this.
 
-import { STAGES, type Stage } from "@studio/contracts";
-import type { AssetRow, VideoRow } from "@studio/db";
-import { getFormat, imageRefs, validateSpec } from "@studio/formats";
-import { hashJson, lineInputHash, scriptLines, type Issue, type Voice, type VideoSpec } from "@studio/video-spec";
+import { STEPS, STOPS, type Step, type Stop } from "@studio/contracts";
+import type { AssetRow, JobRow, StepRow, VideoRow } from "@studio/db";
+import { getStyle, imageRefs, listStyles, validateSpec } from "@studio/formats";
+import { hashJson, isSize, lineInputHash, scriptLines, type Issue, type Size, type VideoSpec } from "@studio/video-spec";
 import type { Ctx } from "../context";
+import { parseSound, resolveVoice } from "./sound";
 
-// Kokoro (Apache-2.0) is the default: Chatterbox was archived by Resemble in August 2026.
-export const DEFAULT_VOICE: Voice = { provider: "kokoro", voiceId: "af_heart" };
-export const SILENT_PROVIDER = "none";
 export const MIN_TRANSCRIPT_SCORE = 0.85;
-
-export type Checklist = {
-  /** Hash of what was reviewed; a review is void once the content changes. */
-  reviews?: Partial<Record<"audio" | "video", string>>;
-  items?: Record<string, boolean>;
-};
-
-export const FINAL_CHECKLIST = [
-  { id: "facts", label: "Every fact matches its source" },
-  { id: "credits", label: "Image credits are on screen" },
-  { id: "subtitles", label: "Subtitles read well, no typos" },
-  { id: "voice", label: "Voice is clear, names pronounced right" },
-  { id: "caption", label: "Caption and hashtags are written" },
-] as const;
+export const RENDERER_ID = "remotion";
 
 export type LineState = {
   sceneId: string;
@@ -39,38 +26,65 @@ export type LineState = {
   transcript: string | null;
 };
 
+/** A stop's approval as the video stands now. */
+export type ApprovalState = {
+  requestedAt: Date | null;
+  requestedBy: string | null;
+  requestNote: string | null;
+  decision: "approved" | "changes_requested" | null;
+  decidedAt: Date | null;
+  decidedBy: string | null;
+  decisionNote: string | null;
+  /** Hash of what an approval now would cover. */
+  currentHash: string | null;
+  /** Approved, and the video still matches what was approved. */
+  valid: boolean;
+  /** Approved once, but the video changed since (the approval no longer holds). */
+  outdated: boolean;
+};
+
 export type VideoState = Awaited<ReturnType<typeof loadVideoState>>;
 
-export function stageIndex(stage: string): number {
-  return STAGES.indexOf(stage as Stage);
+export function stepIndex(step: string): number {
+  return STEPS.indexOf(step as Step);
 }
 
-export function parseChecklist(video: Pick<VideoRow, "checklist">): Checklist {
-  const c = video.checklist as Checklist | null;
-  return c && typeof c === "object" ? c : {};
-}
-
-export async function resolveVoice(ctx: Ctx, video: VideoRow, spec: VideoSpec | null): Promise<Voice | null> {
-  const explicit = video.voice as Voice | null;
-  if (explicit?.provider === SILENT_PROVIDER) return null;
-  if (explicit?.provider) return explicit;
-  if (spec?.meta.voice) return spec.meta.voice;
+/** Style ids switched on for the workspace (null: every published style). */
+export async function enabledStyleIds(ctx: Ctx): Promise<string[] | null> {
   const settings = await ctx.repo.settings.get();
-  const def = settings?.defaultVoice as Voice | null;
-  if (def?.provider === SILENT_PROVIDER) return null;
-  return def?.provider ? def : DEFAULT_VOICE;
+  return (settings?.enabledStyles as string[] | null) ?? null;
+}
+
+/** Styles a new video can be made in: published styles switched on for the workspace, then draft styles (pilots). */
+export async function availableStyles(ctx: Ctx) {
+  const enabled = await enabledStyleIds(ctx);
+  return listStyles().filter((s) => s.status === "draft" || !enabled || enabled.includes(s.id));
 }
 
 export async function loadVideoState(ctx: Ctx, video: VideoRow) {
-  const format = getFormat(video.formatId, video.formatVersion) ?? null;
-  const validation = video.spec ? validateSpec(video.spec) : null;
+  const style = getStyle(video.styleId, video.styleVersion) ?? null;
+  const size: Size | null = isSize(video.size) ? video.size : null;
+  const validation = video.spec ? validateSpec(video.spec, size ? { size } : {}) : null;
   const spec: VideoSpec | null = validation?.spec ?? null;
-  const voice = await resolveVoice(ctx, video, spec);
+  const specIssues: Issue[] = [...(validation?.issues ?? [])];
+  if (spec && (spec.format.id !== video.styleId || spec.format.version !== video.styleVersion)) {
+    specIssues.unshift({
+      severity: "error",
+      code: "style.mismatch",
+      message: `The video is pinned to ${video.styleId} v${video.styleVersion}, but its script is written for ${spec.format.id} v${spec.format.version}.`,
+      path: ["format"],
+    });
+  }
+  const voice = resolveVoice(video, style);
+  const sound = parseSound(video);
 
-  const [allAssets, sources, stageRows] = await Promise.all([
+  const [allAssets, sources, stepRows, enabled, recentJobs, activeJobs] = await Promise.all([
     ctx.repo.assets.list(video.id),
     ctx.repo.sources.list(video.id),
-    ctx.repo.stages.list(video.id),
+    ctx.repo.steps.list(video.id),
+    enabledStyleIds(ctx),
+    ctx.repo.jobs.listForVideo(video.id, 1),
+    ctx.repo.jobs.activeForVideo(video.id),
   ]);
   const ready = allAssets.filter((a) => a.status === "ready");
 
@@ -111,9 +125,8 @@ export async function loadVideoState(ctx: Ctx, video: VideoRow) {
       if (l.fresh && l.clip) audio[l.lineId] = { assetId: l.clip.id, durationMs: l.clip.durationMs ?? 0 };
     }
   }
-  const audioHash = await hashJson({ silent, clips: lines.map((l) => (l.fresh ? l.clip?.id : null)) });
 
-  // Images used by the script.
+  // Assets the script uses (for the old formats: images).
   const usedImageIds = spec ? imageRefs(spec) : [];
   const imageById = new Map(ready.filter((a) => a.kind === "image").map((a) => [a.id, a]));
   const missingImages = usedImageIds.filter((id) => !imageById.has(id));
@@ -124,7 +137,7 @@ export async function loadVideoState(ctx: Ctx, video: VideoRow) {
 
   // Render identity: what a render must have been made from to be current.
   const renderHash = spec
-    ? await hashJson({ spec, audio: Object.fromEntries(Object.entries(audio).map(([k, v]) => [k, v.assetId])), renderer: "remotion" })
+    ? await hashJson({ spec, audio: Object.fromEntries(Object.entries(audio).map(([k, v]) => [k, v.assetId])), renderer: RENDERER_ID })
     : null;
   const renders = ready.filter((a) => a.kind === "render");
   const latestDraft = renders.find((a) => a.quality === "draft") ?? null;
@@ -133,17 +146,29 @@ export async function loadVideoState(ctx: Ctx, video: VideoRow) {
   const latestStillsJob = stills[0]?.jobId ?? null;
   const latestStills = stills.filter((s) => s.jobId === latestStillsJob).sort((a, b) => (a.frame ?? 0) - (b.frame ?? 0));
 
+  // What each stop's approval covers: at Script the script and the sound
+  // choice; at Preview everything the draft was made from.
+  const hashes: Record<Stop, string | null> = {
+    script: video.spec ? await hashJson({ spec: video.spec, voice, music: sound?.music ?? null, effects: sound?.effects ?? [] }) : null,
+    preview: renderHash,
+  };
+  const rowByStep = new Map(stepRows.map((r) => [r.step, r]));
+  const approvals = Object.fromEntries(STOPS.map((stop) => [stop, approvalState(rowByStep.get(stop), hashes[stop])])) as Record<Stop, ApprovalState>;
+
   return {
     video,
-    format,
+    step: video.step as Step,
+    style,
+    size,
+    styleEnabled: Boolean(style && (style.status === "draft" ? video.pilot : !enabled || enabled.includes(style.id))),
     spec,
-    specIssues: validation?.issues ?? ([] as Issue[]),
+    specIssues,
     voice,
     silent,
+    sound,
     lines,
     audio,
     audioComplete,
-    audioHash,
     images: ready.filter((a) => a.kind === "image"),
     usedImageIds,
     missingImages,
@@ -156,7 +181,26 @@ export async function loadVideoState(ctx: Ctx, video: VideoRow) {
     latestStills,
     stillsFresh: Boolean(latestStills[0] && renderHash && latestStills[0].inputHash === renderHash),
     sources,
-    stageRows,
-    checklist: parseChecklist(video),
+    stepRows,
+    approvals,
+    jobs: { active: activeJobs as JobRow[], last: (recentJobs[0] ?? null) as JobRow | null },
+  };
+}
+
+function approvalState(row: StepRow | undefined, currentHash: string | null): ApprovalState {
+  const decision = row?.decision === "approved" || row?.decision === "changes_requested" ? row.decision : null;
+  const approved = decision === "approved";
+  const matches = Boolean(currentHash && row?.approvedHash === currentHash);
+  return {
+    requestedAt: row?.approvalRequestedAt ?? null,
+    requestedBy: row?.approvalRequestedBy ?? null,
+    requestNote: row?.approvalRequestNote ?? null,
+    decision,
+    decidedAt: row?.decidedAt ?? null,
+    decidedBy: row?.decidedBy ?? null,
+    decisionNote: row?.decisionNote ?? null,
+    currentHash,
+    valid: approved && matches,
+    outdated: approved && !matches,
   };
 }

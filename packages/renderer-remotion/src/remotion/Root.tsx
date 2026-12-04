@@ -1,6 +1,6 @@
 import React from "react";
 import { Composition, staticFile, type CalculateMetadataFunction } from "remotion";
-import { getFormat } from "@studio/formats";
+import { getStyle } from "@studio/formats";
 import { shortMetadata } from "./compositions";
 import type { ShortProps } from "./props";
 import { Short } from "./Short";
@@ -24,7 +24,7 @@ const FIXTURES = [
 ];
 const fixtureAssets = () => Object.fromEntries(FIXTURES.map((f) => [f.replace(/\.[^.]+$/, ""), staticFile(f)]));
 
-const studio = (id: string): ShortProps => ({ spec: getFormat(id)!.example, assets: fixtureAssets(), audio: {} });
+const studio = (id: string): ShortProps => ({ spec: getStyle(id)!.example, assets: fixtureAssets(), audio: {} });
 
 export const RemotionRoot: React.FC = () => (
   <>

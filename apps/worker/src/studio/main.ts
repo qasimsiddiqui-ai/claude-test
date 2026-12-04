@@ -82,7 +82,7 @@ function issueList(issues: SaveIssue[], max = 25): string {
 }
 
 /** Errors no draft can keep (save_script stores rule violations with allowErrors, never these). */
-const undraftable = (issues: SaveIssue[]) => issues.some((i) => i.severity === "error" && (i.code.startsWith("schema.") || i.code === "format.unknown"));
+const undraftable = (issues: SaveIssue[]) => issues.some((i) => i.severity === "error" && (i.code.startsWith("schema.") || i.code === "style.unknown"));
 
 // Session folder ----------------------------------------------------------------
 

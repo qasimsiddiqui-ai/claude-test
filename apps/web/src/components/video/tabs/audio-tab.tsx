@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { markReviewedAction, queueJobAction, setVoiceAction } from "@/server/actions/video";
+import { queueJobAction, setVoiceAction } from "@/server/actions/video";
 import { ActiveJob, formatMs, FreshBadge, Section } from "../bits";
 import { StageCheck } from "../stage-check";
 import type { DetailLine } from "../types";
@@ -43,7 +43,7 @@ export function AudioTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      <StageCheck stage="audio" />
+      <StageCheck stage="voice" />
       <VoicePicker />
 
       {!data.video.spec ? (
@@ -87,22 +87,10 @@ export function AudioTab() {
                 Regenerate all
               </Button>
               {data.audioComplete ? (
-                data.audioReviewed ? (
-                  <Badge variant="outline" className="h-7 border-emerald-500/30 px-2.5 text-emerald-700 dark:text-emerald-300">
-                    <CircleCheckIcon data-icon="inline-start" />
-                    Reviewed
-                  </Badge>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={busy !== null}
-                    onClick={() => act("review", async () => void (await run(() => markReviewedAction(videoId, "audio"), { success: "Audio marked as reviewed." })))}
-                  >
-                    {busy === "review" ? <Spinner data-icon="inline-start" /> : <CircleCheckIcon data-icon="inline-start" />}
-                    Mark audio reviewed
-                  </Button>
-                )
+                <Badge variant="outline" className="h-7 border-emerald-500/30 px-2.5 text-emerald-700 dark:text-emerald-300">
+                  <CircleCheckIcon data-icon="inline-start" />
+                  All clips up to date
+                </Badge>
               ) : null}
             </>
           }
@@ -234,7 +222,7 @@ function VoicePicker() {
 
   async function apply() {
     setSaving(true);
-    await run(() => setVoiceAction(videoId, mode === "default" ? null : mode === "silent" ? "silent" : { provider, voiceId: voiceId.trim() }), {
+    await run(() => setVoiceAction(videoId, mode === "default" ? null : mode === "silent" ? "none" : { provider, voiceId: voiceId.trim() }), {
       success: "Voice updated. Lines with another voice now show as stale.",
     });
     setSaving(false);
@@ -244,7 +232,7 @@ function VoicePicker() {
     <Section
       title="Voice"
       description={
-        data.silent ? "No narration: subtitles only." : resolved ? `Speaking with ${resolved.provider} / ${resolved.voiceId}${currentMode === "default" ? " (workspace default)" : ""}.` : undefined
+        data.silent ? "No narration: subtitles only." : resolved ? `Speaking with ${resolved.provider} / ${resolved.voiceId}${currentMode === "default" ? " (the style's default)" : ""}.` : undefined
       }
     >
       <div className="flex flex-wrap items-end gap-3">

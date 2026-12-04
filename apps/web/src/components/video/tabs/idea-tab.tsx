@@ -36,9 +36,9 @@ export function IdeaTab() {
 
   const dirty = title.trim() !== v.title || angle.trim() !== (v.angle ?? "").trim();
   const locked = Boolean(v.spec);
-  const formatItems = formats.some((f) => f.id === v.formatId)
+  const formatItems = formats.some((f) => f.id === v.styleId)
     ? formats.map((f) => ({ value: f.id, label: f.name }))
-    : [{ value: v.formatId, label: format?.name ?? v.formatId }, ...formats.map((f) => ({ value: f.id, label: f.name }))];
+    : [{ value: v.styleId, label: format?.name ?? v.styleId }, ...formats.map((f) => ({ value: f.id, label: f.name }))];
 
   async function save() {
     setSaving(true);
@@ -86,11 +86,11 @@ export function IdeaTab() {
                 <FieldLabel>Format</FieldLabel>
                 <Select
                   items={formatItems}
-                  value={v.formatId}
+                  value={v.styleId}
                   disabled={locked}
                   onValueChange={async (val) => {
-                    if (!val || val === v.formatId) return;
-                    const r = await run(() => updateIdeaAction(videoId, { formatId: String(val) }), { success: "Format changed." });
+                    if (!val || val === v.styleId) return;
+                    const r = await run(() => updateIdeaAction(videoId, { styleId: String(val) }), { success: "Format changed." });
                     if (r.ok) router.refresh();
                   }}
                 >

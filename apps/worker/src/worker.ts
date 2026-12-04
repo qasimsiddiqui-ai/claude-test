@@ -151,7 +151,7 @@ export class Worker {
     return {
       protocol: PROTOCOL_VERSION,
       jobTypes: this.jobTypes,
-      renderers: r ? [{ id: r.id, version: r.version, formats: r.formats() }] : [],
+      renderers: r ? [{ id: r.id, version: r.version, styles: r.styles() }] : [],
       voices: voices.map((v) => ({ provider: this.d.tts.id, id: v.id, name: v.name, ...(v.language ? { language: v.language } : {}) })),
       ...(this.d.host ? { host: this.d.host } : {}),
     };

@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDatabase, seedWorkspace } from "../../../../../../packages/db/src/test-utils";
 import { workspaceRepo } from "@studio/db";
-import { getFormat, imageRefs } from "@studio/formats";
+import { getStyle, imageRefs } from "@studio/formats";
 import type { Ctx } from "../../context";
 
 const holder: { env?: Record<string, unknown> } = {};
@@ -42,8 +42,8 @@ type Structured = {
 
 describe("get_preview_props", () => {
   it("returns the spec, signed links to every image and the up-to-date clips", async () => {
-    const format = getFormat("listicle")!;
-    const video = await createVideo(ctx, { title: "Top 3", formatId: "listicle" });
+    const format = getStyle("listicle")!;
+    const video = await createVideo(ctx, { title: "Top 3", styleId: "listicle" });
     expect((await saveScript(ctx, video.id, format.example)).saved).toBe(true);
     for (const id of [...imageRefs(format.example), "spare-photo"]) {
       await ctx.repo.assets.create({ id, videoId: video.id, kind: "image", contentType: "image/jpeg", filename: `${id}.jpg`, status: "ready", license: "CC0", author: "A" });
@@ -74,7 +74,7 @@ describe("get_preview_props", () => {
   });
 
   it("refuses a video without a valid script", async () => {
-    const video = await createVideo(ctx, { title: "Empty", formatId: "listicle" });
+    const video = await createVideo(ctx, { title: "Empty", styleId: "listicle" });
     await expect(getPreviewPropsTool.run({ video: video.number }, session)).rejects.toBeInstanceOf(InputError);
   });
 });

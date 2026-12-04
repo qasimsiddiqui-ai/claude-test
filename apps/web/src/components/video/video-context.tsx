@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { STAGES, STAGE_LABELS, type Stage } from "@studio/contracts";
+import { STEPS, STEP_LABELS, type Step } from "@studio/contracts";
 import { moveVideoToAction } from "@/server/actions/video";
 import type { Detail, Issue, PageStatic } from "./types";
 
@@ -20,7 +20,7 @@ type VideoCtx = PageStatic & {
   pending: Set<string>;
   track: <T>(key: string, p: Promise<T>) => Promise<T>;
   /** The stage tab being viewed. */
-  tab: Stage;
+  tab: Step;
   /** Switch the page to a tab (used by issue links and the stage navigation). */
   setTab: (tab: string) => void;
   /** Move the card to the next stage; shared by the header button and the tab's status block. */
@@ -28,10 +28,10 @@ type VideoCtx = PageStatic & {
 };
 
 type MoveState = {
-  next: Stage | null;
+  next: Step | null;
   moving: boolean;
   /** Why the last move was refused, until dismissed. */
-  blocked: { at: Stage; issues: Issue[] } | null;
+  blocked: { at: Step; issues: Issue[] } | null;
   moveNext: () => Promise<void>;
   dismiss: () => void;
 };
@@ -59,7 +59,7 @@ export function VideoProvider({
 }: {
   initial: Detail;
   statics: PageStatic;
-  tab: Stage;
+  tab: Step;
   setTab: (tab: string) => void;
   children: React.ReactNode;
 }) {
@@ -137,8 +137,8 @@ export function VideoProvider({
 }
 
 function useMoveNext(data: Detail, videoId: string, run: VideoCtx["run"]): MoveState {
-  const stage = data.video.stage;
-  const next = (STAGES[STAGES.indexOf(stage) + 1] as Stage | undefined) ?? null;
+  const stage = data.video.step;
+  const next = (STEPS[STEPS.indexOf(stage) + 1] as Step | undefined) ?? null;
   const [moving, setMoving] = useState(false);
   const [blocked, setBlocked] = useState<MoveState["blocked"]>(null);
 
@@ -148,11 +148,11 @@ function useMoveNext(data: Detail, videoId: string, run: VideoCtx["run"]): MoveS
     setBlocked(null);
     const r = await run(() => moveVideoToAction(videoId, next), {
       quiet: true,
-      success: (res) => `Moved to ${STAGE_LABELS[next]}${res.queued ? `; ${res.queued} job${res.queued > 1 ? "s" : ""} queued for the PC` : ""}.`,
+      success: (res) => `Moved to ${STEP_LABELS[next]}${res.queued ? `; ${res.queued} job${res.queued > 1 ? "s" : ""} queued for the PC` : ""}.`,
     });
     setMoving(false);
     if (!r.ok) {
-      if (r.issues?.length) setBlocked({ at: (r.blockedAt as Stage) ?? stage, issues: r.issues });
+      if (r.issues?.length) setBlocked({ at: (r.blockedAt as Step) ?? stage, issues: r.issues });
       else setBlocked({ at: stage, issues: [{ severity: "error", code: "move", message: r.error }] });
     }
   }, [next, run, videoId, stage]);

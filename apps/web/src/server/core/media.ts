@@ -1,9 +1,11 @@
 // Files: upload links, adding images from a URL, download links.
 
 import { JOB_URL_TTL_SECONDS, type AssetKind } from "@studio/contracts";
-import type { AssetRow } from "@studio/db";
+import { workspaceRepo, type AssetRow } from "@studio/db";
 import { signBlobUrl } from "../blob";
 import type { Ctx } from "../context";
+import { getDb, type AppEnv } from "../env";
+import { syncStepStatus, systemCtx } from "./change";
 
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 95 * 1024 * 1024; // Workers request bodies are capped at 100 MB.
@@ -39,6 +41,17 @@ export function assertAllowedFile(kind: AssetKind, contentType: string, sizeByte
 }
 
 export class InputError extends Error {}
+
+/**
+ * The blob route stored an upload's bytes: mark the asset ready and bring its
+ * video's step status up to date (an uploaded asset can finish the Assets step).
+ */
+export async function completeUpload(env: AppEnv, workspaceId: string, assetId: string, sizeBytes: number) {
+  const repo = workspaceRepo(getDb(env), workspaceId);
+  const row = await repo.assets.update(assetId, { status: "ready", sizeBytes });
+  if (row?.videoId) await syncStepStatus(systemCtx(env, workspaceId, row.createdBy ?? "system"), row.videoId);
+  return row;
+}
 /** The request conflicts with the current state (e.g. a late result for a reassigned job). HTTP 409. */
 export class ConflictError extends Error {}
 
@@ -203,5 +216,6 @@ export async function updateImageProvenance(ctx: Ctx, videoId: string, assetId: 
     label: input.label?.trim() || null,
   });
   await ctx.repo.events.add(ctx.actor, "image.updated", { assetId: asset.id }, videoId);
+  await syncStepStatus(ctx, videoId);
   return row;
 }

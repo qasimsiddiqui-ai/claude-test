@@ -1,83 +1,113 @@
-// The pipeline: creating tickets, saving each stage's work, the check a card
-// must pass to leave a stage, and moving cards. The web UI, the MCP tools and
-// the API all call these functions, so the rules are the same everywhere.
+// The pipeline: creating videos, saving each step's work, and moving videos
+// between steps. The web UI, the MCP tools and the API all call these
+// functions, so the rules are the same everywhere. Every command goes through
+// changeVideo (./change.ts), which keeps the stored step status in sync.
 
-import { STAGES, STAGE_LABELS, type Stage } from "@studio/contracts";
-import { getFormat, listFormats, validateSpec } from "@studio/formats";
-import { ensureIds, type Issue, type VideoSpec } from "@studio/video-spec";
+import { STEPS, STEP_LABELS, isStop, type Step } from "@studio/contracts";
+import { getStyle, sizeList, styleSize, validateSpec } from "@studio/formats";
+import { ensureIds, isSize, LANGUAGES, SIZE_DIMENSIONS, SIZES, type Issue, type Size, type VideoSpec, type Voice } from "@studio/video-spec";
 import type { VideoRow } from "@studio/db";
 import type { Ctx } from "../context";
+import { changeVideo, getVideoOrThrow, NotFoundError, type Change, type VideoPatch } from "./change";
 import { InputError } from "./media";
+import { addNote, type StepNoteInput } from "./notes";
 import { queueJob } from "./jobs";
-import { checkStageExit, computeStageStatus } from "./checks";
-import { loadVideoState, parseChecklist, stageIndex, type Checklist } from "./state";
+import { SILENT_VOICE, parseSound, voiceKey, workspaceVoices, type SoundRecommendation, type VideoSound } from "./sound";
+import { availableStyles, loadVideoState, stepIndex, type VideoState } from "./state";
+import { checkStepExit, isApproved, isSkipped, nextStep, renderFileChecks } from "./steps";
+import { recordApprovalRequest } from "./approvals";
 
-export { checkStageExit, computeStageStatus, type StageCheck } from "./checks";
-
-export class NotFoundError extends Error {}
-
-export async function getVideoOrThrow(ctx: Ctx, ref: string | number): Promise<VideoRow> {
-  const v = await ctx.repo.videos.find(ref);
-  if (!v) throw new NotFoundError(`Video ${ref} not found in this workspace.`);
-  return v;
-}
-
-export async function enabledFormats(ctx: Ctx) {
-  const settings = await ctx.repo.settings.get();
-  const enabled = settings?.enabledFormats as string[] | null;
-  return listFormats().filter((f) => !enabled || enabled.includes(f.id));
-}
+export { NotFoundError, getVideoOrThrow };
+export { checkStepExit, deriveStepStatus, allStepChecks, type StepCheck } from "./steps";
 
 // ---------------------------------------------------------------------------
 // Create and edit
 
-export async function createVideo(ctx: Ctx, input: { title: string; formatId: string; angle?: string | null }) {
+export type CreateVideoInput = { title: string; styleId: string; size?: string; language?: string; angle?: string | null };
+
+function parseSize(size: string | undefined): Size {
+  const s = size ?? "9:16";
+  if (!isSize(s)) throw new InputError(`"${s}" is not a size. Sizes: ${SIZES.join(", ")}.`);
+  return s;
+}
+
+function parseLanguage(language: string | undefined): string {
+  const l = language ?? "en";
+  if (!(LANGUAGES as readonly string[]).includes(l)) throw new InputError(`Narration is English only for now: use "en", not "${l}".`);
+  return l;
+}
+
+/** A style a new video may use, by id. Draft styles are only for pilots, made by an owner or admin. */
+async function pickStyle(ctx: Ctx, styleId: string) {
+  const style = (await availableStyles(ctx)).find((s) => s.id === styleId);
+  if (!style) throw new InputError(`Style "${styleId}" is not available in this workspace.`);
+  if (style.status === "draft" && ctx.role !== "owner" && ctx.role !== "admin") {
+    throw new InputError(`${style.name} is a draft style: only an owner or admin can make its pilot videos.`);
+  }
+  return style;
+}
+
+export async function createVideo(ctx: Ctx, input: CreateVideoInput) {
   const title = input.title.trim();
   if (!title) throw new InputError("Title is required.");
-  const format = (await enabledFormats(ctx)).find((f) => f.id === input.formatId);
-  if (!format) throw new InputError(`Format "${input.formatId}" is not available in this workspace.`);
+  const style = await pickStyle(ctx, input.styleId);
+  const size = parseSize(input.size);
+  if (!styleSize(style, size)) throw new InputError(`${style.name} draws only ${sizeList(style)}, not ${size}.`);
+  const language = parseLanguage(input.language);
   const video = await ctx.repo.videos.create({
     title,
     angle: input.angle?.trim() || null,
-    formatId: format.id,
-    formatVersion: format.version,
-    stage: "idea",
-    stageStatus: "todo",
+    styleId: style.id,
+    styleVersion: style.version,
+    size,
+    language,
+    pilot: style.status === "draft",
+    step: "idea",
+    stepStatus: "todo",
     createdBy: ctx.userId,
   });
-  await ctx.repo.stages.upsert(video.id, "idea", { status: "todo", startedAt: new Date() });
-  await ctx.repo.events.add(ctx.actor, "video.created", { title, format: format.id }, video.id);
-  return video;
+  await ctx.repo.steps.upsert(video.id, "idea", { status: "todo", startedAt: new Date() });
+  const { video: fresh } = await changeVideo(ctx, video.id, () => ({
+    events: [{ type: "video.created", data: { title, style: style.id, styleVersion: style.version, size, language } }],
+  }));
+  return fresh;
 }
 
 export async function updateIdea(
   ctx: Ctx,
   videoId: string,
-  patch: { title?: string; angle?: string | null; formatId?: string; assigneeId?: string | null },
+  patch: { title?: string; angle?: string | null; styleId?: string; size?: string; language?: string; assigneeId?: string | null },
 ) {
-  const video = await getVideoOrThrow(ctx, videoId);
-  const update: Partial<VideoRow> = {};
-  if (patch.title !== undefined) {
-    if (!patch.title.trim()) throw new InputError("Title cannot be empty.");
-    update.title = patch.title.trim();
-  }
-  if (patch.angle !== undefined) update.angle = patch.angle?.trim() || null;
-  if (patch.assigneeId !== undefined) {
-    if (patch.assigneeId && !(await ctx.repo.members.roleOf(patch.assigneeId))) {
-      throw new InputError("That person is not in this workspace.");
+  const { video } = await changeVideo(ctx, videoId, async (s) => {
+    const video = s.video;
+    const update: VideoPatch = {};
+    if (patch.title !== undefined) {
+      if (!patch.title.trim()) throw new InputError("Title cannot be empty.");
+      update.title = patch.title.trim();
     }
-    update.assigneeId = patch.assigneeId;
-  }
-  if (patch.formatId && patch.formatId !== video.formatId) {
-    if (video.spec) throw new InputError("The format cannot change once a script exists. Create a new video instead.");
-    const format = (await enabledFormats(ctx)).find((f) => f.id === patch.formatId);
-    if (!format) throw new InputError(`Format "${patch.formatId}" is not available in this workspace.`);
-    update.formatId = format.id;
-    update.formatVersion = format.version;
-  }
-  const row = await ctx.repo.videos.update(video.id, update);
-  await ctx.repo.events.add(ctx.actor, "video.updated", { fields: Object.keys(update) }, video.id);
-  return row!;
+    if (patch.angle !== undefined) update.angle = patch.angle?.trim() || null;
+    if (patch.assigneeId !== undefined) {
+      if (patch.assigneeId && !(await ctx.repo.members.roleOf(patch.assigneeId))) throw new InputError("That person is not in this workspace.");
+      update.assigneeId = patch.assigneeId;
+    }
+    if (patch.language !== undefined) update.language = parseLanguage(patch.language);
+    let style = s.style;
+    if (patch.styleId && patch.styleId !== video.styleId) {
+      if (video.spec) throw new InputError("The style cannot change once a script exists. Create a new video instead.");
+      style = await pickStyle(ctx, patch.styleId);
+      update.styleId = style.id;
+      update.styleVersion = style.version;
+      update.pilot = style.status === "draft";
+    }
+    if (patch.size !== undefined && patch.size !== video.size) {
+      if (video.spec) throw new InputError("The size cannot change once a script exists: the script is laid out for its size.");
+      update.size = parseSize(patch.size);
+    }
+    const size = (update.size ?? video.size) as Size;
+    if ((update.styleId || update.size) && style && !styleSize(style, size)) throw new InputError(`${style.name} draws only ${sizeList(style)}, not ${size}.`);
+    return { patch: update, events: [{ type: "video.updated", data: { fields: Object.keys(update) } }] };
+  });
+  return video;
 }
 
 export type SourceInput = { fact: string; url: string; title?: string | null; publisher?: string | null; publishedAt?: string | null };
@@ -85,38 +115,46 @@ export type SourceInput = { fact: string; url: string; title?: string | null; pu
 export async function saveResearch(
   ctx: Ctx,
   videoId: string,
-  input: { brief: string; sources: SourceInput[]; ready?: boolean },
+  input: { brief: string; sources: SourceInput[]; ready?: boolean; note?: Omit<StepNoteInput, "step"> },
 ) {
-  const video = await getVideoOrThrow(ctx, videoId);
-  for (const s of input.sources) {
-    if (!s.fact.trim()) throw new InputError("Every source needs the fact it supports.");
-    try {
-      const u = new URL(s.url);
-      if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error();
-    } catch {
-      throw new InputError(`"${s.url}" is not a valid link.`);
+  const r = await changeVideo(ctx, videoId, async (s) => {
+    for (const src of input.sources) {
+      if (!src.fact.trim()) throw new InputError("Every source needs the fact it supports.");
+      try {
+        const u = new URL(src.url);
+        if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error();
+      } catch {
+        throw new InputError(`"${src.url}" is not a valid link.`);
+      }
     }
-  }
-  await ctx.repo.sources.replace(video.id, input.sources, ctx.userId);
-  await ctx.repo.videos.update(video.id, { brief: input.brief, briefReady: input.ready ?? video.briefReady });
-  await ctx.repo.events.add(ctx.actor, "research.saved", { sources: input.sources.length, ready: input.ready }, video.id);
-  return getVideoOrThrow(ctx, video.id);
+    await ctx.repo.sources.replace(s.video.id, input.sources, ctx.userId);
+    if (input.note) await addNote(ctx, s.video.id, { ...input.note, step: "research" });
+    return {
+      patch: { brief: input.brief, briefReady: input.ready ?? s.video.briefReady },
+      events: [{ type: "research.saved", data: { sources: input.sources.length, ready: input.ready } }],
+    };
+  });
+  return r;
 }
 
-/** Validate a script against the video's format without saving. */
-export function checkScript(video: Pick<VideoRow, "formatId" | "formatVersion" | "title">, input: unknown) {
+/** Validate a script against the video's style and size without saving. */
+export function checkScript(video: Pick<VideoRow, "styleId" | "styleVersion" | "title" | "size">, input: unknown) {
   const spec = withEnvelope(video, input);
-  return validateSpec(spec);
+  return validateSpec(spec, isSize(video.size) ? { size: video.size } : {});
 }
 
-/** Fill in the envelope fields Claude or the editor may leave out, and stable ids. */
-function withEnvelope(video: Pick<VideoRow, "formatId" | "formatVersion" | "title">, input: unknown): unknown {
+/** Fill in the envelope fields Claude or the editor may leave out (style, title, frame size), and stable ids. */
+function withEnvelope(video: Pick<VideoRow, "styleId" | "styleVersion" | "title" | "size">, input: unknown): unknown {
   if (!input || typeof input !== "object") return input;
   const s = { ...(input as Record<string, unknown>) };
   s.specVersion ??= 1;
-  s.format ??= { id: video.formatId, version: video.formatVersion };
+  s.format ??= { id: video.styleId, version: video.styleVersion };
   const meta = (s.meta && typeof s.meta === "object" ? { ...(s.meta as Record<string, unknown>) } : {}) as Record<string, unknown>;
   meta.title ??= video.title;
+  if (isSize(video.size) && meta.width === undefined && meta.height === undefined) {
+    meta.width = SIZE_DIMENSIONS[video.size].width;
+    meta.height = SIZE_DIMENSIONS[video.size].height;
+  }
   s.meta = meta;
   try {
     return ensureIds(s as VideoSpec);
@@ -125,178 +163,274 @@ function withEnvelope(video: Pick<VideoRow, "formatId" | "formatVersion" | "titl
   }
 }
 
-export async function saveScript(ctx: Ctx, videoId: string, input: unknown, opts: { allowErrors?: boolean } = {}) {
-  const video = await getVideoOrThrow(ctx, videoId);
-  const spec = withEnvelope(video, input) as VideoSpec;
-  const format = spec?.format;
-  if (format && (format.id !== video.formatId || format.version !== video.formatVersion)) {
-    throw new InputError(`This video uses format ${video.formatId} v${video.formatVersion}; the script says ${format.id} v${format.version}.`);
-  }
-  const result = validateSpec(spec);
-  const errors = result.issues.filter((i) => i.severity === "error");
-  // Structurally invalid specs are never stored; rule violations are stored as drafts when allowed.
-  const structural = errors.some((i) => i.code.startsWith("schema.") || i.code === "format.unknown");
-  if (structural || (errors.length > 0 && !opts.allowErrors)) {
-    return { saved: false as const, issues: result.issues };
-  }
-  await ctx.repo.videos.update(video.id, { spec: result.spec ?? spec, specUpdatedAt: new Date() });
-  await ctx.repo.events.add(ctx.actor, "script.saved", { errors: errors.length, warnings: result.issues.length - errors.length }, video.id);
-  await refreshStageStatus(ctx, video.id);
-  return { saved: true as const, issues: result.issues };
+export type SaveScriptOptions = {
+  allowErrors?: boolean;
+  /** Claude's recommended voice, music and effects, each with a one-line reason (kept in the Script step note). */
+  sound?: SoundRecommendation;
+  note?: Omit<StepNoteInput, "step">;
+};
+
+export async function saveScript(ctx: Ctx, videoId: string, input: unknown, opts: SaveScriptOptions = {}) {
+  const r = await changeVideo(ctx, videoId, async (s): Promise<Change<{ saved: boolean; issues: Issue[]; soundWarnings: string[] }>> => {
+    const video = s.video;
+    const spec = withEnvelope(video, input) as VideoSpec;
+    const ref = spec?.format;
+    if (ref && (ref.id !== video.styleId || ref.version !== video.styleVersion)) {
+      throw new InputError(`This video uses style ${video.styleId} v${video.styleVersion}; the script says ${ref.id} v${ref.version}.`);
+    }
+    const result = validateSpec(spec, isSize(video.size) ? { size: video.size } : {});
+    const errors = result.issues.filter((i) => i.severity === "error");
+    // Structurally invalid specs are never stored; rule violations are stored as drafts when allowed.
+    const structural = errors.some((i) => i.code.startsWith("schema.") || i.code === "style.unknown");
+    if (structural || (errors.length > 0 && !opts.allowErrors)) return { result: { saved: false, issues: result.issues, soundWarnings: [] } };
+
+    const patch: VideoPatch = { spec: result.spec ?? spec, specUpdatedAt: new Date() };
+    const events: { type: string; data?: unknown }[] = [{ type: "script.saved", data: { errors: errors.length, warnings: result.issues.length - errors.length } }];
+    let soundWarnings: string[] = [];
+    let soundDecisions: string[] = [];
+    if (opts.sound) {
+      const applied = await applySound(ctx, s, opts.sound);
+      Object.assign(patch, applied.patch);
+      events.push(...applied.events);
+      soundWarnings = applied.warnings;
+      soundDecisions = applied.decisions;
+    }
+    if (opts.note || soundDecisions.length) {
+      await addNote(ctx, video.id, { ...opts.note, step: "script", decisions: [...soundDecisions, ...(opts.note?.decisions ?? [])] });
+    }
+    return { patch, events, result: { saved: true, issues: result.issues, soundWarnings } };
+  });
+  return { ...r.result, video: r.video, state: r.state, checks: r.checks };
 }
 
-export async function setVoice(ctx: Ctx, videoId: string, voice: { provider: string; voiceId: string; settings?: Record<string, string | number | boolean> } | null) {
-  const video = await getVideoOrThrow(ctx, videoId);
-  await ctx.repo.videos.update(video.id, { voice });
-  await ctx.repo.events.add(ctx.actor, "voice.changed", { voice }, video.id);
-  await refreshStageStatus(ctx, video.id);
+/**
+ * Store a sound recommendation: the voice becomes the video's voice (its clips
+ * go out of date if it changed), music and effects are kept as recommendations.
+ * Returns the one-line reasons as step-note decisions.
+ */
+async function applySound(ctx: Ctx, s: VideoState, rec: SoundRecommendation) {
+  const patch: VideoPatch = {};
+  const events: { type: string; data?: unknown }[] = [];
+  const warnings: string[] = [];
+  const decisions: string[] = [];
+  const prev = s.sound;
+  const next: VideoSound = {
+    voiceReason: prev?.voiceReason ?? null,
+    music: prev?.music ?? null,
+    effects: prev?.effects ?? [],
+    recommendedBy: { actorKind: ctx.actor.kind, userId: ctx.userId, at: new Date().toISOString() },
+    confirmedBy: null,
+  };
+  if (rec.voice !== undefined) {
+    let voice: Voice | null = null;
+    if (rec.voice === null) {
+      patch.voice = SILENT_VOICE;
+      next.voiceReason = null;
+      decisions.push("Voice: no narration.");
+    } else {
+      voice = { provider: rec.voice.provider, voiceId: rec.voice.voiceId };
+      warnings.push(...(await checkVoiceAvailable(ctx, voice)));
+      patch.voice = voice;
+      next.voiceReason = rec.voice.reason;
+      decisions.push(`Voice ${voiceKey(voice)}: ${rec.voice.reason}`);
+    }
+    if (voiceKey(s.voice) !== voiceKey(voice)) {
+      events.push({ type: "voice.changed", data: { from: s.voice, to: voice, clipsOutOfDate: s.lines.filter((l) => l.fresh).length } });
+    }
+  }
+  if (rec.music !== undefined) {
+    next.music = rec.music;
+    decisions.push(rec.music ? `Music ${describePick(rec.music)}: ${rec.music.reason}` : "Music: none.");
+  }
+  if (rec.effects !== undefined) {
+    next.effects = rec.effects;
+    for (const e of rec.effects) decisions.push(`Effect ${describePick(e)}: ${e.reason}`);
+  }
+  patch.sound = next;
+  events.push({ type: "sound.recommended", data: { voice: patch.voice ?? null, music: next.music, effects: next.effects.length } });
+  return { patch, events, warnings, decisions };
 }
 
-/** A note on the ticket; `stage` tags the stage it is about (the tab it was written on). */
-export async function addComment(ctx: Ctx, videoId: string, body: string, stage?: Stage | null) {
+const describePick = (p: { tags?: string[]; description?: string }) => [p.tags?.length ? `[${p.tags.join(", ")}]` : "", p.description ?? ""].filter(Boolean).join(" ") || "(untagged)";
+
+/** Refuse a voice no worker of the workspace has reported; warn when no worker has reported any. */
+async function checkVoiceAvailable(ctx: Ctx, voice: Voice): Promise<string[]> {
+  const voices = await workspaceVoices(ctx);
+  if (voices.length === 0) return ["No worker has reported its voices yet, so the voice could not be checked."];
+  const match = voices.find((v) => v.provider === voice.provider && v.id === voice.voiceId);
+  if (!match) {
+    throw new InputError(
+      `No worker of this workspace has the voice ${voiceKey(voice)}. Voices: ${voices.map((v) => `${v.provider}/${v.id}${v.online ? "" : " (offline)"}`).join(", ")}.`,
+    );
+  }
+  return match.online ? [] : [`The worker with ${voiceKey(voice)} is offline; voice clips wait until it is back.`];
+}
+
+/**
+ * The video's own voice: a voice, "none" for no narration, or null for the
+ * style's default. Changing it marks every clip out of date (nothing is deleted).
+ */
+export async function setVoice(ctx: Ctx, videoId: string, voice: { provider: string; voiceId: string; settings?: Record<string, string | number | boolean> } | "none" | null) {
+  return changeVideo(ctx, videoId, async (s) => {
+    const value = voice === "none" || voice?.provider === SILENT_VOICE.provider ? SILENT_VOICE : voice;
+    if (value && value.provider !== SILENT_VOICE.provider) await checkVoiceAvailable(ctx, value);
+    const outOfDate = s.lines.filter((l) => l.fresh).length;
+    return {
+      patch: { voice: value },
+      events: [{ type: "voice.changed", data: { from: s.voice, to: value, clipsOutOfDate: outOfDate } }],
+    };
+  });
+}
+
+/** Music and effects as recommendations (the Library and mixing come in later milestones). */
+export async function setSound(ctx: Ctx, videoId: string, rec: SoundRecommendation) {
+  return changeVideo(ctx, videoId, async (s) => {
+    const applied = await applySound(ctx, s, rec);
+    return { patch: applied.patch, events: applied.events, result: { warnings: applied.warnings, decisions: applied.decisions } };
+  });
+}
+
+/** A note on the video; `step` tags the step it is about (the tab it was written on). */
+export async function addComment(ctx: Ctx, videoId: string, body: string, step?: Step | null) {
   const video = await getVideoOrThrow(ctx, videoId);
   if (!body.trim()) throw new InputError("Comment is empty.");
-  const c = await ctx.repo.comments.add({ videoId: video.id, authorId: ctx.userId, body: body.trim(), viaClaude: ctx.actor.kind === "claude", stage: stage ?? null });
-  await ctx.repo.events.add(ctx.actor, "comment.added", { commentId: c.id, stage: stage ?? null }, video.id);
+  const c = await ctx.repo.comments.add({ videoId: video.id, authorId: ctx.userId, body: body.trim(), viaClaude: ctx.actor.kind === "claude", step: step ?? null });
+  await ctx.repo.events.add(ctx.actor, "comment.added", { commentId: c.id, step: step ?? null }, video.id);
   return c;
 }
 
-export async function updateFinal(ctx: Ctx, videoId: string, patch: { caption?: string | null; hashtags?: string | null; items?: Record<string, boolean> }) {
-  const video = await getVideoOrThrow(ctx, videoId);
-  const checklist = parseChecklist(video);
-  if (patch.items) checklist.items = { ...checklist.items, ...patch.items };
-  await ctx.repo.videos.update(video.id, {
-    caption: patch.caption !== undefined ? patch.caption : video.caption,
-    hashtags: patch.hashtags !== undefined ? patch.hashtags : video.hashtags,
-    checklist,
-  });
+/** Caption and hashtags shown with the final MP4. */
+export async function updateFinal(ctx: Ctx, videoId: string, patch: { caption?: string | null; hashtags?: string | null }) {
+  return changeVideo(ctx, videoId, (s) => ({
+    patch: {
+      caption: patch.caption !== undefined ? patch.caption : s.video.caption,
+      hashtags: patch.hashtags !== undefined ? patch.hashtags : s.video.hashtags,
+    },
+    events: [{ type: "final.updated", data: { fields: Object.keys(patch) } }],
+  }));
 }
 
 // ---------------------------------------------------------------------------
-// Stage checks live in ./checks (pure, unit-tested).
-
-export async function refreshStageStatus(ctx: Ctx, videoId: string) {
-  const video = await getVideoOrThrow(ctx, videoId);
-  const state = await loadVideoState(ctx, video);
-  const active = await ctx.repo.jobs.activeForVideo(video.id);
-  const recent = await ctx.repo.jobs.listForVideo(video.id, 1);
-  const lastFailed = recent[0]?.status === "failed";
-  const status = computeStageStatus(video.stage as Stage, state, active, lastFailed);
-  if (status !== video.stageStatus) {
-    await ctx.repo.videos.update(video.id, { stageStatus: status });
-    await ctx.repo.stages.upsert(video.id, video.stage, { status, error: status === "failed" ? recent[0]?.error ?? null : null });
-  }
-  return status;
-}
-
-// ---------------------------------------------------------------------------
-// Moving cards
+// Moving between steps
 
 export type MoveResult =
-  | { moved: true; video: VideoRow; queued: string[] }
-  | { moved: false; blockedAt: Stage; issues: Issue[] };
+  | { moved: true; video: VideoRow; queued: string[]; skipped: Step[] }
+  | {
+      moved: false;
+      blockedAt: Step;
+      issues: Issue[];
+      /** Blocked only because a stop waits for an owner or admin. */
+      waitingForApproval: boolean;
+      /** Approval is asked for at that stop (by this move or earlier). False when the video is not at the stop yet. */
+      approvalRequested: boolean;
+    };
 
-export async function moveVideo(ctx: Ctx, videoId: string, to: Stage, opts: { position?: number } = {}): Promise<MoveResult> {
+/**
+ * Move a video. Forward runs the exit check of every step it leaves; at a stop
+ * it also needs a valid approval (otherwise approval is requested and the video
+ * stays). Steps the video skips are passed over. Entering Voice, Preview or
+ * Render queues their jobs; a video whose final render passes its file checks
+ * moves on to Final by itself. Backward is always allowed and deletes nothing.
+ */
+export async function moveVideo(ctx: Ctx, videoId: string, to: Step, opts: { position?: number } = {}): Promise<MoveResult> {
   const video = await getVideoOrThrow(ctx, videoId);
-  const from = video.stage as Stage;
-  const fromIdx = stageIndex(from);
-  const toIdx = stageIndex(to);
-  if (toIdx < 0) throw new InputError(`Unknown stage "${to}". Stages: ${STAGES.join(", ")}.`);
-  // Final is where a person signs off; Claude can bring a card up to Video, not further.
-  if (ctx.actor.kind === "claude" && to === "final" && from !== "final") {
-    throw new InputError("Only a person moves a card into Final, after reviewing the render. Leave it in Video for review.");
-  }
+  const state = await loadVideoState(ctx, video);
+  const from = state.step;
+  const fromIdx = stepIndex(from);
+  if (stepIndex(to) < 0) throw new InputError(`Unknown step "${to}". Steps: ${STEPS.join(", ")}.`);
 
-  if (toIdx > fromIdx) {
-    const state = await loadVideoState(ctx, video);
-    for (let i = fromIdx; i < toIdx; i++) {
-      const check = checkStageExit(STAGES[i]!, state);
+  let target = to;
+  const passed: Step[] = [];
+  if (stepIndex(to) > fromIdx) {
+    for (let i = fromIdx; i < stepIndex(to); i++) {
+      const step = STEPS[i]!;
+      const check = checkStepExit(step, state);
       if (!check.ok) {
-        await ctx.repo.events.add(ctx.actor, "video.move_blocked", { from, to, at: check.stage, issues: check.issues.length }, video.id);
-        return { moved: false, blockedAt: check.stage, issues: check.issues };
+        await ctx.repo.events.add(ctx.actor, "video.move_blocked", { from, to, at: step, issues: check.issues.length }, video.id);
+        return { moved: false, blockedAt: step, issues: check.issues, waitingForApproval: false, approvalRequested: false };
       }
+      if (isStop(step) && !isApproved(step, state)) {
+        // Moving on asks for approval when nobody has yet; an earlier request (and its note) or a decision stays.
+        const atStop = step === from;
+        if (atStop && !state.approvals[step].requestedAt) await recordApprovalRequest(ctx, video.id, step, null);
+        await ctx.repo.events.add(ctx.actor, "video.move_blocked", { from, to, at: step, waitingForApproval: true }, video.id);
+        const where = atStop ? "" : ` Move the video to ${STEP_LABELS[step]} first; it waits there.`;
+        return {
+          moved: false,
+          blockedAt: step,
+          waitingForApproval: true,
+          approvalRequested: atStop,
+          issues: [{ severity: "error", code: "stop.approval", message: `${STEP_LABELS[step]} is a stop: an owner or admin approves it in the web app before the video moves on.${where}` }],
+        };
+      }
+      if (i > fromIdx && isSkipped(step, state)) passed.push(step);
+    }
+    // Land on a step the video needs.
+    while (isSkipped(target, state)) {
+      const n = nextStep(target, state);
+      if (!n) break;
+      passed.push(target);
+      target = n;
     }
   }
 
+  const forward = stepIndex(target) > fromIdx;
   const now = new Date();
-  if (from !== to) {
-    await ctx.repo.stages.upsert(video.id, from, { finishedAt: now, status: toIdx > fromIdx ? "done" : video.stageStatus });
-    await ctx.repo.stages.upsert(video.id, to, { startedAt: now, finishedAt: null });
-  }
-  const updated = await ctx.repo.videos.update(video.id, {
-    stage: to,
-    position: opts.position ?? video.position,
-    stageEnteredAt: from !== to ? now : video.stageEnteredAt,
+  const moved = await changeVideo(ctx, video.id, async (s) => {
+    if (from === target) return { patch: opts.position !== undefined ? { position: opts.position } : {} };
+    await ctx.repo.steps.upsert(video.id, from, { finishedAt: now, ...(forward ? { status: isSkipped(from, s) ? "skipped" : "done" } : {}) });
+    for (const p of passed) await ctx.repo.steps.upsert(video.id, p, { status: "skipped", startedAt: now, finishedAt: now });
+    await ctx.repo.steps.upsert(video.id, target, { startedAt: now, finishedAt: target === "final" ? now : null });
+    const patch: VideoPatch = { step: target, position: opts.position ?? video.position, stepEnteredAt: now };
+    if (target === "final") {
+      patch.finishedAt = now;
+      patch.finalAssetId = s.latestFinal?.id ?? video.finalAssetId;
+    } else if (from === "final") patch.finishedAt = null;
+    return { patch, events: [{ type: "video.moved", data: { from, to: target, skipped: passed } }] };
   });
-  if (from !== to) await ctx.repo.events.add(ctx.actor, "video.moved", { from, to }, video.id);
 
-  // Entering Audio or Video starts the work on the PC.
+  // Entering Voice, Preview or Render starts the work on a worker.
   const queued: string[] = [];
-  if (from !== to && toIdx > fromIdx) {
-    const state = await loadVideoState(ctx, updated!);
-    if (to === "audio" && !state.silent && !state.audioComplete) {
-      const r = await queueJob(ctx, video.id, "tts", {});
+  if (forward) {
+    const s = moved.state;
+    const q = async (type: "tts" | "stills" | "render", params: { quality?: "draft" | "final" } = {}) => {
+      const r = await queueJob(ctx, video.id, type, params);
       if (r.job) queued.push(r.job.id);
+    };
+    if (target === "voice" && !s.audioComplete) await q("tts");
+    if (target === "preview") {
+      if (!s.stillsFresh) await q("stills");
+      if (!s.draftFresh) await q("render", { quality: "draft" });
     }
-    if (to === "video" && !state.finalFresh) {
-      const s = await queueJob(ctx, video.id, "stills", {});
-      if (s.job) queued.push(s.job.id);
-      const r = await queueJob(ctx, video.id, "render", { quality: "final" });
-      if (r.job) queued.push(r.job.id);
-    }
+    if (target === "render" && !s.finalFresh) await q("render", { quality: "final" });
   }
-  await refreshStageStatus(ctx, video.id);
-  return { moved: true, video: (await ctx.repo.videos.get(video.id))!, queued };
+  const after = await reachFinalIfRendered(ctx, video.id);
+  return { moved: true, video: after ?? (await getVideoOrThrow(ctx, video.id)), queued, skipped: passed };
 }
 
-/** Reorder inside a column without a stage change. */
+/** Final is reached by itself: a video in Render whose final render passes its file checks moves on. */
+export async function reachFinalIfRendered(ctx: Ctx, videoId: string): Promise<VideoRow | null> {
+  const video = await getVideoOrThrow(ctx, videoId);
+  if (video.step !== "render") return null;
+  const state = await loadVideoState(ctx, video);
+  if (state.jobs.active.length || renderFileChecks(state).some((i) => i.severity === "error")) return null;
+  const r = await moveVideo({ ...ctx, actor: { kind: "system", userId: ctx.userId } }, video.id, "final");
+  return r.moved ? r.video : null;
+}
+
+/** Reorder inside a column without a step change. */
 export async function reorderVideo(ctx: Ctx, videoId: string, position: number) {
-  await ctx.repo.videos.update(videoId, { position });
-}
-
-export async function markReviewed(ctx: Ctx, videoId: string, what: "audio" | "video") {
-  const video = await getVideoOrThrow(ctx, videoId);
-  const state = await loadVideoState(ctx, video);
-  const checklist: Checklist = { ...state.checklist, reviews: { ...state.checklist.reviews } };
-  if (what === "audio") {
-    if (!state.audioComplete) throw new InputError("Some lines have no up-to-date clip yet.");
-    checklist.reviews!.audio = state.audioHash;
-  } else {
-    if (!state.finalFresh || !state.latestFinal) throw new InputError("There is no up-to-date final render to review.");
-    checklist.reviews!.video = state.latestFinal.id;
-  }
-  await ctx.repo.videos.update(video.id, { checklist });
-  await ctx.repo.events.add(ctx.actor, `${what}.reviewed`, {}, video.id);
-  await refreshStageStatus(ctx, video.id);
-}
-
-export async function approveVideo(ctx: Ctx, videoId: string) {
-  const video = await getVideoOrThrow(ctx, videoId);
-  if (video.stage !== "final") throw new InputError("Move the card to Final first.");
-  const state = await loadVideoState(ctx, video);
-  const check = checkStageExit("final", state);
-  if (!check.ok) return { approved: false as const, issues: check.issues };
-  await ctx.repo.videos.update(video.id, {
-    approvedAt: new Date(),
-    approvedBy: ctx.userId,
-    finalAssetId: state.latestFinal!.id,
-    stageStatus: "done",
-  });
-  await ctx.repo.stages.upsert(video.id, "final", { status: "done", finishedAt: new Date() });
-  await ctx.repo.events.add(ctx.actor, "video.approved", {}, video.id);
-  return { approved: true as const, issues: [] };
+  await changeVideo(ctx, videoId, () => ({ patch: { position } }));
 }
 
 export async function archiveVideo(ctx: Ctx, videoId: string) {
-  const video = await getVideoOrThrow(ctx, videoId);
-  await ctx.repo.videos.update(video.id, { archivedAt: new Date() });
-  await ctx.repo.events.add(ctx.actor, "video.archived", {}, video.id);
+  await changeVideo(ctx, videoId, () => ({ patch: { archivedAt: new Date() }, events: [{ type: "video.archived" }] }));
 }
 
-/** All stage checks at once, for the video page and MCP. */
-export async function stageChecks(ctx: Ctx, video: VideoRow) {
+/** Every step's check at once, for the video page and MCP. */
+export async function stepChecks(ctx: Ctx, video: VideoRow) {
   const state = await loadVideoState(ctx, video);
-  return { state, checks: STAGES.map((st) => checkStageExit(st, state)) };
+  return { state, checks: STEPS.map((st) => checkStepExit(st, state)) };
 }
 
-export { STAGE_LABELS };
+export { STEP_LABELS, getStyle, parseSound };

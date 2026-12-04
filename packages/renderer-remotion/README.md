@@ -8,7 +8,7 @@ Remotion compositions for every format, and the adapter that implements the `Ren
 import { createRemotionRenderer } from "@studio/renderer-remotion";
 
 const renderer = createRemotionRenderer({ concurrency?, chromiumLibPath?, gl?, browserExecutable?, crf?: { final?: 18, draft?: 28 }, logLevel?, onBundleProgress? });
-renderer.formats();                                  // [{ id: "news", versions: [1] }, ...]
+renderer.styles();                                   // [{ id: "news", versions: [1] }, ...] (style ids and versions it draws)
 renderer.check(spec);                                // layout warnings (display text too small), unsupported format
 await renderer.stills({ spec, assets, audio, outDir, quality, signal? }, frames?);  // PNGs; default frames: middle of each scene's first line
 await renderer.render({ spec, assets, audio, outDir, quality, signal? }, (p) => ...); // H.264 yuv420p MP4

@@ -2,7 +2,7 @@
 
 A web app that holds every video's state and context, from idea to final MP4, on a kanban board. The app runs on Cloudflare. Claude (claude.ai, Claude Code or any MCP client) does the thinking: it takes each video through its steps with the studio's MCP tools. A worker on any machine makes the voice and renders. Every video is made in a **style**, so videos in one style look like the same channel. What the product is and why lives in `docs/PRODUCT.md`, the words in `docs/GLOSSARY.md`, the decisions in `docs/adr/`. This file is the technical plan.
 
-Status: steps 1 to 5 of the old build order are done on this branch (section 13); nothing is deployed yet (see DEPLOY.md). Revision 2, 2026-11-27: moved from Supabase to Cloudflare, Better Auth, an MCP server, workspaces and many formats. Revision 3, 2026-11-28: Kokoro is the default voice (Chatterbox was archived); files are served through signed links on the app instead of R2 presigned URLs, so no R2 API token is needed. Revision 4, 2026-12-04: product redefined in docs/PRODUCT.md: styles replace formats, eight steps with two stops, step notes, per-video assets, worker on any machine. The old formats (news, versus, listicle, explainer3d) and the seven old stages are still in the code until milestone 5; sections marked *planned* describe what is not built yet.
+Status: steps 1 to 5 of the old build order are done on this branch (section 13); nothing is deployed yet (see DEPLOY.md). Revision 2, 2026-11-27: moved from Supabase to Cloudflare, Better Auth, an MCP server, workspaces and many formats. Revision 3, 2026-11-28: Kokoro is the default voice (Chatterbox was archived); files are served through signed links on the app instead of R2 presigned URLs, so no R2 API token is needed. Revision 4, 2026-12-04: product redefined in docs/PRODUCT.md: styles replace formats, eight steps with two stops, step notes, per-video assets, worker on any machine. The old formats (news, versus, listicle, explainer3d) are still in the code until milestone 5; sections marked *planned* describe what is not built yet. Milestone 1, server side (2026-12-04): styles, sizes, the eight steps with the two stops, approvals, step notes, the per-video voice and the sound recommendation are built, with their MCP tools; the dashboard for them (Styles page, step tabs, approve button) and the deploy are next.
 
 ## 1. What you get
 
@@ -91,27 +91,29 @@ videos/                     One-off video projects the first styles are built fr
 
 ## 5. The pipeline
 
-*Planned (milestone 1); the code still has the seven old stages.* A card's column is its current step. Each step also has a status: `todo`, `queued`, `running`, `needs_review`, `done`, `failed`, `skipped`.
+*Built (milestone 1, server side).* A card's column is its current step. Each step also has a status: `todo`, `queued`, `running`, `needs_review` (at a stop: waiting for approval), `done`, `failed`, `skipped`. The rules live in `apps/web/src/server/core/steps.ts` (pure: checks, skips, status) and every change to a video goes through `changeVideo` in `core/change.ts`, which saves the derived status; an invariant test checks that the stored status always equals the one computed from fresh state.
 
 | # | Step | Done by | Produces | Check before the video moves on |
 |---|---|---|---|---|
-| 1 | Idea | You or Claude | Topic, angle, style, size, language (English only for now) | Title, style, size and language set; the style is switched on for the workspace (or the video is one of a draft style's pilots) |
+| 1 | Idea | You or Claude | Topic, angle, style, size, language (English only for now) | Title, style, size and language set; the style draws the size; the style is switched on for the workspace (or the video is one of a draft style's pilots) |
 | 2 | Research | Claude, with its own web search | Facts, each with a source, fact-checked | Every fact has a source; brief marked fact-checked |
-| 3 | Script | Claude | Narration lines and a scene plan built from the style's blocks, camera paths from its camera moves; a recommended voice, music and effects, each with a one-line reason in the step note | Valid for the style version; subtitle rules pass (at most 2 lines of about 32 characters, one highlighted word, no emoji); length in the style's range for the size; no block flagged as missing; voice (if narrated), music and effects chosen. **Stop: an owner or admin approves, confirming or changing voice, music and effects** |
+| 3 | Script | Claude | Narration lines and a scene plan built from the style's blocks, camera paths from its camera moves; a recommended voice, music and effects, each with a one-line reason in the step note | Valid for the style version and the size (the frame matches the size); subtitle rules pass (at most 2 lines of about 32 characters, one highlighted word, no emoji); length in the style's range for the size; no block flagged as missing. No music recommended is a warning, not an error (the style's tags are the fallback). **Stop: an owner or admin approves, confirming or changing voice, music and effects** |
 | 4 | Assets | Claude, or you by upload | The SVGs, models, parts-kit objects, images and data tables the scenes need | Every asset the script uses is stored and passed upload checks; images have licence and author, and the credit line is generated. Skipped when the script uses none |
 | 5 | Voice | Worker | One clip per line, with word timings | Every line has an up-to-date clip that passed the transcription check. Skipped when the style has no narration |
-| 6 | Preview | Worker, then Claude looks | Key stills and a low-resolution draft | Stills and draft up to date; the style's checks pass. **Stop: an owner or admin approves** |
-| 7 | Render | Worker | The final MP4, with music and effects mixed in | File checks pass (size, frame rate, length, audio present) |
+| 6 | Preview | Worker, then Claude looks | Key stills and a low-resolution draft | Stills and draft up to date; the script has no errors. **Stop: an owner or admin approves**; the final render can be queued only after this approval |
+| 7 | Render | Worker | The final MP4 (music and effects mixed in from milestone 3) | File checks pass: up to date, frame size of the video's size, the script's frame rate, length in the style's range for the size (±1.5 s), audio present when narrated |
 | 8 | Final | Automatic | MP4, caption, hashtags, thumbnail, ready to download | None: the video arrives here when Render's file checks pass |
 
 Rules that keep it from getting messy:
 
-- **Moving a video forward** runs the check of the step it leaves. A failed check keeps it where it is and lists what is missing. The same check runs whether you drag the card or Claude moves it. At a stop the video also waits in `needs_review` until a person approves it with the button in the web app; MCP can request approval and read the result, never approve. Elsewhere it moves on as soon as the check passes.
-- **Entering Voice, Preview or Render queues the job.** Nothing else starts work on a worker.
+- **Moving a video forward** runs the check of the step it leaves. A failed check keeps it where it is and lists what is missing. The same check runs whether you drag the card or Claude moves it. At a stop the video also waits in `needs_review` until a person approves it with the button in the web app; MCP can request approval and read the result, never approve. Elsewhere it moves on as soon as the check passes. Approving moves the video on to the next step it needs. A move that stops only for approval asks for it when nobody has yet.
+- **Approvals** are rows on `video_steps` (requested by, note; decision `approved` or `changes_requested`, by whom, note) with the hash of what was approved: at Script the script and the voice, music and effects; at Preview everything the draft was made from. An approval holds only while the video still matches that hash, so an upstream edit makes the video wait at the stop again; nothing is deleted. `approveStop` (core/approvals.ts) checks that the actor is a person (actor kind `user`) who is an owner or admin; only the web server action calls it. "Changes requested" puts the step back to `todo` until approval is asked again.
+- **Skips.** Assets is skipped when the script uses no assets, Voice when the video has no narration (the style has none, or the video's voice is set to none). A forward move passes over skipped steps and records them as `skipped`.
+- **Entering Voice, Preview or Render queues the job** (clips; stills and a draft; the final render). Claude can still queue stills and drafts at any step to look at the frames (`queue_job`). **Final is reached by itself** when the final render passes Render's file checks.
 - **Back at any time.** Anyone can send a video back to an earlier step.
 - **Editing something upstream never deletes anything.** Every generated file records a hash of the input it was made from. Change one script line and only that line's clip, the stills and the renders show as out of date. Change the voice and all the video's clips do. Files are removed only by cleanup after a newer one replaces them (section 11).
 - **Silent preview early.** Before voice exists, line timing falls back to reading pace, so stills can be made at the Script step.
-- **Step notes.** Every step saves its output and a step note: sources used, decisions taken, what was deliberately left out and why, who did it with which model, and notes for the next step. Whoever does the next step (another Claude session, a later automatic runner) reads them first. Notes are kept, never overwritten; `get_video` returns the latest per step.
+- **Step notes.** Every step saves its output and a step note: a summary, sources used, decisions taken, what was deliberately left out and why, who did it (person, "via Claude", client, model), and notes for the next step. Whoever does the next step (another Claude session, a later automatic runner) reads them first. Notes are kept, never overwritten (`step_notes`, core/notes.ts); `get_video` returns the latest per step, `list_step_notes` all of them. `save_research` and `save_script` take the note with the output.
 - **The studio stops at Final.** Posting to YouTube, Instagram or TikTok is out of scope.
 
 ## 6. MCP server
@@ -123,25 +125,28 @@ The app serves MCP at `https://<your-domain>/mcp` (Streamable HTTP; the `workers
 - Claude Code: `claude mcp add --transport http shorts-studio https://<your-domain>/mcp`, then `/mcp` to sign in. Adding it with `--scope project` puts it in `.mcp.json` for the repo.
 - claude.ai: Customize, Connectors, Add custom connector, paste the URL, keep "Use Claude's published identity". Free claude.ai accounts get one custom connector.
 
-**Tools** (*planned* ones are marked; the code still has `list_formats`, `get_format` and `add_image`)
+**Tools** (*planned* ones are marked)
 
 | Tool | What it does |
 |---|---|
-| `list_videos`, `get_video` | Read videos: step, style and version, size, brief, script, assets, check results, job status, latest step note per step |
-| `create_video` | New video in Idea, with style and size |
-| `list_styles`, `get_style` | *Planned.* The styles, and for one style: guide, palette, sizes and length ranges, blocks with their fields, camera moves, parts kit, default voice, default music and effect tags, sound recipe, asset rules, example assets, its slice of this workspace's Library. This is how Claude learns to make a video in any style |
-| `save_research` | Brief and sources into the video |
-| `list_voices`, `list_sounds` | *Planned.* The voices installed on this workspace's workers; the Library's music and effects, filtered by kind, mood and tempo |
-| `validate_script`, `save_script` | Check a script without saving; save it. Both return the list of problems (invalid field, subtitle too long, length out of range, block the style lacks) so Claude fixes them in the same turn. *Planned:* `save_script` also takes the sound choice: voice, music (a Library track, or one made for this video) and effects |
+| `list_videos`, `get_video` | Read videos: step, style and version, size, language, brief, script, sound with reasons, assets, check results per step, approvals at the stops, job status, latest step note per step |
+| `create_video` | New video in Idea, with style, size and language |
+| `list_styles`, `get_style` | The styles, and for one style: guide, sizes and length ranges, blocks with their fields, camera moves, default voice, default music and effect tags, the JSON Schema and an example. *Planned:* palette, parts kit, sound recipe, asset rules, example assets, its slice of this workspace's Library. This is how Claude learns to make a video in any style |
+| `save_research` | Brief and sources into the video, with the Research step note |
+| `list_voices` | The voices installed on this workspace's workers (from their heartbeats) |
+| `list_sounds` | *Planned.* The Library's music and effects, filtered by kind, mood and tempo |
+| `validate_script`, `save_script` | Check a script without saving; save it. Both return the list of problems (invalid field, subtitle too long, frame not the video's size, length out of range, block the style lacks) so Claude fixes them in the same turn. `save_script` also takes the sound recommendation (a voice from `list_voices` or none, music and effects as tags or a description, each with a one-line reason, which go into the Script step note) and the step note. *Planned:* music as a Library track or one made for this video |
 | `upload_asset` | *Planned.* Store an asset: an SVG (scripts, event handlers, external links and embedded pages removed), a glTF/GLB model, a parts-kit object (JSON checked against the style's parts), an image with licence and author, a data table, an audio file, or a sound recipe (JSON checked against the recipe schema). Never code: anything else is refused. Returns restyling warnings. `request_upload` gives an upload link for a large or local file. Replaces `add_image` |
 | `preview_asset` | *Planned.* Queues a still of one asset alone in the video's style, restyled, and returns it when the worker has made it, so Claude can fix what looks wrong |
 | `promote_asset` | *Planned.* Copy a good asset into the workspace Library's Assets tab, tagged with its style, so later videos reuse it |
-| `save_step_note`, `list_step_notes` | *Planned.* Save the note for a step; read every note of a video in full |
+| `save_step_note`, `list_step_notes` | Save the note for a step; read every note of a video in full |
 | `move_video` | Move a video; returns what is missing if the check fails, or that it waits at a stop |
-| `request_approval` | *Planned.* Ask for approval at a stop. The result (approved or not, by whom, and any change to voice, music or effects) is read with `get_video`. There is no tool that approves |
+| `request_approval` | Ask for approval at the stop the video is at (its check must pass). The result (approved or changes requested, by whom, with a note, and any change to voice, music or effects) is read with `get_video`. There is no tool that approves |
 | `queue_job`, `get_job` | Ask for stills, voice or a render; follow progress |
 | `get_stills` | Returns the still images, so Claude can look at the frames and catch clipped text, empty areas or a wrong asset before a full render |
 | `add_comment`, `list_comments` | Note on the video (optionally tagged with a step); read every note in full |
+| `add_image`, `request_upload` | Today's way to add an image asset (from a URL with licence and author, or a signed upload link); `upload_asset` replaces them |
+| `get_preview_props` | The props to play a video locally in Remotion Studio (`npm run studio`) |
 
 Every change made through MCP is written to the activity log with the person and "via Claude", and passes the same permission and check code as the web UI.
 
@@ -149,7 +154,9 @@ A typical session: "Make a Pixel Machine short about how RSA works." Claude read
 
 ## 7. Styles
 
-*Planned (milestones 1 to 4).* A style is the reusable visual and audio language of a video, defined once as code and used by many videos (ADR-0001). It replaces the old formats.
+*Milestone 1 built the registry and the four legacy styles; Pixel Machine and Paper come in milestones 2 and 4.* A style is the reusable visual and audio language of a video, defined once as code and used by many videos (ADR-0001). It replaces the old formats.
+
+**Built so far.** `packages/formats` is the style registry (`listStyles`, `getStyle`, `styleSize`, `validateSpec(spec, { size })`, `styleJsonSchema`). Each style has id, version, name, status (draft or published), a `legacy` flag, sizes with length ranges, the style guide, camera moves, default sound (narrator voice and speed or none, music and effect tags) and an example; its blocks and their fields are read from its JSON Schema, so they cannot drift from validation. The four old formats are styles with `legacy: true`, published, drawing only 9:16 (what their renderer lays out); explainer3d offers the camera moves orbit, push and tilt (its card scenes' `move`). A spec still names its style in `spec.format` (`{ id, version }`): the envelope key was kept so stored specs and the renderer did not change; new styles may move to a `style` key. Videos store `style_id`, `style_version`, `size`, `language` and `pilot`; a video made in a draft style is a pilot, and only owners and admins make them. Palette, parts kit, checks per style beyond the format checks, and the Library slice are not built yet.
 
 **What a style contains**
 
@@ -193,7 +200,7 @@ A typical session: "Make a Pixel Machine short about how RSA works." Claude read
 - Each video stores the style id and version it was made with and always renders with that version.
 - Adding a block, camera move or part is a compatible change: old videos render the same.
 - A change of look (palette, rendering treatment, fonts, motion) is a new version. Old videos move to it only when someone upgrades them.
-- Each worker reports in its heartbeat which styles and versions, renderers and voice providers it has. Jobs are always queued; the app hands a job only to a worker whose last report says it can run it, and warns when queueing if no online worker can. Old versions stay in the code until no video uses them.
+- Each worker reports in its heartbeat its protocol version, which styles and versions each renderer draws (`renderers[].styles`), and its voices. Jobs are always queued; the app hands a job only to a worker on the same `PROTOCOL_VERSION` whose last report says it can run it, and warns when queueing if no online worker can. Old versions stay in the code until no video uses them.
 
 **Restyling at render** (ADR-0002)
 
@@ -221,7 +228,7 @@ The pipeline knows a video spec and this interface, nothing else:
 interface Renderer {
   id: string;                               // "remotion"
   version: string;
-  styles(): { id: string; versions: number[] }[];   // formats() in today's code
+  styles(): { id: string; versions: number[] }[];   // style ids and versions it draws
   check(spec: VideoSpec): Issue[];          // layout problems specific to this renderer
   stills(input: RenderInput, frames: number[]): Promise<string[]>;
   render(input: RenderInput, onProgress: (p: number) => void): Promise<RenderOutput>;
@@ -245,19 +252,19 @@ A second renderer is a new package that implements the interface. Voice works th
 
 - **One clip per script line.** The subtitle shows for exactly as long as its clip. Changing one line regenerates one clip.
 - **Word timings.** *Planned.* Each clip carries `{word, startMs, endMs}` for every word, so a block can land a visual on a spoken word and the highlighted subtitle word can light up as it is said. Timings travel in the `tts` job result, which is defined in `packages/contracts`: a protocol change, so bump `PROTOCOL_VERSION` and update app and worker together.
-- **Voice per video.** The style gives a default. At Script, Claude recommends one from the voices installed on the workers; the owner confirms or changes it at the stop. A single video may change its voice; there is no workspace house voice. Changing it marks the video's clips out of date. A style without narration skips Voice.
+- **Voice per video.** *Built.* The style gives a default (`sound.narration`). At Script, Claude recommends one from the voices the workers report (`list_voices`; `save_script` refuses a voice no worker has, and warns when no worker has reported any); it becomes the video's voice (`videos.voice`), and the owner confirms or changes it at the stop. A single video may change its voice, or choose none; there is no workspace house voice (the old workspace default was copied onto its videos by the migration and dropped). Changing it marks the video's clips out of date. A video without narration skips Voice. On the development machine the worker only has the `fake` provider, so a video there needs its voice set to one of the `fake` voices.
 - **English only,** recorded on each video so other languages can come later.
 - **Voice model.** Kokoro-82M (Apache-2.0) is the default. It runs on CPU too: on the development machine it is installed at `~/.local/share/kokoro-tts` with a `say` CLI (about real time at 2 threads) that writes trimmed per-line WAVs and `timings.json` from Kokoro's own token timestamps, snapped to the silences. The worker there still uses the `fake` provider; wiring Kokoro in is still to do. Chatterbox stays optional for cloned voices, but it is archived, has no RTX 50-series torch build, and watermarks every clip. Check each model card's licence before commercial use. The model runs in `apps/tts-server` or the `say` CLI; the Node worker calls it.
 - **Transcription check.** After a clip is made, a speech-to-text model on the worker machine transcribes it and the result is compared with the line. On CPU this is faster-whisper `base.en`, already in the Kokoro setup. A clip with a dropped or garbled word is regenerated automatically and flagged if it fails twice.
 - **Lengths and loudness.** The worker measures each clip, stores the length, and normalises loudness once so every video comes out at the same level. Remotion's `calculateMetadata` sets the video length from the clip lengths.
-- **Music and effects.** At Script, Claude picks them from the Library's Sounds (starting from the style's default tags), or makes new music for the video when that serves it better: an audio file it made, or a sound recipe as JSON data, never code. Each choice gets a one-line reason in the step note. They are mixed in at Render; if nothing was chosen, the worker generates sound from the style's recipe.
+- **Music and effects.** At Script, Claude picks them from the Library's Sounds (starting from the style's default tags), or makes new music for the video when that serves it better: an audio file it made, or a sound recipe as JSON data, never code. Each choice gets a one-line reason in the step note. They are mixed in at Render; if nothing was chosen, the worker generates sound from the style's recipe. *Built so far:* the recommendation (tags or a description, and the reason) is stored on `videos.sound` and its reasons in the Script step note; the Library, recipes and mixing come in milestone 3.
 
 ## 10. Worker
 
 A Node program that runs on any machine (later a service that starts at login). Today that is the development machine: no GPU (Intel integrated graphics, 4 cores, 7 GB), so 3D renders through software WebGL (`CHROMIUM_GL=swangle`), and it runs one heavy job at a time (Remotion concurrency 1, niced) because it overheats. A GPU PC or a cloud machine can be added later without design changes.
 
 1. It signs in to the app with an API key created in Settings. The key is tied to the workspaces the worker may serve and can be revoked.
-2. It sends a heartbeat every 20 seconds, with its capabilities (styles and versions, renderers, installed voices; `list_voices` reads them). The overview shows "Worker online" from that.
+2. It sends a heartbeat every 20 seconds, with its capabilities (protocol version, renderers and the styles and versions each draws, installed voices; `list_voices` reads them). The overview shows "Worker online" from that. `PROTOCOL_VERSION` is 2 since milestone 1 (eight steps; `styles` instead of `formats`); a worker on another version gets no jobs.
 3. It asks the app for the next job every 5 seconds. The app claims the job in one atomic statement, so a job is never handed out twice.
 4. It downloads inputs through signed links into a local cache, runs the job, uploads the result through a signed link, and posts progress as it goes.
 5. A running job with no heartbeat for two minutes goes back to the queue. A machine that shuts down mid-render loses only that attempt.
@@ -273,27 +280,26 @@ Ours, each with a workspace id:
 
 | Table | Holds |
 |---|---|
-| `videos` | The video: title, format and version, stage, position in column, assignee, the video spec (JSON), thumbnail |
-| `video_stages` | Per video and stage: status, started, finished, notes, error |
+| `videos` | The video: title, style id and version, size (9:16, 16:9, 1:1), language (`en`), pilot flag, step and its derived status, position in column, assignee, the video spec (JSON), its own voice (null: the style's default), the sound recommendation, thumbnail, caption and hashtags, when it reached Final |
+| `video_steps` | Per video and step: status (incl. `skipped`), started, finished, error; at stops the approval request (by, when, note) and decision (approved or changes requested, by, when, note, hash of what was approved) |
+| `step_notes` | Append-only: video, step, author, actor kind, client and model, summary, sources used, decisions, what was left out and why, notes for the next step, time |
 | `sources` | Research facts and their source links |
 | `assets` | Every file: kind (image, audio, still, render, file), R2 key, size, length, input hash; for images licence, author, source link, label |
 | `jobs` | Type, payload, status, progress, attempts, worker, heartbeat, error, result |
 | `workers` | Name, last seen, capabilities from the heartbeat, workspaces it serves |
 | `events` | Activity log: who or what did what to which video |
-| `comments` | Notes on a video |
-| `workspace_settings` | Formats switched on, default voice, default renderer |
+| `comments` | Notes on a video, optionally tagged with a step |
+| `workspace_settings` | Styles switched on, default renderer |
 
-*Planned, not built* (milestones 1 to 3):
+Migration `0002_styles_steps` (milestone 1) renamed the format and stage columns, mapped the old stages (images → assets, audio → voice, video → preview, which now needs the Preview approval), turned the old final approval into `finished_at`, dropped the review checklist and the workspace default voice, and added `step_notes`. It is written by hand (renames keep the data); its snapshot is what drizzle-kit generates for the schema.
+
+*Planned, not built* (milestones 2 and 3):
 
 | Change | Holds |
 |---|---|
-| `videos` | Style id and style version instead of format; size (9:16, 16:9, 1:1); language (`en`); voice, music and effects chosen; pilot flag; the eight steps instead of the seven stages |
-| `video_stages` → per step | Adds `skipped`; at stops, approval requested, and who approved and when |
-| `step_notes` (new) | Video, step, author, client and model, sources used, decisions, what was left out and why, notes for the next step, time. Append-only |
 | `assets` | New kinds: `svg`, `model`, `parts`, `data`, uploaded audio file, `sound_recipe`; restyling warnings. The kind list is in `packages/contracts`, so this is a protocol bump |
 | `library_sounds` (new) | Per workspace: kind (music, effect), mood tags, tempo (music), length, stored file, optional licence and source, who uploaded it |
 | `library_assets` (new) | Per workspace: name, style tag, the stored file, the video it was promoted from, who promoted it |
-| `workspace_settings` | Styles switched on instead of formats; no default voice |
 
 R2: one private bucket, keys start with `ws/<workspace>/videos/<video>/`; the Library under `ws/<workspace>/library/`. After each finished job, cleanup keeps the newest stills, the newest draft, the current and approved finals and each line's current clip; files these replaced are deleted. Uploaded assets and Library items are never deleted automatically. Every upload is checked against `ALLOWED_TYPES` in `server/core/media.ts`, and the blob route sends a sandboxing CSP; new asset kinds keep both.
 
@@ -324,10 +330,9 @@ Each milestone ends in something you can use.
 **Next:**
 
 1. **Style system and deploy.**
-   - "Format" becomes "style" everywhere users see it.
-   - The Styles page, style, size and language on videos, the eight steps with the two stops (approval in the web app only, `request_approval` for Claude), step notes, `get_style`.
-   - Per-video voice choice, and Claude's voice and music recommendation in the Script step note.
-   - The step list and word timings change `packages/contracts`: one `PROTOCOL_VERSION` bump.
+   - *Built (server, data, contracts, worker, MCP):* the style registry with the four legacy styles; style, size and language on videos with the size check; the eight steps with the two stops (approval in the web app only, `request_approval` for Claude), skips, Final reached by itself; step notes; `list_styles`, `get_style`, `list_voices`; the per-video voice and Claude's voice, music and effects recommendation with reasons in the Script step note; `PROTOCOL_VERSION` 2 (steps, `styles` in capabilities).
+   - *Next:* the dashboard: "Format" becomes "style" everywhere users see it, the Styles page, the board's eight columns, the step tabs with step notes, the approve and request-changes controls at the stops, the voice picker. The core functions and server actions for all of it exist (`core/styles.ts`, `core/approvals.ts`, `core/notes.ts`, `actions/video.ts`).
+   - *Deferred:* word timings (another protocol change, with the Kokoro wiring).
    - When the dashboard work is done, deploy to the `workers.dev` address and bring `DEPLOY.md` up to date. The items in section 15 marked "check at deploy" are settled here.
 
    *You can browse styles and drive a video's steps from claude.ai.*

@@ -14,7 +14,7 @@
 import React, { useMemo } from "react";
 import { AbsoluteFill, staticFile, type CalculateMetadataFunction } from "remotion";
 import { z } from "zod";
-import { getFormat } from "@studio/formats";
+import { getStyle } from "@studio/formats";
 import type { VideoSpec } from "@studio/video-spec";
 import { shortMetadata } from "../remotion/compositions";
 import type { ShortProps } from "../remotion/props";
@@ -63,7 +63,7 @@ const Problems: React.FC<{ problems: Problem[] }> = ({ problems }) => (
  * `formatId` v`version`. Throws for a format these compositions do not know.
  */
 export function sessionComposition(formatId: string, version: number, media: SessionMedia) {
-  const format = getFormat(formatId, version);
+  const format = getStyle(formatId, version);
   if (!format) throw new Error(`Unknown format ${formatId} v${version}. Update this checkout (git pull, npm install).`);
   const specSchema = format.schema as z.ZodType;
   const schema = z.object({ spec: specSchema });

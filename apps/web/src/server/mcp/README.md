@@ -1,11 +1,14 @@
 # Shorts Studio MCP server
 
-Claude Code and claude.ai connect to `https://<your-domain>/mcp` and work on
-tickets as the signed-in person: read the board, research, write and validate
-scripts, add images, move cards, queue stills and look at them. Every change
-goes through the same core services as the web UI (`src/server/core/*`) with
-actor kind `claude`, so the activity log shows "via Claude" and the same
-permission and stage checks apply.
+Claude Code and claude.ai connect to `https://<your-domain>/mcp` and drive
+videos through their steps as the signed-in person: read the board and the
+styles, research, write and validate scripts with a sound recommendation, add
+assets, move videos, ask for approval at the stops, save step notes, queue
+stills and look at them. Every change goes through the same core services as
+the web UI (`src/server/core/*`) with actor kind `claude`, so the activity log
+shows "via Claude" and the same permission and step checks apply. No tool
+approves a stop: `approveStop` refuses any actor but a person in the web app
+(ADR-0006), and `server.test.ts` fails if a tool name contains "approve".
 
 ## Files
 
@@ -16,7 +19,7 @@ permission and stage checks apply.
 | `src/server/mcp/server.ts` | `createStudioServer(session)`: `McpServer` with instructions and every tool |
 | `src/server/mcp/instructions.ts` | Server instructions: the order of work and the honesty rules |
 | `src/server/mcp/session.ts` | Signed-in principal, workspace choice, `ctxFor(user, ws, "claude")`, error mapping |
-| `src/server/mcp/tools/*.ts` | Tools: `videos.ts`, `formats.ts`, `script.ts`, `media.ts`; `common.ts` holds shared args |
+| `src/server/mcp/tools/*.ts` | Tools: `videos.ts`, `styles.ts`, `script.ts`, `steps.ts` (stops, step notes), `media.ts`, `preview.ts`; `common.ts` holds shared args |
 | `src/server/mcp/refs.ts` | Pure helpers (video refs, workspace choice, issue formatting), unit-tested |
 | `src/server/mcp/discovery.ts` + `src/app/.well-known/**` | OAuth discovery documents at the site root |
 | `src/app/oauth/consent/**` | Consent page |
@@ -68,31 +71,40 @@ failures list every issue with its path (`scenes[2].lines[0].text`).
 | Tool | Does |
 |---|---|
 | `list_workspaces` | Workspaces and roles; which one is the default |
-| `list_videos` | Board: number, title, format, stage, status, what blocks the next move, running job. Filters: stage, status, search |
-| `get_video` | Full ticket: idea, brief and sources, script JSON with issues, images with licence/author, audio, renders, every stage check, jobs, comments |
-| `create_video` | New ticket in Idea (title, format, angle) |
-| `update_idea` | Title, angle, format (format only before a script exists) |
-| `list_formats` | Formats switched on in the workspace |
-| `get_format` | Writing guide, JSON Schema and a complete example for one format |
-| `save_research` | Brief (markdown) + sources `[{fact, url, title?, publisher?, publishedAt?}]` + `ready` |
-| `validate_script` | Check a spec without saving; issues with paths; lists images not uploaded yet |
-| `save_script` | Validate and save; nothing saved on errors unless `allowErrors` (never on schema errors) |
+| `list_videos` | Board: number, title, style, size, step, status, what blocks the next move (a check, or waiting at a stop), running job. Filters: step, status, search |
+| `get_video` | Everything to continue mid-way: idea, style, size, language, brief and sources, script JSON with issues, voice/music/effects with reasons, assets with licence/author, clips, stills and renders, every step's check and skip, each stop's approval (requested, approved or changes requested, by whom, notes), the latest step note per step, jobs, comments |
+| `create_video` | New video in Idea (title, style, size, language `en`, angle) |
+| `update_idea` | Title, angle, style, size (style and size only before a script exists) |
+| `list_styles` | Styles available here: draft or published, legacy, sizes with length ranges, narrated or not |
+| `get_style` | Sizes and length ranges, camera moves, default voice and music/effect tags, style guide, blocks with their fields, JSON Schema and a complete example |
+| `list_voices` | Voices this workspace's workers report, online first |
+| `save_research` | Brief (markdown) + sources `[{fact, url, title?, publisher?, publishedAt?}]` + `ready` + optional `note` (the Research step note) |
+| `validate_script` | Check a spec against the style and size without saving; issues with paths; lists assets not uploaded yet |
+| `save_script` | Validate and save; nothing saved on errors unless `allowErrors` (never on schema errors). Optional `sound` (voice from `list_voices` or null, music, effects, each with a one-line reason; the reasons go into the Script step note) and `note` |
+| `request_approval` | Ask an owner or admin to approve the stop the video is at (Script or Preview); the check must pass first. There is no tool that approves |
+| `save_step_note`, `list_step_notes` | Append a step note (summary, sources used, decisions, left out, next step, client, model); read every note in full |
 | `add_image` | Import an image from a URL with licence, author, label, source page → `asset:<id>` |
 | `request_upload` | Signed PUT link and a ready curl command for a local file → `asset:<id>` |
-| `move_video` | Move a card; runs the stage checks; returns what is missing when blocked; queues PC work on entering Audio/Video |
-| `queue_job` | `stills`, `tts` or `render` (draft/final) on the PC |
-| `get_job` | Job status, progress, error, whether the PC is online |
+| `move_video` | Move a video; runs the step checks, skips Assets/Voice when not needed, waits at stops (asking for approval); queues worker jobs on entering Voice, Preview and Render |
+| `queue_job` | `stills`, `tts` or `render` (draft; final only after the Preview stop is approved) |
+| `get_job` | Job status, progress, error, whether a worker is online |
 | `get_stills` | Latest stills as MCP image content (up to 10, evenly spread; ~3.5 MB per image cap), with frame, time and scene, and whether they match the current script |
-| `add_comment` | Note on the ticket, marked "via Claude"; optional `stage` tag |
-| `list_comments` | Every comment in full, oldest first, with author and stage tag (`get_video` shows the newest six) |
+| `get_preview_props` | Props to play a video locally in Remotion Studio (used by `npm run studio`) |
+| `add_comment` | Note on the video, marked "via Claude"; optional `step` tag |
+| `list_comments` | Every comment in full, oldest first, with author and step tag (`get_video` shows the newest six) |
 
-The server instructions teach the order of work: read the ticket and the
-format guide → research with sources → `save_research` → write the script →
-`validate_script` until clean → `save_script` → images with licences → move to
-Images → stills → look → fix → leave for human review. And the honesty rules:
-facts only from saved sources, licence and author for every image, label
-archive images and illustrations, never pass off an image as a photo of a real
-person, never approve.
+The server instructions teach the order of work: `list_styles`/`get_style` →
+`create_video` → research with sources → `save_research` with its note →
+script from the style's blocks → `validate_script` until clean →
+`save_script` with the sound recommendation and its note → stills → look → fix
+→ `request_approval` at the Script stop and end the turn; a later session reads
+`get_video` (step notes, approvals) and carries on through Assets, Voice and
+the Preview stop. And the honesty rules: facts only from saved sources, licence
+and author for every image, label archive images and illustrations, never pass
+off an image as a photo of a real person, never claim a stop was approved.
+
+`scripts/smoke-mcp.ts` drives a deployed endpoint through the same sequence
+(`STUDIO_URL`, `STUDIO_MCP_KEY`); `comments.int.test.ts` covers it in-process.
 
 ## Auth flow
 

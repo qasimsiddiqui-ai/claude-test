@@ -1,5 +1,6 @@
 import { newId } from "@studio/video-spec";
-import type { FormatDefinition } from "../types";
+import { LEGACY_NARRATION } from "../shared/style";
+import type { CameraMove, StyleSource } from "../types";
 import { checkNews, NEWS_LENGTH, NEWS_TARGET } from "./checks";
 import { newsExample } from "./example";
 import { newsGuide } from "./guide";
@@ -9,13 +10,20 @@ export * from "./schema";
 export { checkNews } from "./checks";
 export { newsExample } from "./example";
 
-export const news: FormatDefinition<NewsSpec> = {
+/** Its scenes move on fixed animations; it offers no camera moves to pick. */
+const CAMERA_MOVES: CameraMove[] = [];
+
+export const news: StyleSource<NewsSpec> = {
   id: NEWS_ID,
   version: NEWS_VERSION,
   name: "News explainer",
   description: "A 30-45 s explainer of one news story: a hook, the story in short visual beats (who, what happened, key numbers, a quote), and a closing question with image credits.",
-  lengthSeconds: NEWS_LENGTH,
-  targetSeconds: NEWS_TARGET,
+  status: "published",
+  legacy: true,
+  // The old formats draw only 9:16 (their renderer's layouts are vertical).
+  sizes: [{ size: "9:16", lengthSeconds: NEWS_LENGTH, targetSeconds: NEWS_TARGET }],
+  cameraMoves: CAMERA_MOVES,
+  sound: { narration: LEGACY_NARRATION, musicTags: ["news", "pulse", "tension", "minimal"], effectTags: ["whoosh", "tick", "impact"] },
   schema: NewsSpecSchema,
   guide: newsGuide,
   example: newsExample,

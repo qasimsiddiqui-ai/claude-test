@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon, SearchIcon, WifiOffIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
-import type { Stage } from "@studio/contracts";
+import type { Step } from "@studio/contracts";
 import { Kanban, KanbanBoard, KanbanColumn, KanbanItem, KanbanOverlay } from "@/components/ui/kanban";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,8 +32,8 @@ async function fetchBoard(): Promise<BoardView> {
 }
 
 function group(view: BoardView, keep: (c: BoardCard) => boolean): Columns {
-  const cols: Columns = Object.fromEntries(view.stages.map((s) => [s.id, [] as BoardCard[]]));
-  for (const c of view.cards) if (keep(c)) (cols[c.stage] ??= []).push(c);
+  const cols: Columns = Object.fromEntries(view.steps.map((s) => [s.id, [] as BoardCard[]]));
+  for (const c of view.cards) if (keep(c)) (cols[c.step] ??= []).push(c);
   for (const id of Object.keys(cols)) cols[id]!.sort((a, b) => a.position - b.position || b.number - a.number);
   return cols;
 }
@@ -77,20 +77,20 @@ export function Board({ initial }: { initial: BoardView }) {
   });
   const view = data ?? initial;
 
-  const formatNames = useMemo(() => new Map(view.formats.map((f) => [f.id, f.name])), [view.formats]);
+  const formatNames = useMemo(() => new Map(view.styles.map((f) => [f.id, f.name])), [view.styles]);
   const members = useMemo(() => new Map<string, CardMember>(view.members.map((m) => [m.userId, m])), [view.members]);
   const usedFormats = useMemo(() => {
-    const ids = new Set(view.cards.map((c) => c.formatId));
-    for (const f of view.formats) ids.add(f.id);
+    const ids = new Set(view.cards.map((c) => c.styleId));
+    for (const f of view.styles) ids.add(f.id);
     return [...ids].map((id) => ({ id, name: formatNames.get(id) ?? id }));
-  }, [view.cards, view.formats, formatNames]);
+  }, [view.cards, view.styles, formatNames]);
 
   const q = search.trim().toLowerCase();
   const filtering = q !== "" || formatFilter !== ALL || assigneeFilter !== ALL;
   const keep = useCallback(
     (c: BoardCard) =>
       (!q || c.title.toLowerCase().includes(q) || `#${c.number}` === q || String(c.number) === q) &&
-      (formatFilter === ALL || c.formatId === formatFilter) &&
+      (formatFilter === ALL || c.styleId === formatFilter) &&
       (assigneeFilter === ALL || (assigneeFilter === UNASSIGNED ? !c.assigneeId : c.assigneeId === assigneeFilter)),
     [q, formatFilter, assigneeFilter],
   );
@@ -140,17 +140,17 @@ export function Board({ initial }: { initial: BoardView }) {
 
       // Optimistic move; snap back if the stage check blocks it.
       patchCard(drag.id, {
-        stage: to.column as Stage,
+        step: to.column as Step,
         position,
-        stageStatus: "todo",
-        stageEnteredAt: new Date().toISOString(),
+        stepStatus: "todo",
+        stepEnteredAt: new Date().toISOString(),
       });
       setDragColumns(null);
-      const res = await moveVideoAction({ videoId: drag.id, to: to.column as Stage, position });
+      const res = await moveVideoAction({ videoId: drag.id, to: to.column as Step, position });
       if (!res.ok) {
         queryClient.setQueryData(QUERY_KEY, drag.snapshot);
         const issues = res.issues ?? [];
-        toast.error(`#${card.number} stays in ${view.stages.find((s) => s.id === drag.from.column)?.label ?? drag.from.column}`, {
+        toast.error(`#${card.number} stays in ${view.steps.find((s) => s.id === drag.from.column)?.label ?? drag.from.column}`, {
           description: (
             <div className="flex flex-col gap-1">
               <span>{res.error}</span>
@@ -174,7 +174,7 @@ export function Board({ initial }: { initial: BoardView }) {
       setBusy((n) => n - 1);
       void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
     }
-  }, [patchCard, queryClient, router, view.stages]);
+  }, [patchCard, queryClient, router, view.steps]);
 
   const totalCards = view.cards.length;
 
@@ -192,7 +192,7 @@ export function Board({ initial }: { initial: BoardView }) {
           />
         </div>
         <Select
-          items={[{ value: ALL, label: "All formats" }, ...usedFormats.map((f) => ({ value: f.id, label: f.name }))]}
+          items={[{ value: ALL, label: "All styles" }, ...usedFormats.map((f) => ({ value: f.id, label: f.name }))]}
           value={formatFilter}
           onValueChange={(v) => setFormatFilter((v as string | null) ?? ALL)}
         >
@@ -245,7 +245,7 @@ export function Board({ initial }: { initial: BoardView }) {
           </Button>
         ) : null}
         <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
-          {!view.pcOnline ? (
+          {!view.workerOnline ? (
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -299,7 +299,7 @@ export function Board({ initial }: { initial: BoardView }) {
       >
         <div className="min-h-0 flex-1 overflow-x-auto overscroll-x-contain">
           <KanbanBoard className="h-full w-max min-w-full gap-3 px-4 py-4 lg:px-6">
-            {view.stages.map((stage) => {
+            {view.steps.map((stage) => {
               const items = columns[stage.id] ?? [];
               return (
                 <KanbanColumn
@@ -312,7 +312,7 @@ export function Board({ initial }: { initial: BoardView }) {
                     <span className="rounded-full bg-background px-1.5 text-xs text-muted-foreground tabular-nums ring-1 ring-border">
                       {items.length}
                     </span>
-                    {PC_STAGES.has(stage.id) && !view.pcOnline ? (
+                    {PC_STAGES.has(stage.id) && !view.workerOnline ? (
                       <Tooltip>
                         <TooltipTrigger render={<span className="ml-auto inline-flex text-amber-600 dark:text-amber-400" />}>
                           <WifiOffIcon className="size-3.5" />
@@ -327,13 +327,13 @@ export function Board({ initial }: { initial: BoardView }) {
                       <KanbanItem key={card.id} value={card.id} asHandle className="rounded-lg">
                         <BoardCardBody
                           card={card}
-                          formatName={formatNames.get(card.formatId) ?? card.formatId}
+                          formatName={formatNames.get(card.styleId) ?? card.styleId}
                           assignee={card.assigneeId ? (members.get(card.assigneeId) ?? null) : null}
                         />
                       </KanbanItem>
                     ))}
                     {items.length === 0 ? (
-                      <EmptyColumn stage={stage.id} filtering={filtering} formats={view.formats} />
+                      <EmptyColumn stage={stage.id} filtering={filtering} formats={view.styles} />
                     ) : null}
                   </div>
                 </KanbanColumn>
@@ -349,7 +349,7 @@ export function Board({ initial }: { initial: BoardView }) {
             return (
               <BoardCardBody
                 card={card}
-                formatName={formatNames.get(card.formatId) ?? card.formatId}
+                formatName={formatNames.get(card.styleId) ?? card.styleId}
                 assignee={card.assigneeId ? (members.get(card.assigneeId) ?? null) : null}
                 overlay
               />
@@ -361,7 +361,7 @@ export function Board({ initial }: { initial: BoardView }) {
   );
 }
 
-function EmptyColumn({ stage, filtering, formats }: { stage: string; filtering: boolean; formats: BoardView["formats"] }) {
+function EmptyColumn({ stage, filtering, formats }: { stage: string; filtering: boolean; formats: BoardView["styles"] }) {
   if (filtering) {
     return <p className="rounded-lg border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">No matching cards</p>;
   }

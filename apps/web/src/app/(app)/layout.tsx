@@ -4,14 +4,14 @@ import { AppSidebar } from "@/components/shell/app-sidebar";
 import { SiteHeader } from "@/components/shell/site-header";
 import { requirePageCtx } from "@/server/context";
 import { ownerEmails } from "@/server/auth/options";
-import { enabledFormats } from "@/server/core/pipeline";
+import { availableStyles } from "@/server/core/state";
 import { isOnline } from "@/server/core/jobs";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requirePageCtx();
   const [workspaces, formats, workers] = await Promise.all([
     systemRepo(ctx.db).workspacesForUser(ctx.userId),
-    enabledFormats(ctx),
+    availableStyles(ctx),
     ctx.repo.workers.list(),
   ]);
   const active = workspaces.find((w) => w.id === ctx.workspaceId);
@@ -33,7 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         workspaces={workspaces.map((w) => ({ id: w.id, name: w.name, slug: w.slug, logo: w.logo, role: w.role }))}
         activeWorkspaceId={ctx.workspaceId}
         canCreateWorkspace={canCreateWorkspace}
-        pcOnline={workers.some(isOnline)}
+        workerOnline={workers.some(isOnline)}
       />
       <SidebarInset className="min-w-0">
         <SiteHeader

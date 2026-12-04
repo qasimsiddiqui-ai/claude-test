@@ -51,30 +51,37 @@ describe("MCP server wiring", () => {
         "add_comment",
         "add_image",
         "create_video",
-        "get_format",
         "get_job",
         "get_preview_props",
         "get_stills",
+        "get_style",
         "get_video",
         "list_comments",
-        "list_formats",
+        "list_step_notes",
+        "list_styles",
         "list_videos",
+        "list_voices",
         "list_workspaces",
         "move_video",
         "queue_job",
+        "request_approval",
         "request_upload",
         "save_research",
         "save_script",
+        "save_step_note",
         "update_idea",
         "validate_script",
       ].sort(),
     );
     expect(new Set(names).size).toBe(ALL_TOOLS.length);
+    // Claude can ask for approval at a stop but never give it (ADR-0006).
+    expect(names.filter((n) => /approve/.test(n))).toEqual([]);
+    expect(String(init.result?.instructions)).toMatch(/never approve/);
     for (const t of tools) {
       expect(t.description.length, t.name).toBeGreaterThan(40);
       expect(t.inputSchema.type).toBe("object");
       // Every tool that works in a workspace takes the optional workspace argument.
-      if (t.name !== "get_format" && t.name !== "list_workspaces") expect(Object.keys(t.inputSchema.properties ?? {}), t.name).toContain("workspace");
+      if (t.name !== "get_style" && t.name !== "list_workspaces") expect(Object.keys(t.inputSchema.properties ?? {}), t.name).toContain("workspace");
     }
     await close();
   });
@@ -88,14 +95,22 @@ describe("MCP server wiring", () => {
     await close();
   });
 
-  it("serves get_format without a database", async () => {
+  it("serves get_style without a database: guide, blocks, sizes, camera moves, sound", async () => {
     const { request, close } = await connect({});
-    const r = await request("tools/call", { name: "get_format", arguments: { format: "news", parts: ["guide"] } });
+    const r = await request("tools/call", { name: "get_style", arguments: { style: "explainer3d", parts: ["guide", "blocks"] } });
     const result = r.result as { isError?: boolean; content: { text: string }[]; structuredContent: Record<string, unknown> };
     expect(result.isError).toBeFalsy();
-    expect(result.content[0]!.text).toContain("Writing guide");
+    const text = result.content[0]!.text;
+    expect(text).toContain("Style guide");
+    expect(text).toContain("Sizes: 9:16 (20–75s");
+    expect(text).toContain("`orbit` (Orbit");
+    expect(text).toContain("default voice `kokoro/af_heart`");
+    expect(text).toMatch(/- \*\*card\*\*: .*\n  - `title`: text \(max 40\)/);
     expect(result.structuredContent.schema).toBeUndefined();
-    const missing = await request("tools/call", { name: "get_format", arguments: { format: "nope" } });
+    expect(result.structuredContent.example).toBeUndefined();
+    expect((result.structuredContent.blocks as unknown[]).length).toBe(6);
+    expect(result.structuredContent.sizes).toMatchObject([{ size: "9:16", lengthSeconds: { min: 20, max: 75 } }]);
+    const missing = await request("tools/call", { name: "get_style", arguments: { style: "nope" } });
     expect((missing.result as { isError: boolean }).isError).toBe(true);
     await close();
   });

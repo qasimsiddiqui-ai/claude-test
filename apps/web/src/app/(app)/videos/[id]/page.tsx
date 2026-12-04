@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import type { WorkerCapabilities } from "@studio/contracts";
+import { STEPS, type WorkerCapabilities } from "@studio/contracts";
 import { AccessError, requirePageCtx } from "@/server/context";
-import { enabledFormats } from "@/server/core/pipeline";
+import { availableStyles } from "@/server/core/state";
 import { videoDetailView } from "@/server/core/views";
 import { VideoDetail } from "@/components/video/video-detail";
 import { VideoNoAccess, VideoNotFound } from "@/components/video/states";
@@ -13,7 +13,7 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-const TABS = ["idea", "research", "script", "images", "audio", "video", "final"];
+const TABS: readonly string[] = STEPS;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
@@ -45,7 +45,7 @@ export default async function VideoPage({ params, searchParams }: Props) {
 
   const [view, formats, workers] = await Promise.all([
     videoDetailView(ctx, video),
-    enabledFormats(ctx),
+    availableStyles(ctx),
     ctx.repo.workers.list(),
   ]);
 
@@ -67,7 +67,7 @@ export default async function VideoPage({ params, searchParams }: Props) {
         videoId: video.id,
         currentUserId: ctx.userId,
         archived: Boolean(video.archivedAt),
-        format: formatInfo(video.formatId, video.formatVersion, video.title),
+        format: formatInfo(video.styleId, video.styleVersion, video.title, video.size),
         formats: formats.map((f) => ({ id: f.id, name: f.name })),
         voices: [...voices.values()],
       }}

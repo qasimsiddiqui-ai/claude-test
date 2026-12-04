@@ -63,6 +63,10 @@ export const MetaBaseSchema = z.object({
   voice: VoiceSchema.optional(),
 });
 
+/**
+ * The style a spec is written for. The key is still `format` (milestone 1 kept
+ * the stored specs as they are); the value is the video's style id and version.
+ */
 export const FormatRefSchema = z.object({
   id: z.string().min(1),
   version: z.number().int().min(1),
@@ -152,12 +156,13 @@ export type RenderOutput = {
 
 export type StillOutput = { frame: number; file: string };
 
-export type RendererFormatSupport = { id: string; versions: number[] };
+/** Style ids and versions a renderer draws (spec.format holds the style id and version). */
+export type RendererStyleSupport = { id: string; versions: number[] };
 
 export interface Renderer {
   id: string;
   version: string;
-  formats(): RendererFormatSupport[];
+  styles(): RendererStyleSupport[];
   /** Layout problems specific to this renderer (text that will not fit, etc). */
   check(spec: VideoSpec): Issue[];
   /** Representative frames when `frames` is omitted (one per scene). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listAllFormatVersions } from "@studio/formats";
+import { listAllStyleVersions } from "@studio/formats";
 import { SUPPORTED_FORMATS } from "../../supported";
 import type { TimedLine } from "../../shared/timeline";
 import { barText, globeBeats, layerBeat } from "./beats";
@@ -10,7 +10,7 @@ const line = (start: number, end: number, cue?: string): TimedLine => ({ id: `l$
 describe("supported formats", () => {
   it("the compositions draw every version of every registered format, explainer3d included", () => {
     const drawn = new Set(SUPPORTED_FORMATS.flatMap((f) => f.versions.map((v) => `${f.id}@${v}`)));
-    for (const f of listAllFormatVersions()) for (const v of f.versions) expect(drawn).toContain(`${f.id}@${v}`);
+    for (const f of listAllStyleVersions()) for (const v of f.versions) expect(drawn).toContain(`${f.id}@${v}`);
     expect(drawn).toContain("explainer3d@1");
   });
 });

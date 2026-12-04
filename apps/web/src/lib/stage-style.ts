@@ -1,21 +1,22 @@
-// One colour and one word per stage status, shared by the board, the overview
+// One colour and one word per step status, shared by the board, the overview
 // and the video page so a status always looks and reads the same.
 //
-// Vocabulary: a stage is Done (the card has left it), Current (the card's
+// Vocabulary: a step is Done (the video has left it), Current (the video's
 // column, with one of the statuses below) or Not started (still ahead).
 
 // Type-only import: @studio/contracts pulls zod in at runtime, which client
 // components should not ship.
-import type { Stage, StageStatus } from "@studio/contracts";
+import type { Step, StepStatus } from "@studio/contracts";
 
-/** Same as STAGE_LABELS in @studio/contracts, kept here for the client bundle. */
-export const STAGE_LABEL: Record<Stage, string> = {
+/** Same as STEP_LABELS in @studio/contracts, kept here for the client bundle. */
+export const STAGE_LABEL: Record<Step, string> = {
   idea: "Idea",
   research: "Research",
   script: "Script",
-  images: "Images",
-  audio: "Audio",
-  video: "Video",
+  assets: "Assets",
+  voice: "Voice",
+  preview: "Preview",
+  render: "Render",
   final: "Final",
 };
 
@@ -27,14 +28,14 @@ export type StageStatusStyle = {
   dotClassName: string;
 };
 
-export const STAGE_STATUS_STYLE: Record<StageStatus, StageStatusStyle> = {
+export const STAGE_STATUS_STYLE: Record<StepStatus, StageStatusStyle> = {
   todo: {
     label: "In progress",
     className: "border-border bg-muted text-muted-foreground",
     dotClassName: "bg-muted-foreground/60",
   },
   queued: {
-    label: "Waiting for PC",
+    label: "Waiting for a worker",
     className:
       "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-300",
     dotClassName: "bg-amber-500 dark:bg-amber-400",
@@ -46,7 +47,7 @@ export const STAGE_STATUS_STYLE: Record<StageStatus, StageStatusStyle> = {
     dotClassName: "bg-sky-500 dark:bg-sky-400",
   },
   needs_review: {
-    label: "Needs review",
+    label: "Waiting for approval",
     className:
       "border-violet-500/25 bg-violet-500/10 text-violet-700 dark:border-violet-400/25 dark:bg-violet-400/10 dark:text-violet-300",
     dotClassName: "bg-violet-500 dark:bg-violet-400",
@@ -63,31 +64,36 @@ export const STAGE_STATUS_STYLE: Record<StageStatus, StageStatusStyle> = {
       "border-red-500/25 bg-red-500/10 text-red-700 dark:border-red-400/25 dark:bg-red-400/10 dark:text-red-300",
     dotClassName: "bg-red-500 dark:bg-red-400",
   },
+  skipped: {
+    label: "Skipped",
+    className: "border-border bg-transparent text-muted-foreground",
+    dotClassName: "bg-muted-foreground/30",
+  },
 };
 
 export function stageStatusStyle(status: string): StageStatusStyle {
-  return STAGE_STATUS_STYLE[status as StageStatus] ?? STAGE_STATUS_STYLE.todo;
+  return STAGE_STATUS_STYLE[status as StepStatus] ?? STAGE_STATUS_STYLE.todo;
 }
 
-/** The word for a card's status in its current stage; an approved card is "Approved". */
-export function stageStatusLabel(status: string, approved = false): string {
-  return approved ? "Approved" : stageStatusStyle(status).label;
+/** The word for a video's status in its current step; a video in Final is "Finished". */
+export function stageStatusLabel(status: string, finished = false): string {
+  return finished ? "Finished" : stageStatusStyle(status).label;
 }
 
 export type StageState = "done" | "current" | "not_started";
 
 export const STAGE_STATE_LABEL: Record<StageState, string> = { done: "Done", current: "Current", not_started: "Not started" };
 
-const ORDER = Object.keys(STAGE_LABEL) as Stage[];
+const ORDER = Object.keys(STAGE_LABEL) as Step[];
 
-/** Where a stage is relative to the card: behind it, the card's column, or ahead. An approved card has finished Final too. */
-export function stageState(stage: Stage, cardStage: Stage, approved: boolean): StageState {
+/** Where a step is relative to the video: behind it, its column, or ahead. A finished video has done Final too. */
+export function stageState(stage: Step, cardStage: Step, finished: boolean): StageState {
   const i = ORDER.indexOf(stage);
   const current = ORDER.indexOf(cardStage);
-  if (i < current || (i === current && approved)) return "done";
+  if (i < current || (i === current && finished)) return "done";
   return i === current ? "current" : "not_started";
 }
 
 export function stageLabel(stage: string): string {
-  return STAGE_LABEL[stage as Stage] ?? stage;
+  return STAGE_LABEL[stage as Step] ?? stage;
 }

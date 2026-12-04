@@ -2,11 +2,11 @@
 // runs when someone saves props in its panel (POST /api/update-default-props).
 
 import { setCompositionDefaultProps } from "@remotion/codemods";
-import { getFormat } from "@studio/formats";
+import { getStyle } from "@studio/formats";
 import { describe, expect, it } from "vitest";
 import { compositionIdFor, readSpecFromRoot, renderRoot, sessionMedia } from "./session-files";
 
-const example = () => structuredClone(getFormat("listicle")!.example) as unknown as {
+const example = () => structuredClone(getStyle("listicle")!.example) as unknown as {
   meta: { title: string };
   scenes: { type: string; title?: string; image?: { src: string; treatment?: string }; lines: { id: string; text: string }[] }[];
 };

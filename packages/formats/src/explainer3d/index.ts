@@ -1,5 +1,6 @@
 import { newId } from "@studio/video-spec";
-import type { FormatDefinition } from "../types";
+import { LEGACY_NARRATION } from "../shared/style";
+import type { CameraMove, StyleSource } from "../types";
 import { checkExplainer3d, EXPLAINER3D_LENGTH, EXPLAINER3D_TARGET } from "./checks";
 import { explainer3dExample } from "./example";
 import { explainer3dGuide } from "./guide";
@@ -9,14 +10,25 @@ export * from "./schema";
 export { checkExplainer3d } from "./checks";
 export { explainer3dExample } from "./example";
 
-export const explainer3d: FormatDefinition<Explainer3dSpec> = {
+/** The moves a card scene picks with its `move` field. */
+const CAMERA_MOVES: CameraMove[] = [
+  { id: "orbit", name: "Orbit", description: "The camera circles the card a little (the default).", usedBy: ["card.move"] },
+  { id: "push", name: "Push in", description: "A slow dolly in towards the card.", usedBy: ["card.move"] },
+  { id: "tilt", name: "Tilt", description: "The card tips back like a page.", usedBy: ["card.move"] },
+];
+
+export const explainer3d: StyleSource<Explainer3dSpec> = {
   id: EXPLAINER3D_ID,
   version: EXPLAINER3D_VERSION,
   name: "3D explainer",
   description:
     "An explainer drawn in real-time 3D: an extruded-type hook, images on lit 3D cards, exploded layer stacks, growing 3D column charts and a globe with a pin and an orbit, then an outro with a question and credits.",
-  lengthSeconds: EXPLAINER3D_LENGTH,
-  targetSeconds: EXPLAINER3D_TARGET,
+  status: "published",
+  legacy: true,
+  // The old formats draw only 9:16 (their renderer's layouts are vertical).
+  sizes: [{ size: "9:16", lengthSeconds: EXPLAINER3D_LENGTH, targetSeconds: EXPLAINER3D_TARGET }],
+  cameraMoves: CAMERA_MOVES,
+  sound: { narration: LEGACY_NARRATION, musicTags: ["ambient", "cinematic", "synth"], effectTags: ["whoosh", "swell", "click"] },
   schema: Explainer3dSpecSchema,
   guide: explainer3dGuide,
   example: explainer3dExample,

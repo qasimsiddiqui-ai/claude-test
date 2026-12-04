@@ -1,29 +1,37 @@
 // Read models shared by pages, the polling API and MCP tools. All plain JSON.
 
-import { STAGES, STAGE_LABELS, type Stage } from "@studio/contracts";
+import { STEPS, STEP_LABELS, STOPS, isStop, type Step, type Stop } from "@studio/contracts";
 import type { JobRow, VideoRow } from "@studio/db";
 import { buildTimeline, estimateDurationSeconds } from "@studio/video-spec";
 import type { Ctx } from "../context";
 import { background } from "../env";
+import { canApprove } from "./approvals";
 import { assetSummary, readUrl } from "./media";
 import { isOnline, reapStaleJobs } from "./jobs";
-import { checkStageExit, enabledFormats } from "./pipeline";
-import { FINAL_CHECKLIST, loadVideoState } from "./state";
+import { latestPerStep, listStepNotes } from "./notes";
+import { workspaceVoices } from "./sound";
+import { styleSummary } from "./styles";
+import { availableStyles, loadVideoState, type ApprovalState } from "./state";
+import { checkStepExit, isSkipped } from "./steps";
 
 export type BoardCard = {
   id: string;
   number: number;
   title: string;
   angle: string | null;
-  formatId: string;
-  stage: Stage;
-  stageStatus: string;
+  styleId: string;
+  styleVersion: number;
+  size: string;
+  step: Step;
+  stepStatus: string;
+  /** At Script or Preview, waiting for an owner or admin. */
+  waitingAtStop: boolean;
   position: number;
   assigneeId: string | null;
   thumbnailUrl: string | null;
-  stageEnteredAt: string;
+  stepEnteredAt: string;
   updatedAt: string;
-  approved: boolean;
+  finished: boolean;
   job: { id: string; type: string; status: string; progress: number; message: string | null } | null;
 };
 
@@ -66,25 +74,29 @@ export async function boardView(ctx: Ctx) {
         number: v.number,
         title: v.title,
         angle: v.angle,
-        formatId: v.formatId,
-        stage: v.stage as Stage,
-        stageStatus: v.stageStatus,
+        styleId: v.styleId,
+        styleVersion: v.styleVersion,
+        size: v.size,
+        step: v.step as Step,
+        stepStatus: v.stepStatus,
+        waitingAtStop: isStop(v.step) && v.stepStatus === "needs_review",
         position: v.position,
         assigneeId: v.assigneeId,
         thumbnailUrl: await thumb(ctx, v),
-        stageEnteredAt: v.stageEnteredAt.toISOString(),
+        stepEnteredAt: v.stepEnteredAt.toISOString(),
         updatedAt: v.updatedAt.toISOString(),
-        approved: Boolean(v.approvedAt),
+        finished: v.step === "final" && Boolean(v.finishedAt),
         job: j ? { id: j.id, type: j.type, status: j.status, progress: j.progress, message: j.message } : null,
       };
     }),
   );
   return {
-    stages: STAGES.map((id) => ({ id, label: STAGE_LABELS[id] })),
+    steps: STEPS.map((id) => ({ id, label: STEP_LABELS[id], stop: isStop(id) })),
     cards,
     members: members.map((m) => ({ userId: m.userId, name: m.name, image: m.image })),
-    pcOnline: workers.some(isOnline),
-    formats: (await enabledFormats(ctx)).map((f) => ({ id: f.id, name: f.name, description: f.description })),
+    workerOnline: workers.some(isOnline),
+    canApprove: canApprove(ctx),
+    styles: (await availableStyles(ctx)).map(styleSummary),
   };
 }
 
@@ -97,24 +109,48 @@ export async function commentViews(ctx: Ctx, videoId: string) {
     id: c.comment.id,
     body: c.comment.body,
     viaClaude: c.comment.viaClaude,
-    stage: (c.comment.stage as Stage | null) ?? null,
+    step: (c.comment.step as Step | null) ?? null,
     authorName: c.authorName,
     authorImage: c.authorImage,
     createdAt: c.comment.createdAt.toISOString(),
   }));
 }
 
+function approvalView(a: ApprovalState, names: Map<string, string>) {
+  return {
+    requested: Boolean(a.requestedAt),
+    requestedAt: a.requestedAt?.toISOString() ?? null,
+    requestedBy: a.requestedBy ? (names.get(a.requestedBy) ?? a.requestedBy) : null,
+    requestNote: a.requestNote,
+    decision: a.decision,
+    decidedAt: a.decidedAt?.toISOString() ?? null,
+    decidedBy: a.decidedBy ? (names.get(a.decidedBy) ?? a.decidedBy) : null,
+    decisionNote: a.decisionNote,
+    /** Approved, and the video still matches what was approved. */
+    valid: a.valid,
+    /** Approved once, but the video changed since. */
+    outdated: a.outdated,
+  };
+}
+export type ApprovalView = ReturnType<typeof approvalView>;
+
 export async function videoDetailView(ctx: Ctx, video: VideoRow) {
   const state = await loadVideoState(ctx, video);
-  const [jobs, comments, events, members] = await Promise.all([
+  const [jobs, comments, events, members, notes, voices] = await Promise.all([
     ctx.repo.jobs.listForVideo(video.id, 15),
     commentViews(ctx, video.id),
     ctx.repo.events.list({ videoId: video.id, limit: 40 }),
     ctx.repo.members.list(),
+    listStepNotes(ctx, video.id),
+    workspaceVoices(ctx),
   ]);
+  const names = new Map(members.map((m) => [m.userId, m.name]));
   const lineDurationsMs = Object.fromEntries(Object.entries(state.audio).map(([k, v]) => [k, v.durationMs]));
   const timeline = state.spec ? buildTimeline(state.spec, { lineDurationsMs }) : null;
   const url = (id: string, dl?: string) => readUrl(ctx, { id }, 6 * 60 * 60, dl);
+  const rowByStep = new Map(state.stepRows.map((r) => [r.step, r]));
+  const approvals = Object.fromEntries(STOPS.map((stop) => [stop, approvalView(state.approvals[stop], names)])) as Record<Stop, ApprovalView>;
+  const latestNotes = latestPerStep(notes);
 
   return {
     video: {
@@ -122,28 +158,37 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
       number: video.number,
       title: video.title,
       angle: video.angle,
-      formatId: video.formatId,
-      formatVersion: video.formatVersion,
-      stage: video.stage as Stage,
-      stageStatus: video.stageStatus,
+      styleId: video.styleId,
+      styleVersion: video.styleVersion,
+      size: video.size,
+      language: video.language,
+      pilot: video.pilot,
+      step: video.step as Step,
+      stepStatus: video.stepStatus,
       assigneeId: video.assigneeId,
       brief: video.brief,
       briefReady: video.briefReady,
       spec: video.spec,
+      /** The video's own voice (null: the style's default). */
       voice: video.voice,
       caption: video.caption,
       hashtags: video.hashtags,
-      approvedAt: video.approvedAt?.toISOString() ?? null,
+      finishedAt: video.finishedAt?.toISOString() ?? null,
       createdAt: video.createdAt.toISOString(),
       updatedAt: video.updatedAt.toISOString(),
-      stageEnteredAt: video.stageEnteredAt.toISOString(),
+      stepEnteredAt: video.stepEnteredAt.toISOString(),
     },
-    format: state.format ? { id: state.format.id, version: state.format.version, name: state.format.name, lengthSeconds: state.format.lengthSeconds } : null,
+    style: state.style ? { ...styleSummary(state.style), cameraMoves: state.style.cameraMoves, sound: state.style.sound } : null,
     specIssues: state.specIssues,
     estimatedSeconds: state.spec ? estimateDurationSeconds(state.spec, { lineDurationsMs }) : null,
     timeline: timeline ? { fps: timeline.fps, totalFrames: timeline.totalFrames, scenes: timeline.scenes.map((s) => ({ sceneId: s.sceneId, type: s.type, startFrame: s.startFrame, endFrame: s.endFrame })) } : null,
+    /** The voice the clips are made in (the video's own, else the style's default); null when there is no narration. */
     voice: state.voice,
     silent: state.silent,
+    /** Music and effects recommended at Script, with reasons (recommendations only for now). */
+    sound: state.sound,
+    /** Voices the workspace's workers report (for the voice picker). */
+    voices,
     sources: state.sources.map((s) => ({ id: s.id, fact: s.fact, url: s.url, title: s.title, publisher: s.publisher, publishedAt: s.publishedAt })),
     lines: await Promise.all(
       state.lines.map(async (l) => ({
@@ -158,7 +203,6 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
       })),
     ),
     audioComplete: state.audioComplete,
-    audioReviewed: state.checklist.reviews?.audio === state.audioHash,
     images: await Promise.all(
       state.images.map(async (a) => ({ ...assetSummary(a), url: await url(a.id), used: state.usedImageIds.includes(a.id) })),
     ),
@@ -174,9 +218,29 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
           fresh: state.finalFresh,
         }
       : null,
-    videoReviewed: Boolean(state.latestFinal && state.checklist.reviews?.video === state.latestFinal.id),
-    checklist: FINAL_CHECKLIST.map((i) => ({ ...i, done: Boolean(state.checklist.items?.[i.id]) })),
-    checks: STAGES.map((st) => checkStageExit(st, state)),
+    /** One entry per step: its check, whether the video skips it, its row (status, times), stop and approval, latest step note. */
+    steps: STEPS.map((step) => {
+      const row = rowByStep.get(step);
+      const check = checkStepExit(step, state);
+      return {
+        step,
+        label: STEP_LABELS[step],
+        stop: isStop(step),
+        current: step === video.step,
+        skipped: isSkipped(step, state),
+        status: step === video.step ? video.stepStatus : (row?.status ?? null),
+        startedAt: row?.startedAt?.toISOString() ?? null,
+        finishedAt: row?.finishedAt?.toISOString() ?? null,
+        check,
+        approval: isStop(step) ? approvals[step] : null,
+        note: latestNotes.find((n) => n.step === step) ?? null,
+      };
+    }),
+    checks: STEPS.map((st) => checkStepExit(st, state)),
+    approvals,
+    /** Whether the signed-in person may approve stops (owner or admin, in the web app). */
+    canApprove: canApprove(ctx),
+    stepNotes: notes,
     jobs: jobs.map(jobView),
     comments,
     events: events.map((e) => ({
@@ -197,31 +261,31 @@ export async function overviewView(ctx: Ctx) {
   background(reapStaleJobs(ctx.env));
   const weeks = 12;
   const since = new Date(Date.now() - weeks * 7 * 24 * 3600 * 1000);
-  const [videos, counts, active, failed, workers, events, approved, stageVisits] = await Promise.all([
+  const [videos, counts, active, failed, workers, events, finished, stepVisits] = await Promise.all([
     ctx.repo.videos.list(),
     ctx.repo.videos.counts(),
     ctx.repo.jobs.active(),
     ctx.repo.jobs.recentFailed(8),
     ctx.repo.workers.list(),
     ctx.repo.events.list({ limit: 20 }),
-    ctx.repo.videos.approvedSince(since),
-    ctx.repo.stages.finishedSince(since),
+    ctx.repo.videos.finishedSince(since),
+    ctx.repo.steps.finishedSince(since),
   ]);
   const byId = new Map(videos.map((v) => [v.id, v]));
-  const inPipeline = videos.filter((v) => !v.approvedAt).length;
-  const waitingForPc = active.filter((j) => j.status === "queued").length;
-  const needsReview = counts.filter((c) => c.status === "needs_review").reduce((n, c) => n + c.n, 0);
+  const inPipeline = videos.filter((v) => v.step !== "final").length;
+  const waitingForWorker = active.filter((j) => j.status === "queued").length;
+  const waitingAtStop = counts.filter((c) => isStop(c.step) && c.status === "needs_review").reduce((n, c) => n + c.n, 0);
   const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
-  const finishedThisWeek = approved.filter((v) => v.approvedAt && v.approvedAt.getTime() > weekAgo).length;
+  const finishedThisWeek = finished.filter((v) => v.finishedAt && v.finishedAt.getTime() > weekAgo).length;
 
-  // Videos approved per week, oldest first.
+  // Videos finished per week, oldest first.
   const perWeek: { week: string; finished: number }[] = [];
   for (let i = weeks - 1; i >= 0; i--) {
     const start = new Date(Date.now() - (i + 1) * 7 * 24 * 3600 * 1000);
     const end = new Date(Date.now() - i * 7 * 24 * 3600 * 1000);
     perWeek.push({
       week: start.toISOString().slice(0, 10),
-      finished: approved.filter((v) => v.approvedAt && v.approvedAt >= start && v.approvedAt < end).length,
+      finished: finished.filter((v) => v.finishedAt && v.finishedAt >= start && v.finishedAt < end).length,
     });
   }
 
@@ -230,27 +294,27 @@ export async function overviewView(ctx: Ctx) {
       .filter((j) => byId.has(j.videoId))
       .map((j) => ({ kind: "failed" as const, videoId: j.videoId, number: byId.get(j.videoId)!.number, title: byId.get(j.videoId)!.title, detail: `${j.type} failed: ${j.error ?? "unknown error"}`, at: (j.finishedAt ?? j.createdAt).toISOString() })),
     ...videos
-      .filter((v) => v.stageStatus === "needs_review")
-      .map((v) => ({ kind: "review" as const, videoId: v.id, number: v.number, title: v.title, detail: `${STAGE_LABELS[v.stage as Stage]} needs your review`, at: v.updatedAt.toISOString() })),
+      .filter((v) => isStop(v.step) && v.stepStatus === "needs_review")
+      .map((v) => ({ kind: "stop" as const, videoId: v.id, number: v.number, title: v.title, detail: `Waiting at the ${STEP_LABELS[v.step as Step]} stop for an owner or admin`, at: v.updatedAt.toISOString() })),
   ].slice(0, 12);
 
-  const stageCounts = STAGES.map((s) => ({ stage: s, label: STAGE_LABELS[s], count: videos.filter((v) => v.stage === s && !v.approvedAt).length }));
+  const stepCounts = STEPS.map((s) => ({ step: s, label: STEP_LABELS[s], count: videos.filter((v) => v.step === s).length }));
 
-  // Median days a card spends in each stage (finished visits in the last 12 weeks).
-  const stageDays = STAGES.map((stage) => {
-    const days = stageVisits
-      .filter((v) => v.stage === stage && v.startedAt && v.finishedAt)
+  // Median days a video spends in each step (finished visits in the last 12 weeks).
+  const stepDays = STEPS.map((step) => {
+    const days = stepVisits
+      .filter((v) => v.step === step && v.startedAt && v.finishedAt)
       .map((v) => (v.finishedAt!.getTime() - v.startedAt!.getTime()) / 86_400_000)
       .sort((a, b) => a - b);
     const median = days.length ? days[Math.floor(days.length / 2)]! : null;
-    return { stage, label: STAGE_LABELS[stage], medianDays: median === null ? null : Math.round(median * 10) / 10, samples: days.length };
+    return { step, label: STEP_LABELS[step], medianDays: median === null ? null : Math.round(median * 10) / 10, samples: days.length };
   });
 
   return {
-    stats: { inPipeline, waitingForPc, needsReview, finishedThisWeek },
-    stageDays,
+    stats: { inPipeline, waitingForWorker, waitingAtStop, finishedThisWeek },
+    stepDays,
     perWeek,
-    stageCounts,
+    stepCounts,
     attention,
     workers: workers.map((w) => ({ id: w.id, name: w.name, online: isOnline(w), lastSeenAt: w.lastSeenAt?.toISOString() ?? null })),
     running: active

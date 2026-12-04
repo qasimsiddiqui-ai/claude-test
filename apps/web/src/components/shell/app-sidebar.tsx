@@ -31,7 +31,7 @@ export function AppSidebar({
   workspaces,
   activeWorkspaceId,
   canCreateWorkspace,
-  pcOnline,
+  workerOnline,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   user: ShellUser;
@@ -39,7 +39,7 @@ export function AppSidebar({
   workspaces: ShellWorkspace[];
   activeWorkspaceId: string;
   canCreateWorkspace: boolean;
-  pcOnline: boolean;
+  workerOnline: boolean;
 }) {
   const pathname = usePathname();
   return (
@@ -79,9 +79,9 @@ export function AppSidebar({
               <SidebarMenuItem>
                 <SidebarMenuButton tooltip="PC worker" render={<Link href="/settings#workers" />}>
                   <span className="relative flex size-4 items-center justify-center" aria-hidden>
-                    <span className={pcOnline ? "size-2 rounded-full bg-emerald-500" : "size-2 rounded-full bg-muted-foreground/40"} />
+                    <span className={workerOnline ? "size-2 rounded-full bg-emerald-500" : "size-2 rounded-full bg-muted-foreground/40"} />
                   </span>
-                  <span>{pcOnline ? "PC online" : "PC offline"}</span>
+                  <span>{workerOnline ? "Worker online" : "Worker offline"}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>

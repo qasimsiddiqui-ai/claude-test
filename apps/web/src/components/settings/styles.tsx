@@ -4,12 +4,12 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { setEnabledFormatsAction } from "@/server/actions/settings";
+import { setEnabledStylesAction } from "@/server/actions/settings";
 import { ReadOnlyNote, SettingsSection } from "./section";
 
-export type FormatRow = { id: string; name: string; description: string; version: number; lengthSeconds?: { min: number; max: number } | null };
+export type StyleRow = { id: string; name: string; description: string; version: number; sizes: string[] };
 
-export function FormatsSection({ formats, enabled, canManage }: { formats: FormatRow[]; enabled: string[]; canManage: boolean }) {
+export function StylesSection({ styles, enabled, canManage }: { styles: StyleRow[]; enabled: string[]; canManage: boolean }) {
   const router = useRouter();
   const [on, setOn] = useState(() => new Set(enabled));
   const [pending, startTransition] = useTransition();
@@ -19,13 +19,13 @@ export function FormatsSection({ formats, enabled, canManage }: { formats: Forma
     if (checked) next.add(id);
     else next.delete(id);
     if (next.size === 0) {
-      toast.error("Keep at least one format switched on.");
+      toast.error("Keep at least one style switched on.");
       return;
     }
     const prev = on;
     setOn(next);
     startTransition(async () => {
-      const res = await setEnabledFormatsAction([...next]);
+      const res = await setEnabledStylesAction([...next]);
       if (!res.ok) {
         setOn(prev);
         toast.error(res.error);
@@ -34,12 +34,12 @@ export function FormatsSection({ formats, enabled, canManage }: { formats: Forma
   }
 
   return (
-    <SettingsSection id="formats" title="Formats" description="Formats offered when creating a video. Existing videos keep their format.">
+    <SettingsSection id="styles" title="Styles" description="Published styles offered when creating a video. Existing videos keep their style.">
       <ul className="divide-y rounded-lg border">
-        {formats.map((f) => (
+        {styles.map((f) => (
           <li key={f.id} className="flex items-start gap-3 px-3 py-3">
             <div className="min-w-0 flex-1">
-              <label htmlFor={`format-${f.id}`} className="text-sm font-medium">
+              <label htmlFor={`style-${f.id}`} className="text-sm font-medium">
                 {f.name}
                 <span className="ml-2 font-mono text-[11px] font-normal text-muted-foreground">
                   {f.id} v{f.version}
@@ -47,11 +47,11 @@ export function FormatsSection({ formats, enabled, canManage }: { formats: Forma
               </label>
               <p className="text-xs text-muted-foreground">
                 {f.description}
-                {f.lengthSeconds ? ` · ${f.lengthSeconds.min}–${f.lengthSeconds.max} s` : ""}
+                {f.sizes.length ? ` · ${f.sizes.join(", ")}` : ""}
               </p>
             </div>
             <Switch
-              id={`format-${f.id}`}
+              id={`style-${f.id}`}
               checked={on.has(f.id)}
               disabled={!canManage || pending}
               onCheckedChange={(c) => toggle(f.id, c)}

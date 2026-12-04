@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { STAGE_LABELS, type Stage } from "@studio/contracts";
+import { STEP_LABELS, type Step } from "@studio/contracts";
 import { BotIcon, MessageSquareIcon, PanelRightCloseIcon, TagIcon, XIcon } from "lucide-react";
 import { cn } from "cn";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -229,14 +229,14 @@ function Comments() {
                     </Badge>
                   ) : null}
                   <TimeAgo iso={c.createdAt} className="text-muted-foreground" />
-                  {c.stage ? (
+                  {c.step ? (
                     <button
                       type="button"
-                      onClick={() => setTab(c.stage!)}
+                      onClick={() => setTab(c.step!)}
                       className="ml-auto rounded-sm border px-1.5 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground"
-                      title={`About ${STAGE_LABELS[c.stage]}: open the tab`}
+                      title={`About ${STEP_LABELS[c.step]}: open the tab`}
                     >
-                      {STAGE_LABELS[c.stage]}
+                      {STEP_LABELS[c.step]}
                     </button>
                   ) : null}
                 </div>
@@ -283,19 +283,19 @@ function Comments() {
 }
 
 /** Whether the new comment is tagged with the stage being viewed. */
-function StageTag({ stage, on, onChange }: { stage: Stage; on: boolean; onChange: (on: boolean) => void }) {
+function StageTag({ stage, on, onChange }: { stage: Step; on: boolean; onChange: (on: boolean) => void }) {
   return on ? (
     <span className="inline-flex h-6 items-center gap-1 rounded-md border bg-background pl-1.5 text-xs text-muted-foreground">
       <TagIcon className="size-3" aria-hidden />
-      {STAGE_LABELS[stage]}
-      <button type="button" onClick={() => onChange(false)} className="flex size-5 items-center justify-center rounded-sm hover:bg-muted hover:text-foreground" aria-label={`Do not tag the comment with ${STAGE_LABELS[stage]}`}>
+      {STEP_LABELS[stage]}
+      <button type="button" onClick={() => onChange(false)} className="flex size-5 items-center justify-center rounded-sm hover:bg-muted hover:text-foreground" aria-label={`Do not tag the comment with ${STEP_LABELS[stage]}`}>
         <XIcon className="size-3" />
       </button>
     </span>
   ) : (
     <button type="button" onClick={() => onChange(true)} className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">
       <TagIcon className="size-3" aria-hidden />
-      Tag {STAGE_LABELS[stage]}
+      Tag {STEP_LABELS[stage]}
     </button>
   );
 }
@@ -305,7 +305,7 @@ type Ev = Detail["events"][number];
 const JOB_NAMES: Record<string, string> = { tts: "voice generation", stills: "stills", render: "render" };
 
 function stage(s: unknown) {
-  return STAGE_LABELS[s as Stage] ?? String(s);
+  return STEP_LABELS[s as Step] ?? String(s);
 }
 
 /** One short sentence per activity event. */
@@ -317,7 +317,7 @@ export function describeEvent(e: Ev): string {
       return "created the video";
     case "video.updated": {
       const fields = Array.isArray(d.fields) ? (d.fields as string[]) : [];
-      const names = fields.map((f) => (f === "assigneeId" ? "assignee" : f === "formatId" || f === "formatVersion" ? "format" : f));
+      const names = fields.map((f) => (f === "assigneeId" ? "assignee" : f === "styleId" || f === "styleVersion" ? "format" : f));
       const uniq = [...new Set(names)];
       return uniq.length ? `changed the ${uniq.join(", ")}` : "updated the idea";
     }
@@ -340,7 +340,7 @@ export function describeEvent(e: Ev): string {
       return `set the voice to ${v.provider}/${v.voiceId}`;
     }
     case "comment.added":
-      return d.stage ? `commented on ${stage(d.stage)}` : "commented";
+      return d.step ? `commented on ${stage(d.step)}` : "commented";
     case "image.added":
     case "image.uploaded":
       return `added image ${d.filename ? `“${String(d.filename)}”` : ""}`.trim();

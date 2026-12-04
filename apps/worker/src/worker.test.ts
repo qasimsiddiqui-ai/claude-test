@@ -74,7 +74,7 @@ describe.skipIf(!hasFfmpeg)("worker against a fake Studio API", { timeout: 30_00
     const hb = await studio.waitFor(() => studio.heartbeats[0], 5000, "heartbeat");
     expect(hb.runningJobIds).toEqual([]);
     expect(hb.capabilities.jobTypes).toEqual(["tts", "stills", "render"]);
-    expect(hb.capabilities.renderers[0]).toMatchObject({ id: "remotion", formats: [{ id: "stacked", versions: [1] }] });
+    expect(hb.capabilities.renderers[0]).toMatchObject({ id: "remotion", styles: [{ id: "stacked", versions: [1] }] });
     expect(hb.capabilities.voices.map((v) => `${v.provider}:${v.id}`)).toContain("fake:tone");
     expect(hb.capabilities.host).toBe("test host");
   });
@@ -276,13 +276,13 @@ describe.skipIf(!hasFfmpeg)("worker against a fake Studio API", { timeout: 30_00
     expect(job.failure!.error).toMatch(/invalid job payload/);
   });
 
-  it("fails a job for an unsupported format as not retryable", async () => {
+  it("fails a job for an unsupported style as not retryable", async () => {
     const spec = { ...testSpec(), format: { id: "nope", version: 1 } };
     const job = studio.enqueue(renderPayload({ spec }));
     startWorker();
     await studio.waitFor(() => job.status === "failed", 5000, "failed");
     expect(job.failure).toMatchObject({ retryable: false });
-    expect(job.failure!.error).toMatch(/format nope v1 is not supported/);
+    expect(job.failure!.error).toMatch(/style nope v1 is not supported/);
   });
 
   it("claims only tts when no renderer is loaded", async () => {

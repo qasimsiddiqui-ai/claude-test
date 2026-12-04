@@ -9,7 +9,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { stageStatusStyle } from "@/lib/stage-style";
-import { cancelJobAction, markReviewedAction, queueJobAction } from "@/server/actions/video";
+import { cancelJobAction, queueJobAction } from "@/server/actions/video";
 import { ActiveJob, formatBytes, formatMs, FreshBadge, jobLabel, Section, TimeAgo } from "../bits";
 import { StageCheck } from "../stage-check";
 import type { Detail, DetailJob } from "../types";
@@ -35,7 +35,7 @@ export function VideoTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      <StageCheck stage="video" />
+      <StageCheck stage="preview" />
       <ActiveJob jobs={data.jobs} types={["render", "stills"]} />
 
       <Section
@@ -111,17 +111,10 @@ export function VideoTab() {
                 Render final
               </Button>
               {data.final?.fresh ? (
-                data.videoReviewed ? (
-                  <Badge variant="outline" className="h-7 border-emerald-500/30 px-2.5 text-emerald-700 dark:text-emerald-300">
-                    <CircleCheckIcon data-icon="inline-start" />
-                    Reviewed
-                  </Badge>
-                ) : (
-                  <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => act("review", () => run(() => markReviewedAction(videoId, "video"), { success: "Final render marked as reviewed." }))}>
-                    {busy === "review" ? <Spinner data-icon="inline-start" /> : <CircleCheckIcon data-icon="inline-start" />}
-                    Mark video reviewed
-                  </Button>
-                )
+                <Badge variant="outline" className="h-7 border-emerald-500/30 px-2.5 text-emerald-700 dark:text-emerald-300">
+                  <CircleCheckIcon data-icon="inline-start" />
+                  Up to date
+                </Badge>
               ) : null}
             </>
           }

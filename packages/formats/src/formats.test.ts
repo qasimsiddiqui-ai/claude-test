@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildTimeline, type VideoSpec } from "@studio/video-spec";
-import { formatJsonSchema, getFormat, imageRefs, listAllFormatVersions, listFormats, migrateLegacyContent, validateSpec } from "./index";
+import { checkSize, getStyle, imageRefs, listAllStyleVersions, listStyles, migrateLegacyContent, styleJsonSchema, styleSize, validateSpec } from "./index";
 
 const fixtures = new URL("./legacy/fixtures/", import.meta.url);
 const legacyFiles = readdirSync(fixtures).filter((f) => f.endsWith(".json"));
@@ -14,22 +14,23 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 describe("registry", () => {
   it("lists news, versus, listicle and explainer3d", () => {
-    expect(listFormats().map((f) => f.id).sort()).toEqual(["explainer3d", "listicle", "news", "versus"]);
-    expect(listAllFormatVersions()).toContainEqual({ id: "news", versions: [1] });
-    expect(getFormat("news")?.version).toBe(1);
-    expect(getFormat("news", 2)).toBeUndefined();
-    expect(getFormat("nope")).toBeUndefined();
+    expect(listStyles().map((f) => f.id).sort()).toEqual(["explainer3d", "listicle", "news", "versus"]);
+    expect(validateSpec({ ...getStyle("news")!.example, format: { id: "nope", version: 1 } }).issues[0]?.code).toBe("style.unknown");
+    expect(listAllStyleVersions()).toContainEqual({ id: "news", versions: [1] });
+    expect(getStyle("news")?.version).toBe(1);
+    expect(getStyle("news", 2)).toBeUndefined();
+    expect(getStyle("nope")).toBeUndefined();
   });
 
-  for (const f of listFormats()) {
+  for (const f of listStyles()) {
     describe(f.id, () => {
       it("example validates with no errors", () => {
         const r = validateSpec(f.example);
         expect(errors(r.issues)).toEqual([]);
         expect(r.ok).toBe(true);
         const s = buildTimeline(r.spec!).totalFrames / 30;
-        expect(s).toBeGreaterThanOrEqual(f.targetSeconds.min);
-        expect(s).toBeLessThanOrEqual(f.targetSeconds.max);
+        expect(s).toBeGreaterThanOrEqual(f.sizes[0]!.targetSeconds.min);
+        expect(s).toBeLessThanOrEqual(f.sizes[0]!.targetSeconds.max);
       });
       it("example has no warnings either (news: its flag background is unlabelled on purpose)", () => {
         expect(validateSpec(f.example).issues.filter((i) => !(f.id === "news" && i.code === "image.label_missing"))).toEqual([]);
@@ -44,14 +45,53 @@ describe("registry", () => {
         for (const t of types) expect(f.guide).toContain(`### ${t}`);
         expect(f.guide.length).toBeGreaterThan(3000);
       });
+      it("is a published legacy style that draws only 9:16, with default sound", () => {
+        expect(f.legacy).toBe(true);
+        expect(f.status).toBe("published");
+        expect(f.sizes.map((x) => x.size)).toEqual(["9:16"]);
+        expect(f.sound.narration?.voice.provider).toBe("kokoro");
+        expect(f.sound.musicTags.length).toBeGreaterThan(0);
+      });
+      it("lists a block for every scene type, with its fields", () => {
+        const types = new Set(f.example.scenes.map((s) => s.type));
+        for (const t of types) expect(f.blocks.map((b) => b.type)).toContain(t);
+        for (const b of f.blocks) {
+          expect(b.description, b.type).toBeTruthy();
+          expect(b.fields.map((x) => x.name)).not.toContain("lines");
+        }
+      });
       it("exports a JSON schema", () => {
-        const js = formatJsonSchema(f.id) as { type?: string; properties?: Record<string, unknown> };
+        const js = styleJsonSchema(f.id) as { type?: string; properties?: Record<string, unknown> };
         expect(js.type).toBe("object");
         expect(Object.keys(js.properties ?? {})).toEqual(["specVersion", "format", "meta", "scenes"]);
         expect(JSON.stringify(js)).toContain(`"const":"${f.id}"`);
       });
     });
   }
+});
+
+describe("sizes", () => {
+  const news = getStyle("news")!;
+  it("legacy styles refuse 16:9 and 1:1", () => {
+    expect(styleSize(news, "9:16")).toBeDefined();
+    expect(styleSize(news, "16:9")).toBeUndefined();
+    const r = validateSpec(news.example, { size: "16:9" });
+    expect(r.ok).toBe(false);
+    expect(r.issues.map((i) => i.code)).toContain("size.unsupported");
+  });
+  it("the spec's frame must match the video's size", () => {
+    expect(validateSpec(news.example, { size: "9:16" }).issues.filter((i) => i.code.startsWith("size."))).toEqual([]);
+    const wide = clone(news.example) as VideoSpec;
+    wide.meta.width = 1920;
+    wide.meta.height = 1080;
+    expect(checkSize(news, wide, "9:16").map((i) => i.code)).toEqual(["size.mismatch"]);
+  });
+  it("explainer3d offers its card camera moves", () => {
+    expect(getStyle("explainer3d")!.cameraMoves.map((m) => m.id)).toEqual(["orbit", "push", "tilt"]);
+    const card = getStyle("explainer3d")!.blocks.find((b) => b.type === "card")!;
+    expect(card.fields.find((x) => x.name === "move")?.type).toBe("one of: orbit, push, tilt");
+    expect(card.cues).toEqual(["caption"]);
+  });
 });
 
 describe("legacy migration", () => {
@@ -90,7 +130,7 @@ describe("legacy migration", () => {
 });
 
 describe("validateSpec reports useful issues", () => {
-  const news = getFormat("news")!.example as VideoSpec;
+  const news = getStyle("news")!.example as VideoSpec;
 
   it("non-object and missing envelope", () => {
     const r = validateSpec({ hello: 1 });
@@ -101,7 +141,7 @@ describe("validateSpec reports useful issues", () => {
   it("unknown format", () => {
     const s = clone(news);
     s.format = { id: "podcast", version: 1 };
-    expect(validateSpec(s).issues[0]).toMatchObject({ code: "format.unknown", path: ["format"] });
+    expect(validateSpec(s).issues[0]).toMatchObject({ code: "style.unknown", path: ["format"] });
   });
 
   it("wrong and missing fields with paths and ids", () => {
@@ -140,7 +180,7 @@ describe("validateSpec reports useful issues", () => {
   });
 
   it("listicle ranks must count down", () => {
-    const s = clone(getFormat("listicle")!.example) as unknown as { scenes: { rank?: number }[] };
+    const s = clone(getStyle("listicle")!.example) as unknown as { scenes: { rank?: number }[] };
     s.scenes[1]!.rank = 1;
     s.scenes[3]!.rank = 3;
     const r = validateSpec(s);
@@ -151,7 +191,7 @@ describe("validateSpec reports useful issues", () => {
   });
 
   it("versus verdict must match the score", () => {
-    const s = clone(getFormat("versus")!.example) as unknown as { scenes: { type: string; winner?: string }[] };
+    const s = clone(getStyle("versus")!.example) as unknown as { scenes: { type: string; winner?: string }[] };
     s.scenes.filter((x) => x.type === "round").forEach((x) => (x.winner = "a"));
     expect(validateSpec(s).issues.map((i) => i.code)).toContain("versus.verdict_contradicts_score");
   });
