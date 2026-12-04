@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import { AbsoluteFill } from "remotion";
 import { buildTimeline } from "@studio/video-spec";
 import type { explainer3dStyle, listicleStyle, newsStyle, pixelMachineStyle, versusStyle } from "@studio/formats";
-import { lineDurations, type ShortProps } from "./props";
+import { audioTimeline, type ShortProps } from "./props";
 import { AssetsProvider } from "./shared/assets";
 import { AudioTrack } from "./shared/AudioTrack";
 import { BODY } from "./shared/fonts";
@@ -19,7 +19,7 @@ export { ASSET_COMPOSITION_ID, ASSET_PREVIEWS, SUPPORTED_FORMATS } from "./suppo
 // timeline (from @studio/video-spec, with the clip lengths when there is audio)
 // drives every format's scenes, subtitles and the audio placement.
 export const Short: React.FC<ShortProps> = ({ spec, assets, audio }) => {
-  const timeline = useMemo(() => buildTimeline(spec, { lineDurationsMs: lineDurations(audio) }), [spec, audio]);
+  const timeline = useMemo(() => buildTimeline(spec, audioTimeline(audio)), [spec, audio]);
   const scenes = useMemo(() => toSceneTimeline(spec, timeline), [spec, timeline]);
 
   // Keyed by style id AND version, so a later version is never drawn by an older version's components.

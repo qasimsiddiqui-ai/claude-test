@@ -39,7 +39,47 @@ Visual beats inside a scene follow the lines (for example "the cards appear on l
 - **Never break inside a name or a number with its unit.** Join them with a non-breaking space (U+00A0, \`\\u00a0\` in JSON): \`"Zeeshan\\u00a0Ali"\`, \`"19\\u00a0November"\`, \`"$1.76\\u00a0trillion"\`. The check warns when a break looks like it splits one.
 - **At most one highlighted word or number per line**: wrap it in asterisks, \`"the *first* foreign astronaut"\`. It is drawn in the accent colour. Highlight the word that carries the point, not decoration.
 - **No emoji** anywhere (error): the render machines have no emoji font. © ® ™ are fine.
-- Quotation marks, apostrophes and dashes are fine; use typographic quotes (“ ”) for a spoken quote.`;
+- Quotation marks, apostrophes and dashes are fine; use typographic quotes (“ ”) for a spoken quote.
+- **Numbers the voice must say as words**: write them in \`text\` as they are said and put the figures in the line's \`display\` (see "Spoken and shown" below).`;
+
+/** How a line's spoken text and its shown text differ: the `display` override. For every narrated style. */
+export const displaySection = `## Spoken and shown: \`display\`
+
+The voice reads a line's \`text\` word for word, so write numbers, years, symbols and abbreviations the way the narrator should say them. When the subtitle should show them differently, give the line a \`display\`: the subtitle shows it instead of \`text\`.
+
+\`\`\`json
+{ "id": "s2l1", "text": "Rewind to twenty twenty-two.", "display": "Rewind to 2022." }
+{ "id": "s3l2", "text": "The West froze about three hundred billion dollars.", "display": "The West froze about $300\\u00a0billion." }
+\`\`\`
+
+- \`display\` has the same markup and the same subtitle rules as \`text\` (checked as shown). Keep the same words apart from the figures: word-synced captions match shown words to spoken ones, so "2022" lights up while "twenty twenty-two" is said.
+- Changing \`display\` does not touch the voice clip; changing \`text\` regenerates that line's clip.`;
+
+/**
+ * Word anchors, for styles whose scenes cut and cue on spoken words
+ * (`wordAnchors: true`): the syntax, how they resolve and what is checked.
+ */
+export const anchorsSection = `## Word anchors: cutting and cueing on spoken words
+
+Every voice clip carries the time of each spoken word, so a scene can start, and a beat can land, on the word that calls for it, not only at line boundaries. Write the moment as an **anchor** object:
+
+\`\`\`json
+{ "line": "s3l2" }                                     // when line s3l2 starts
+{ "line": "s3l2", "edge": "end" }                      // when it ends
+{ "line": "s3l2", "word": 4 }                          // its 4th spoken word (1 = the first)
+{ "line": "s3l2", "word": "froze" }                    // the first word "froze"
+{ "line": "s3l2", "word": "gold", "nth": 2 }           // the second "gold"
+{ "line": "s3l2", "word": "Bill Gates" }               // the place where "Bill Gates" is said
+{ "line": "s3l2", "word": "froze", "offsetSeconds": -0.1 }   // just before "froze"
+{ "line": "s3l2", "word": "billion", "edge": "end" }   // when "billion" has been said
+\`\`\`
+
+- **Words** are the line's \`text\` split at spaces, punctuation ignored: "twenty-one," is one word, "wasn't" is one word, a lone dash is none, and non-breaking spaces separate words. Text matching ignores case; a word that starts with the text matches when none is equal ("Russia" finds "Russia's"). Anchor on \`text\` words, never on \`display\`.
+- **A scene's \`start\`** is an anchor on a word of its own lines or of the previous scene's lines. The picture cuts there while the narration runs on: \`"start": { "line": "s2l3", "word": "froze", "offsetSeconds": -0.06 }\` cuts to the scene as "froze" is said, mid-line. Without \`start\` a scene starts just before its first line. Starts must stay in narration order.
+- **Beats** inside a scene use the same anchor object wherever the block's fields take one (the block reference lists them).
+- **Before the voice exists** word times come from reading pace, so stills and drafts already cut on the right words, roughly; once the clips are made they land on the measured words. get_video lists each clip's word times.
+- **Checked at save** (validate_script, save_script): an unknown line, a word number past the end of the line, a word the line does not say (the error lists the line's words with their numbers), an \`nth\` that does not occur, a scene start outside its own or the previous scene's lines, or out of order. If you rewrite a line, check the anchors on it.
+- Prefer a word's text to its number: it survives small edits to the line.`;
 
 export const honestySection = `## Facts and honesty (not checked by code: you are responsible)
 

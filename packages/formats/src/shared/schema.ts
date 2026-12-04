@@ -3,7 +3,7 @@
 // version become literals, scenes become a discriminated union on `type`).
 
 import { z } from "zod";
-import { ASSET_PREFIX, MetaBaseSchema, SPEC_VERSION } from "@studio/video-spec";
+import { AnchorSchema, ASSET_PREFIX, MetaBaseSchema, SPEC_VERSION } from "@studio/video-spec";
 
 export const HEX_COLOR = z
   .string()
@@ -49,6 +49,26 @@ const lineFields = {
     .string()
     .min(1)
     .describe("What is said and shown as one subtitle. *word* colours ONE word; U+00A0 (non-breaking space) keeps a name or number together; \\n forces the subtitle break"),
+  display: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'Shown in the subtitle instead of `text` when they differ: write numbers in `text` as they are said and here as figures ("twenty twenty-two" / "2022", "seven percent" / "7%"). The voice reads `text`; same markup and subtitle rules as `text`',
+    ),
+};
+
+/**
+ * Word anchors for a style that cuts on words (narrated styles): a scene's
+ * `start`, and the schema to use for any field that says when something
+ * happens ("at": a word of a line). Every anchor is checked at save
+ * (checkAnchors) and resolved with resolveAnchor from @studio/video-spec.
+ */
+export { AnchorSchema };
+export const sceneStartField = {
+  start: AnchorSchema.optional().describe(
+    "Where this scene's picture starts: a word of one of its own lines or of the previous scene's lines, so the cut can land mid-line on the word that calls for it. Default: just before its first line",
+  ),
 };
 
 /** A script line for a scene type without cues (a `cue` key is rejected). */

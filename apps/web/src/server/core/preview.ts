@@ -13,7 +13,7 @@ import { loadVideoState } from "./state";
 export type PreviewProps = {
   spec: VideoSpec;
   assets: Record<string, string>;
-  audio: Record<string, { url: string; durationMs: number }>;
+  audio: Record<string, { url: string; durationMs: number; words?: { word: string; startMs: number; endMs: number }[] }>;
 };
 
 const PREVIEW_URL_TTL_SECONDS = 6 * 60 * 60;
@@ -29,7 +29,7 @@ export async function previewProps(ctx: Ctx, video: VideoRow, ttlSeconds = PREVI
 
   const [assets, audio] = await Promise.all([
     Promise.all([...state.images, ...state.descriptionAssets].map(async (a) => [a.id, await readUrl(ctx, a, ttlSeconds)] as const)),
-    Promise.all(Object.entries(state.audio).map(async ([lineId, a]) => [lineId, { url: await readUrl(ctx, { id: a.assetId }, ttlSeconds), durationMs: a.durationMs }] as const)),
+    Promise.all(Object.entries(state.audio).map(async ([lineId, a]) => [lineId, { url: await readUrl(ctx, { id: a.assetId }, ttlSeconds), durationMs: a.durationMs, ...(a.words ? { words: a.words } : {}) }] as const)),
   ]);
   const props: PreviewProps = { spec: state.spec, assets: Object.fromEntries(assets), audio: Object.fromEntries(audio) };
   return {

@@ -123,9 +123,9 @@ export async function buildPayload(ctx: Ctx, job: JobRow, video: VideoRow): Prom
 
   const assets: Record<string, string> = {};
   for (const id of state.usedImageIds) assets[id] = await jobReadUrl(ctx, id);
-  const audio: Record<string, { url: string; durationMs: number }> = {};
+  const audio: Record<string, { url: string; durationMs: number; words?: { word: string; startMs: number; endMs: number }[] }> = {};
   for (const [lineId, a] of Object.entries(state.audio)) {
-    audio[lineId] = { url: await jobReadUrl(ctx, a.assetId), durationMs: a.durationMs };
+    audio[lineId] = { url: await jobReadUrl(ctx, a.assetId), durationMs: a.durationMs, ...(a.words ? { words: a.words } : {}) };
   }
   const base = { videoId: video.id, renderer: RENDERER_ID, spec: state.spec, assets, audio, inputHash: state.renderHash! };
   if (job.type === "stills") return { ...base, type: "stills", frames: params.frames };
@@ -322,7 +322,7 @@ export async function completeJob(auth: WorkerAuth, jobId: string, result: JobRe
       await ctx.repo.assets.update(c.assetId, {
         durationMs: Math.round(c.durationMs),
         inputHash: c.inputHash,
-        meta: { transcript: c.transcript ?? null, transcriptScore: c.transcriptScore ?? null },
+        meta: { transcript: c.transcript ?? null, transcriptScore: c.transcriptScore ?? null, words: c.words },
       });
     }
   }

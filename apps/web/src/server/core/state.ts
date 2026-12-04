@@ -7,7 +7,7 @@
 import { STEPS, STOPS, type Step, type Stop } from "@studio/contracts";
 import type { AssetRow, JobRow, StepRow, VideoRow } from "@studio/db";
 import { getStyle, imageRefs, listStyles, validateSpec } from "@studio/formats";
-import { hashJson, isSize, lineInputHash, scriptLines, type Issue, type Size, type VideoSpec } from "@studio/video-spec";
+import { hashJson, isSize, lineInputHash, scriptLines, WordTimingSchema, type Issue, type Size, type VideoSpec, type WordTiming } from "@studio/video-spec";
 import type { Ctx } from "../context";
 import { parseSound, resolveSoundPlan, resolveVoice, soundPlanKey } from "./sound";
 
@@ -31,6 +31,15 @@ export type LineState = {
   fresh: boolean;
   transcriptScore: number | null;
   transcript: string | null;
+  /** The clip's word timings (ms from its start), when it has them (clips from protocol 6 on). */
+  words: WordTiming[] | null;
+};
+
+const WordsSchema = WordTimingSchema.array();
+/** Word timings stored on a clip's meta, or null for older clips. */
+export const clipWords = (meta: unknown): WordTiming[] | null => {
+  const r = WordsSchema.safeParse((meta as { words?: unknown } | null)?.words);
+  return r.success ? r.data : null;
 };
 
 /** A stop's approval as the video stands now. */
@@ -121,15 +130,16 @@ export async function loadVideoState(ctx: Ctx, video: VideoRow) {
         fresh: Boolean(freshClip),
         transcriptScore: typeof meta.transcriptScore === "number" ? meta.transcriptScore : null,
         transcript: meta.transcript ?? null,
+        words: clipWords(clip?.meta),
       });
     }
   }
   const silent = voice === null;
   const audioComplete = silent || (lines.length > 0 && lines.every((l) => l.fresh));
-  const audio: Record<string, { assetId: string; durationMs: number }> = {};
+  const audio: Record<string, { assetId: string; durationMs: number; words?: WordTiming[] }> = {};
   if (!silent) {
     for (const l of lines) {
-      if (l.fresh && l.clip) audio[l.lineId] = { assetId: l.clip.id, durationMs: l.clip.durationMs ?? 0 };
+      if (l.fresh && l.clip) audio[l.lineId] = { assetId: l.clip.id, durationMs: l.clip.durationMs ?? 0, ...(l.words ? { words: l.words } : {}) };
     }
   }
 

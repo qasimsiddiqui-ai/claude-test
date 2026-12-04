@@ -29,8 +29,13 @@ Settings (environment variables or the .env file; see apps/worker/.env.example):
   WORKER_NAME           Shown in Settings (default: this computer's hostname)
   WORKER_JOB_TYPES      Comma list of tts,stills,render,asset_still (default: all four)
   CACHE_DIR             Downloads and scratch files (default: ~/.cache/shorts-studio)
-  TTS_PROVIDER          http (apps/tts-server) or fake (tone, no GPU) (default: http)
-  TTS_URL               Voice server URL (default: http://127.0.0.1:8765)
+  TTS_PROVIDER          kokoro (Kokoro-82M through a local Python), http (apps/tts-server)
+                        or fake (tone with estimated word timings, for tests) (default: http)
+  TTS_URL               Voice server URL for http (default: http://127.0.0.1:8765)
+  KOKORO_HOME           Folder with .venv (Python with kokoro) and hf-cache (default: ~/.local/share/kokoro-tts)
+  KOKORO_PYTHON, KOKORO_HF_HOME   Override the Python or the model cache of KOKORO_HOME
+  KOKORO_THREADS        CPU threads for synthesis (default: 2); KOKORO_NICE priority (default: 19)
+  KOKORO_STT_MODEL      faster-whisper model for the transcription check (default: base.en; off)
   RENDER_CONCURRENCY    Frames rendered in parallel (default: renderer decides)
   CHROMIUM_LIB_PATH     Extra library dir for headless Chrome (prepended to LD_LIBRARY_PATH)
   CHROMIUM_GL           WebGL backend for 3D styles: angle (GPU, default) or swangle (no GPU, software)
@@ -95,7 +100,7 @@ async function main(): Promise<number> {
     return check({ config: redactedConfig(config), envFile: loaded ? envFile : null, host, tts: await tts.describe(), worker, wanted: config.jobTypes });
   }
 
-  log.info("config", { studio: config.studioUrl, name: config.workerName, cache: config.cacheDir, tts: config.ttsProvider === "fake" ? "fake" : config.ttsUrl, host, env: loaded ? envFile : "none" });
+  log.info("config", { studio: config.studioUrl, name: config.workerName, cache: config.cacheDir, tts: config.ttsProvider === "http" ? config.ttsUrl : config.ttsProvider, host, env: loaded ? envFile : "none" });
   log.info("voice", { provider: await tts.describe() });
 
   let signals = 0;
@@ -116,6 +121,7 @@ async function main(): Promise<number> {
     await worker.run({ once: args.values.once });
   } finally {
     await renderer?.close?.().catch(() => {});
+    await tts.close?.().catch(() => {});
   }
   log.info("worker stopped", { jobs: worker.jobsHandled });
   return 0;
@@ -154,7 +160,7 @@ async function check(o: {
   out("voices", `${caps.voices.length}${caps.voices.length ? ` (${caps.voices.slice(0, 8).map((v) => v.id).join(", ")}${caps.voices.length > 8 ? ", …" : ""})` : ""}`);
   const problems: string[] = [];
   if (!ok) problems.push("ffmpeg/ffprobe missing");
-  if (o.wanted.includes("tts") && caps.voices.length === 0) problems.push("no voices (is the tts-server running? TTS_URL)");
+  if (o.wanted.includes("tts") && caps.voices.length === 0) problems.push("no voices (TTS_PROVIDER=http: is the tts-server running? TTS_URL; kokoro: is KOKORO_HOME/KOKORO_PYTHON right?)");
   const dropped = o.wanted.filter((t) => !o.worker.jobTypes.includes(t as never));
   if (dropped.length) problems.push(`${dropped.join(", ")} disabled: the renderer did not load (see the error above)`);
   out("result", problems.length ? `PROBLEMS: ${problems.join("; ")}` : "OK");

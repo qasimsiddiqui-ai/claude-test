@@ -109,17 +109,17 @@ Choose the voice and the 3D backend in `apps/worker/.env` to match the machine:
 
 | Machine | `.env` | Voices it reports |
 | --- | --- | --- |
-| GPU PC | `TTS_PROVIDER=http`, and run `apps/tts-server` beside it (`TTS_ENGINE=kokoro`; see its README). `CHROMIUM_GL` empty. | Kokoro (`kokoro/af_heart`, `am_michael`, …), or Chatterbox |
-| No GPU, with Kokoro | `TTS_PROVIDER=http`, `apps/tts-server` with `TTS_ENGINE=kokoro TTS_DEVICE=cpu STT_DEVICE=cpu`. `CHROMIUM_GL=swangle`. | Kokoro, about real time per line |
-| No GPU, quick test (this development machine today) | `TTS_PROVIDER=fake`, `CHROMIUM_GL=swangle` | `fake/tone`, `fake/tone-high`, `fake/silence` |
+| Any machine, CPU is enough (this development machine) | `TTS_PROVIDER=kokoro` with `KOKORO_HOME` pointing at a Python 3.12 venv with Kokoro (install steps in "Voice with Kokoro", `apps/worker/README.md`); `KOKORO_THREADS=2`, `KOKORO_NICE=19`. `CHROMIUM_GL=swangle` without a GPU. | Kokoro's English voices (`kokoro/am_michael`, `bm_george`, `af_heart`, …), about real time per line, with word timings and the transcription check |
+| GPU PC with a voice server | `TTS_PROVIDER=http`, and run `apps/tts-server` beside it (`TTS_ENGINE=kokoro`, or `chatterbox` for cloned voices; see its README). `CHROMIUM_GL` empty. | Kokoro or Chatterbox. Word timings are estimated at the clip's pace (the server does not report them) |
+| Tests only | `TTS_PROVIDER=fake` | `fake/tone`, `fake/tone-high`, `fake/silence`, with evenly paced word timings |
 
 - `CHROMIUM_GL=swangle` is Chrome's software WebGL: the 3D explainer renders on any machine, several times slower than on a GPU.
-- New videos take their style's default voice, which is Kokoro (`kokoro/af_heart`). A worker with only `fake` voices cannot speak it: choose a `fake` voice on the video's Script tab (Voice, music and effects) before it reaches Voice.
-- The Kokoro install at `~/.local/share/kokoro-tts` on the development machine is a standalone command (`say`) with word timings; the worker does not call it yet. Wiring it in, with word timings, is a later protocol change. Until then, Kokoro reaches the worker through `apps/tts-server`.
+- New videos take their style's default voice, which is Kokoro (`kokoro/af_heart`); a `kokoro` worker speaks it. A worker with only `fake` voices cannot: choose a `fake` voice on the video's Script tab (Voice, music and effects) before it reaches Voice.
+- The worker starts Kokoro only while it voices lines and stops it after a minute idle; the first line of a job also loads the model (about 10–15 s on a 4-core laptop).
 - A machine without a GPU should take one heavy job at a time. The worker already claims one job at a time; on a machine that also runs other renders, start it with `nice -n 19`.
 - To run it as a service, see "Run as a service" in `apps/worker/README.md`.
 
-**Protocol version.** The app and the worker speak `PROTOCOL_VERSION` 3 (`packages/contracts`): eight steps, renderers that report the `styles` they draw and the asset kinds they preview, and the `asset_still` job. The app hands no jobs to a worker on another version, so update the worker whenever you deploy a change to `packages/contracts`, `packages/formats` or `packages/renderer-remotion`.
+**Protocol version.** The app and the worker speak `PROTOCOL_VERSION` 6 (`packages/contracts`): eight steps, renderers that report the `styles` they draw and the asset kinds they preview, the `asset_still` job, the chosen sound in render payloads, and word timings with every voice clip. The app hands no jobs to a worker on another version, so update the worker whenever you deploy a change to `packages/contracts`, `packages/formats` or `packages/renderer-remotion`.
 
 ## 9. Connect Claude
 

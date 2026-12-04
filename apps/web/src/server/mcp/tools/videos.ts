@@ -193,6 +193,15 @@ function detailMarkdown(d: VideoDetailView, session: McpSession, includeScript: 
     out.push(`${fresh}/${d.lines.length} lines have an up-to-date clip.`);
     const weak = d.lines.filter((l) => l.fresh && l.transcriptScore !== null && l.transcriptScore < 0.85);
     for (const l of weak) out.push(`- line ${l.lineId} may be garbled: heard "${clip(l.transcript, 80)}"`);
+    // Word timings (seconds from the line's start): what word anchors and captions land on.
+    const timed = d.lines.filter((l) => l.fresh && l.clip);
+    if (timed.length) out.push("Clips and word timings (s from the line's start; word anchors resolve to these):");
+    for (const l of timed)
+      out.push(
+        `- \`${l.lineId}\` ${((l.clip!.durationMs ?? 0) / 1000).toFixed(2)} s${l.transcriptScore !== null ? ` · transcript ${Math.round(l.transcriptScore * 100)}%` : ""}: ${
+          l.words ? l.words.map((w) => `${w.word}@${(w.startMs / 1000).toFixed(2)}`).join(" ") : "no word timings (an older clip: anchors use reading pace)"
+        }`,
+      );
   }
 
   out.push("\n## Preview and render");
@@ -274,7 +283,10 @@ export const getVideo = defineTool({
       sound: { voice: d.voice, silent: d.silent, recommendation: d.sound },
       assets: d.images.map(({ url: _url, ...a }) => a),
       missingAssets: d.missingImages.map((id) => `asset:${id}`),
-      voiceClips: { complete: d.audioComplete, lines: d.lines.map((l) => ({ lineId: l.lineId, fresh: l.fresh, transcriptScore: l.transcriptScore })) },
+      voiceClips: {
+        complete: d.audioComplete,
+        lines: d.lines.map((l) => ({ lineId: l.lineId, fresh: l.fresh, durationMs: l.clip?.durationMs ?? null, transcriptScore: l.transcriptScore, words: l.words })),
+      },
       stills: { count: d.stills.length, fresh: d.stillsFresh },
       objects: d.assets.map((o) => ({ ref: o.ref, kind: o.kind, name: o.name, used: o.used, warnings: o.warnings.length, summary: o.summary, library: o.libraryId ? `library:${o.libraryId}` : null })),
       draft: d.draft ? { id: d.draft.id, fresh: d.draft.fresh, url: d.draft.url } : null,

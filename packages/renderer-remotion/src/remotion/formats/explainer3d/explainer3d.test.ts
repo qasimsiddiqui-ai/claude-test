@@ -5,7 +5,7 @@ import type { TimedLine } from "../../shared/timeline";
 import { barText, globeBeats, layerBeat } from "./beats";
 import { isLand } from "./landmask";
 
-const line = (start: number, end: number, cue?: string): TimedLine => ({ id: `l${start}`, text: "x", start, end, cue });
+const line = (start: number, end: number, cue?: string): TimedLine => ({ id: `l${start}`, text: "x", start, end, cue, words: [] });
 
 describe("supported formats", () => {
   it("the compositions draw every version of every registered format, explainer3d included", () => {

@@ -35,6 +35,8 @@ const looksSplit = (endOfFirst: string, startOfSecond: string, firstLineWords: n
  * - warning `subtitle.split_name`       the automatic break splits a name or a number from its unit: join them with a non-breaking space
  * - warning `subtitle.word_count`       outside 5-9 spoken words
  * - error   `subtitle.empty`            nothing to show
+ *
+ * A line with a `display` override is checked as displayed.
  */
 export const checkSubtitles = (spec: VideoSpec, opts: SubtitleCheckOptions = {}): Issue[] => {
   const maxChars = opts.maxChars ?? SUB_MAX_CHARS;
@@ -42,8 +44,10 @@ export const checkSubtitles = (spec: VideoSpec, opts: SubtitleCheckOptions = {})
   const issues: Issue[] = [];
   spec.scenes.forEach((scene, si) => {
     scene.lines.forEach((line, li) => {
-      const text = line.text ?? "";
-      const at = { path: ["scenes", si, "lines", li, "text"], sceneId: scene.id, lineId: line.id };
+      // What is shown: the display override when the line has one.
+      const shown = typeof line.display === "string" ? "display" : "text";
+      const text = (shown === "display" ? line.display : line.text) ?? "";
+      const at = { path: ["scenes", si, "lines", li, shown], sceneId: scene.id, lineId: line.id };
       const quoted = `"${text.replace(/\n/g, "\\n").replace(/\u00a0/g, "·")}"`;
       const push = (severity: Issue["severity"], code: string, message: string) => issues.push({ severity, code, message, ...at });
 

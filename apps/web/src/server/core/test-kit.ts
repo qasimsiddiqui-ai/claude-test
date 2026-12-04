@@ -9,6 +9,7 @@
 import { expect } from "vitest";
 import { JobPayloadSchema, type JobPayload } from "@studio/contracts";
 import { systemRepo, workspaceRepo, type Database } from "@studio/db";
+import { estimateWordTimings } from "@studio/video-spec";
 import { createTestDatabase, seedWorkspace } from "../../../../../packages/db/src/test-utils";
 import type { Ctx, Role } from "../context";
 
@@ -90,7 +91,7 @@ export async function runNextJob(ctx: Ctx, auth: Awaited<ReturnType<typeof regis
     const clips = [];
     for (const l of payload.lines) {
       const assetId = await upload({ kind: "audio", contentType: "audio/mp4", sizeBytes: 10, filename: `${l.lineId}.m4a`, lineId: l.lineId, durationMs: 1800, inputHash: l.inputHash });
-      clips.push({ lineId: l.lineId, assetId, durationMs: 1800, inputHash: l.inputHash, transcript: l.text, transcriptScore: 1 });
+      clips.push({ lineId: l.lineId, assetId, durationMs: 1800, inputHash: l.inputHash, transcript: l.text, transcriptScore: 1, words: estimateWordTimings(l.text, 1800) });
     }
     await completeJob(auth, job!.id, { type: "tts", clips });
   } else if (payload.type === "stills") {

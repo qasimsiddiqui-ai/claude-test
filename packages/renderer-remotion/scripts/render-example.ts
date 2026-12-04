@@ -25,7 +25,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { getStyle, listStyles, validateSpec } from "@studio/formats";
-import { buildTimeline, isSize, scriptLines, SIZE_DIMENSIONS, type VideoSpec } from "@studio/video-spec";
+import { buildTimeline, clipTimelineOptions, isSize, scriptLines, SIZE_DIMENSIONS, type VideoSpec } from "@studio/video-spec";
 import { createRemotionRenderer, parseChromiumGl } from "../src/index";
 
 const pkg = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -143,7 +143,7 @@ const main = async () => {
         const audio = opt.audio ? makeAudio(spec, audioDir, server.base) : {};
         const quality = opt.final ? "final" : "draft";
         const input = { spec, assets, audio, outDir, quality } as const;
-        const t = buildTimeline(spec, { lineDurationsMs: Object.fromEntries(Object.entries(audio).map(([k, a]) => [k, a.durationMs])) });
+        const t = buildTimeline(spec, clipTimelineOptions(audio));
         console.log(`${name}: ${t.totalFrames} frames (${(t.totalFrames / t.fps).toFixed(2)} s), ${Object.keys(audio).length} audio clips`);
         for (const i of renderer.check(spec)) console.log(`  check ${i.severity} ${i.code}: ${i.message}`);
         const frames = opt.frames?.split(",").map(Number);

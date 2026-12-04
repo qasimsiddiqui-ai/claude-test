@@ -4,6 +4,8 @@
 // relies on what is declared here.
 
 import { z } from "zod";
+import { AnchorSchema } from "./anchors";
+import type { WordTiming } from "./words";
 
 export const SPEC_VERSION = 1 as const;
 
@@ -21,6 +23,12 @@ export const LineSchema = z.object({
   text: z.string().min(1),
   /** Moves a visual beat of the scene to this line. Values depend on the scene type. */
   cue: z.string().optional(),
+  /**
+   * Shown instead of `text` in the subtitle when the two differ: numbers spoken
+   * as words but shown as figures ("twenty twenty-two" said, "2022" shown).
+   * The voice always reads `text`. Same markup as `text`.
+   */
+  display: z.string().min(1).optional(),
 });
 export type Line = z.infer<typeof LineSchema>;
 
@@ -30,6 +38,12 @@ export const SceneBaseSchema = z.object({
   lines: z.array(LineSchema).min(1),
   /** Extra seconds held after the last line of the scene. */
   holdSeconds: z.number().min(0).max(10).optional(),
+  /**
+   * Where the scene's picture starts, as a word anchor: on a word of one of its
+   * own lines or of the previous scene's lines, so the cut can fall mid-line.
+   * Only styles whose schema accepts it use it; the narration timing is unchanged.
+   */
+  start: AnchorSchema.optional(),
 });
 export type SceneBase = z.infer<typeof SceneBaseSchema>;
 
@@ -97,14 +111,23 @@ export type Issue = {
 // ---------------------------------------------------------------------------
 // Timing
 
+/** A spoken word on the timeline: absolute frames, end exclusive (at least one frame long). */
+export type WordFrame = { word: string; startFrame: number; endFrame: number };
+
 export type LineTiming = {
   lineId: string;
   sceneId: string;
   text: string;
+  /** The line's subtitle override (figures for numbers spoken as words), if any. */
+  display?: string;
   startFrame: number;
   endFrame: number; // exclusive
   /** True when the duration came from an audio clip, false when from reading pace. */
   fromAudio: boolean;
+  /** Every spoken word of the line (lineWords order), from the clip's word timings or estimated at reading pace. */
+  words: WordFrame[];
+  /** True when `words` came from the clip's measured word timings. */
+  wordsFromAudio: boolean;
 };
 
 export type SceneTiming = {
@@ -124,6 +147,8 @@ export type Timeline = {
 export type TimelineOptions = {
   /** Measured clip lengths. Lines present here use them instead of reading pace. */
   lineDurationsMs?: Record<string, number>;
+  /** Word timings of the clips (ms from the clip start). Lines without them get estimated timings. */
+  lineWords?: Record<string, readonly WordTiming[]>;
 };
 
 // ---------------------------------------------------------------------------
@@ -132,12 +157,15 @@ export type TimelineOptions = {
 
 export type RenderQuality = "draft" | "final";
 
+/** One line's voice clip as a renderer gets it. `words` is absent for clips made before word timings existed. */
+export type RenderClip = { url: string; durationMs: number; words?: WordTiming[] };
+
 export type RenderInput = {
   spec: VideoSpec;
   /** assetId -> URL the renderer's browser can load. */
   assets: Record<string, string>;
-  /** lineId -> clip URL and measured length. Lines without an entry are silent. */
-  audio: Record<string, { url: string; durationMs: number }>;
+  /** lineId -> clip URL, measured length and word timings. Lines without an entry are silent. */
+  audio: Record<string, RenderClip>;
   /** Directory the renderer writes into. */
   outDir: string;
   quality: RenderQuality;
@@ -215,7 +243,8 @@ export interface Renderer {
 // Voice: implemented by the worker's providers.
 
 export type TtsRequest = { lineId: string; text: string; voice: Voice };
-export type TtsResult = { file: string; durationMs: number; contentType: string };
+/** A synthesized line. `words`: one timing per spoken word, ms from the start of `file`, when the provider measures them. */
+export type TtsResult = { file: string; durationMs: number; contentType: string; words?: WordTiming[] };
 
 export interface TtsProvider {
   id: string;

@@ -5,11 +5,12 @@ The worker is the program that runs on the GPU PC. It signs in to the app with a
 ```
 app (Cloudflare)  <-- HTTPS: heartbeat, claim, progress, complete -->  worker (this program)
 R2 (signed URLs)  <-- download inputs / upload results ------------->       |
-                                                                     tts-server (Python, 127.0.0.1:8765)
+                                                                     voice: Kokoro (a Python child process),
+                                                                       or tts-server (Python, 127.0.0.1:8765)
                                                                      Remotion + headless Chrome
 ```
 
-- **Heartbeat** every 20 s. It reports what this PC can do: protocol version, job types, the styles each renderer draws, the asset kinds it previews per style, voices, and the GPU name. Settings shows the worker online from it. The app hands jobs only to a worker on its own `PROTOCOL_VERSION` (3 since milestone 2), so update the worker together with the app.
+- **Heartbeat** every 20 s. It reports what this PC can do: protocol version, job types, the styles each renderer draws, the asset kinds it previews per style, voices, and the GPU name. Settings shows the worker online from it. The app hands jobs only to a worker on its own `PROTOCOL_VERSION` (6 since milestone 4, part A: word timings), so update the worker together with the app.
 - **Claim** every 5 s while idle, one job at a time.
 - **Progress** while a job runs, at least every 30 s. Each progress post also renews the job's 2-minute lease. If the PC dies, the job goes back to the queue.
 - **Cancel:** a job cancelled in the app stops within one progress or heartbeat interval.
@@ -19,7 +20,7 @@ R2 (signed URLs)  <-- download inputs / upload results ------------->       |
 
 | Job | What the worker does |
 | --- | --- |
-| `tts` | For each line: synthesize with the voice server, then transcribe the clip and score it against the line (1 − word error rate). Below `minTranscriptScore` the line is regenerated, up to 2 more times, and the best attempt is kept. Then it normalises loudness (EBU R128, −16 LUFS, −1.5 dBTP; 48 kHz mono AAC `.m4a`), measures the length with ffprobe, and uploads the clip. The score is reported with the clip so the app can flag a bad one. |
+| `tts` | For each line: synthesize with the voice provider, then transcribe the clip and score it against the line (1 − word error rate, numbers compared both as figures and as years and money are said). Below `minTranscriptScore` the line is regenerated, up to 2 more times, and the best attempt is kept. Then it normalises loudness (EBU R128, −16 LUFS, −1.5 dBTP; 48 kHz mono AAC `.m4a`), measures the length with ffprobe, and uploads the clip. The clip's result carries the score and **one timing per spoken word** (`words`: `{word, startMs, endMs}`), the provider's matched to the line's words (`alignWordTimings`), or estimated at the clip's pace when the provider has none. |
 | `stills` | Downloads the images and clips, renders the requested frames (or one per scene) as PNG, and uploads them. |
 | `render` | Same inputs, then renders the draft or final MP4 and uploads it. A style without narration (Pixel Machine) gets its soundtrack generated from the style's sound recipe and mixed in by the renderer (ffmpeg). The reported duration, size, fps and audio come from ffprobe on the file. |
 | `asset_still` | `preview_asset`: downloads one asset (a parts-kit object), draws it alone in the video's style and size, assembled and exploded, and uploads the two PNGs as `preview` files. |
@@ -33,7 +34,7 @@ You need:
 - **Node 22** and this repository. From the root, run `npm install`.
 - **ffmpeg and ffprobe**, on `PATH` or set with `FFMPEG_PATH` / `FFPROBE_PATH`.
 - **Chrome's system libraries** for Remotion's headless browser. Remotion downloads its own Chrome Headless Shell on the first render.
-- **The voice server**, `apps/tts-server`. Its README covers the GPU and CUDA setup.
+- **A voice**: Kokoro through a local Python (`TTS_PROVIDER=kokoro`, below; CPU is enough), or the voice server `apps/tts-server` (`TTS_PROVIDER=http`; its README covers the GPU and CUDA setup).
 
 ### Linux (Ubuntu/Debian)
 
@@ -93,7 +94,45 @@ npx tsx apps/worker/src/main.ts --once           # take one job, then exit
 npx tsx apps/worker/src/main.ts --env-file other.env
 ```
 
-**Without a GPU:** set `TTS_PROVIDER=fake`. Voice jobs then make a quiet tone as long as the line takes to read, with a "transcript" equal to the text. The whole pipeline (claim, loudness, upload, timing, render) can then be tested on any machine. To run only the voice part, set `WORKER_JOB_TYPES=tts`.
+**For tests:** set `TTS_PROVIDER=fake`. Voice jobs then make a quiet tone as long as the line takes to read, with evenly paced word timings and a "transcript" equal to the text. The whole pipeline (claim, loudness, upload, timing, render) can then be tested on any machine. To run only the voice part, set `WORKER_JOB_TYPES=tts`.
+
+## Voice with Kokoro (`TTS_PROVIDER=kokoro`)
+
+Kokoro-82M (Apache-2.0) runs on a CPU at about real time on 2 threads, so no GPU and no server are needed. The worker starts `apps/worker/kokoro/kokoro_stdio.py` with a Python that has Kokoro installed, sends it one line at a time over stdin/stdout, and stops it after a minute without work (an idle worker holds no model). The script:
+
+- runs at `nice` `KOKORO_NICE` (19) with `KOKORO_THREADS` (2) threads;
+- writes a mono 24 kHz WAV per line, trimmed of leading and trailing silence, with 5 ms fades, peak-normalised to −1 dBFS;
+- reports each word's start and end from Kokoro's own token timestamps, grouped into whitespace-separated words and snapped to the silences in the audio (within about 0.1 s of the real onsets);
+- transcribes the clip with faster-whisper `KOKORO_STT_MODEL` (`base.en`, int8 on CPU) for the transcription check; `off`, or no faster-whisper installed, accepts clips without a score.
+
+It reports Kokoro's English voices in the heartbeat: `am_michael` (the calm default narrator), `bm_george`, `af_heart`, and the other `a*`/`b*` voices. A voice's `speed` setting (0.5–2.0) is passed on.
+
+Install on any machine (Linux, macOS or Windows; [uv](https://docs.astral.sh/uv/) and Python 3.12, which Kokoro needs):
+
+```bash
+mkdir -p ~/.local/share/kokoro-tts && cd ~/.local/share/kokoro-tts
+uv venv --python 3.12 .venv
+# Without an NVIDIA GPU, install CPU-only torch first (a much smaller download); with one, skip this line.
+uv pip install --python .venv torch --index-url https://download.pytorch.org/whl/cpu
+uv pip install --python .venv kokoro==0.9.4 soundfile numpy faster-whisper==1.2.1 \
+  "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+```
+
+(The development machine's setup has kokoro 0.9.4, torch 2.15 CPU, spaCy 3.8 with `en_core_web_sm` 3.8.0, faster-whisper 1.2.1. The bridge reads audio for Whisper with soundfile, so faster-whisper's own PyAV decoder does not need to match.)
+
+Then in `apps/worker/.env`:
+
+```bash
+TTS_PROVIDER=kokoro
+KOKORO_HOME=~/.local/share/kokoro-tts   # .venv/bin/python and hf-cache/ inside it
+# KOKORO_PYTHON=/path/to/python          # or point at any Python with kokoro installed
+# KOKORO_HF_HOME=/path/to/model-cache    # default: KOKORO_HOME/hf-cache if it exists, else ~/.cache/huggingface
+KOKORO_THREADS=2
+KOKORO_NICE=19
+KOKORO_STT_MODEL=base.en
+```
+
+The first line voiced downloads the model (about 330 MB) and each voice file into the cache; `base.en` (about 140 MB) downloads on the first transcription. `npm run check -w worker` shows the provider and its voices. On the development machine, Kokoro is already installed at `~/.local/share/kokoro-tts` (the same setup as its `say` command); a line of 3–4 s takes about 5 s to voice, the first line of a job about 15 s more while the model loads.
 
 If the renderer cannot load (Remotion not installed, or a broken package), the worker logs the error and keeps running for `tts` jobs only.
 
@@ -175,6 +214,8 @@ Remotion is free for individuals and for companies of up to three people; larger
 | `HTTP 401 ... (check STUDIO_API_KEY ...)` | The key is wrong or was revoked. Create a new one in Settings. 4xx errors are never retried. |
 | `response does not match the worker protocol` | The app and the worker are on different versions of `@studio/contracts`. Pull and run `npm install` on the PC. |
 | `tts-server not reachable; reporting no voices` | Start `apps/tts-server`, or check `TTS_URL`. Run `curl localhost:8765/health`. |
+| `kokoro is not installed here; reporting no voices` | `KOKORO_HOME` has no `.venv` (or `KOKORO_PYTHON` is wrong). See "Voice with Kokoro". |
+| `kokoro: ModuleNotFoundError ...` in a failed job | That Python lacks a package: install `kokoro`, `soundfile` and `numpy` into it. Run with `LOG_LEVEL=debug` to see the script's own log lines. |
 | `transcription check unavailable` | The voice server has no transcriber (faster-whisper not installed, `STT_ENABLED=0`, or CUDA/cuDNN missing; see `transcriber_error` in `/health`). Clips are accepted without a score. |
 | `voice provider "chatterbox" is not available on this worker` | The app asked for a different engine than the server runs. Change `TTS_ENGINE`, or the voice in the app. |
 | `renderer failed to load` | Remotion is missing or broken. Run `npm install` at the root. The worker keeps doing `tts` only. |

@@ -5,7 +5,7 @@ import { checkStepExit, deriveStepStatus, isSkipped, nextStep, renderFileChecks 
 import type { ApprovalState, LineState, VideoState } from "./state";
 
 function line(over: Partial<LineState> = {}): LineState {
-  return { sceneId: "s1", lineId: "l1", text: "Hi", plain: "Hi", inputHash: "h1", clip: { id: "a1" } as never, fresh: true, transcriptScore: 0.97, transcript: "hi", ...over };
+  return { sceneId: "s1", lineId: "l1", text: "Hi", plain: "Hi", inputHash: "h1", clip: { id: "a1" } as never, fresh: true, transcriptScore: 0.97, transcript: "hi", words: null, ...over };
 }
 
 const approval = (over: Partial<ApprovalState> = {}): ApprovalState => ({

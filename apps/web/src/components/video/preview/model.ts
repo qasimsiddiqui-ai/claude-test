@@ -3,7 +3,7 @@
 // Pure, so the rules are tested here and shared by every place that previews.
 
 import { validateSpec } from "@studio/formats";
-import { buildTimeline, plainText, stableStringify, type Timeline } from "@studio/video-spec";
+import { buildTimeline, clipTimelineOptions, plainText, stableStringify, type Timeline, type WordTiming } from "@studio/video-spec";
 // Type only: the compositions themselves load in the browser through next/dynamic (see ./index.tsx).
 import type { ShortProps } from "@studio/renderer-remotion/compositions";
 
@@ -14,6 +14,8 @@ export type PreviewLine = {
   /** The server found a clip made from `plain` with the current voice. */
   fresh: boolean;
   clip: { id: string; durationMs: number | null; url: string } | null;
+  /** The clip's word timings, when it has them. */
+  words?: WordTiming[] | null;
 };
 
 export type PreviewImage = { id: string; url: string };
@@ -32,7 +34,7 @@ export function buildPreview(spec: unknown, images: PreviewImage[], audio: Short
     return { ok: false, error: `The script has ${n} structural error${n === 1 ? "" : "s"}.` };
   }
   const assets = Object.fromEntries(images.map((i) => [i.id, i.url]));
-  const timeline = buildTimeline(r.spec, { lineDurationsMs: Object.fromEntries(Object.entries(audio).map(([k, v]) => [k, v.durationMs])) });
+  const timeline = buildTimeline(r.spec, clipTimelineOptions(audio));
   return { ok: true, props: { spec: r.spec, assets, audio }, timeline };
 }
 
@@ -51,7 +53,7 @@ export function usableClips(lines: PreviewLine[], spec: unknown, opts: { silent:
     const text = draftText.get(l.lineId);
     if (!l.fresh || !l.clip || !l.clip.durationMs || text === undefined) continue;
     if (plainText(text) !== l.plain) continue;
-    out[l.lineId] = { url: l.clip.url, durationMs: l.clip.durationMs };
+    out[l.lineId] = { url: l.clip.url, durationMs: l.clip.durationMs, ...(l.words ? { words: l.words } : {}) };
   }
   return out;
 }

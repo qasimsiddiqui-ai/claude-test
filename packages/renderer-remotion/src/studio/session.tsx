@@ -24,7 +24,7 @@ import { BODY } from "../remotion/shared/fonts";
 /** Files in the session's public folder: assetId -> file, lineId -> clip file and length. */
 export type SessionMedia = {
   assets: Record<string, string>;
-  audio: Record<string, { file: string; durationMs: number }>;
+  audio: Record<string, { file: string; durationMs: number; words?: { word: string; startMs: number; endMs: number }[] }>;
 };
 
 export type SessionProps = { spec: VideoSpec };
@@ -34,7 +34,7 @@ export function toShortProps(spec: VideoSpec, media: SessionMedia, resolve: (fil
   return {
     spec,
     assets: Object.fromEntries(Object.entries(media.assets).map(([id, file]) => [id, resolve(file)])),
-    audio: Object.fromEntries(Object.entries(media.audio).map(([id, a]) => [id, { url: resolve(a.file), durationMs: a.durationMs }])),
+    audio: Object.fromEntries(Object.entries(media.audio).map(([id, a]) => [id, { url: resolve(a.file), durationMs: a.durationMs, ...(a.words ? { words: a.words } : {}) }])),
   };
 }
 

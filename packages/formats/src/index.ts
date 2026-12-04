@@ -5,6 +5,7 @@
 import { z } from "zod";
 import {
   assetRefs,
+  checkAnchors,
   checkSubtitles,
   EnvelopeSchema,
   ensureIds,
@@ -31,7 +32,8 @@ export * as listicleStyle from "./listicle";
 export * as explainer3dStyle from "./explainer3d";
 export * as pixelMachineStyle from "./pixel-machine";
 export { migrateLegacyContent, defaultImageMap, isLegacyContent, type MigrateOptions } from "./legacy/migrate";
-export { AssetRefSchema, ImageSchema, type Image } from "./shared/schema";
+export { AnchorSchema, AssetRefSchema, ImageSchema, sceneStartField, type Image } from "./shared/schema";
+export { anchorsSection, displaySection } from "./shared/guide";
 
 /** Every style version. Add a new style or version here (and only here). */
 const SOURCES: AnyStyleSource[] = [news, versus, listicle, explainer3d, pixelMachine];
@@ -139,7 +141,7 @@ export function validateSpec(input: unknown, opts: ValidateOptions = {}): Valida
     return { ok: false, issues: [...fromZod(parsed.error, raw), ...checkSubtitles(env.data)] };
   }
   const spec = parsed.data;
-  const issues = [...(opts.size ? checkSize(style, spec, opts.size) : []), ...style.check(spec, opts)];
+  const issues = [...(opts.size ? checkSize(style, spec, opts.size) : []), ...style.check(spec, opts), ...checkAnchors(spec)];
   return { ok: !issues.some((i) => i.severity === "error"), spec, issues };
 }
 

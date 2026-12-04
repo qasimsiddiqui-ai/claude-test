@@ -10,6 +10,8 @@ export interface WorkerTtsProvider extends TtsProvider {
   transcribe(file: string, expectedText: string, signal?: AbortSignal): Promise<string | null>;
   /** One line for logs and `--check`, e.g. "kokoro on cuda (RTX 4070)". */
   describe(): Promise<string>;
+  /** Release processes or models (worker shutdown). */
+  close?(): Promise<void>;
 }
 
 /** Duration of a PCM WAV from its header, or null if it is not a plain RIFF/WAVE file. */

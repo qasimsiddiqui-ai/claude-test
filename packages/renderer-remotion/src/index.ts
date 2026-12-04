@@ -23,6 +23,7 @@ import {
   assetIdOf,
   assetRefs,
   buildTimeline,
+  clipTimelineOptions,
   type AssetStillOutput,
   type RendererAssetSupport,
   representativeFrames,
@@ -271,7 +272,7 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
 
     async stills(input, frames) {
       const { spec, inputProps, url, puppeteerInstance, composition, audio } = await prepare(input);
-      const timeline = buildTimeline(spec, { lineDurationsMs: Object.fromEntries(Object.entries(audio).map(([k, a]) => [k, a.durationMs])) });
+      const timeline = buildTimeline(spec, clipTimelineOptions(audio));
       const wanted = (frames?.length ? frames : representativeFrames(timeline)).map((f) => Math.max(0, Math.min(composition.durationInFrames - 1, Math.round(f))));
       const cancelSignal = cancelFrom(input.signal);
       const out: StillOutput[] = [];

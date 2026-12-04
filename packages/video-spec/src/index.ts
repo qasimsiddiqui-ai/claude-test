@@ -7,3 +7,6 @@ export * from "./ids";
 export * from "./assets";
 export * from "./script";
 export * from "./sizes";
+export * from "./words";
+export * from "./anchors";
+export * from "./captions";

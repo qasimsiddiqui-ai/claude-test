@@ -2,7 +2,7 @@
 
 import { STEPS, STEP_LABELS, STOPS, isStop, type Step, type Stop } from "@studio/contracts";
 import type { JobRow, VideoRow } from "@studio/db";
-import { buildTimeline, estimateDurationSeconds } from "@studio/video-spec";
+import { buildTimeline, clipTimelineOptions, estimateDurationSeconds } from "@studio/video-spec";
 import { normaliseRole, type Ctx } from "../context";
 import { background } from "../env";
 import { canApprove } from "./approvals";
@@ -154,8 +154,8 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
   const promoted = new Map((await ctx.repo.library.assets.fromAssets([...state.images, ...state.descriptionAssets].map((a) => a.id))).map((e) => [e.fromAssetId, e.id]));
   const libraryEntryOf = (a: { id: string; meta: unknown }) => promoted.get(a.id) ?? (a.meta as { library?: { id: string } } | null)?.library?.id ?? null;
   const soundRefs = new Set([state.sound?.music, ...(state.sound?.effects ?? [])].map((p) => p?.ref?.replace(/^asset:/, "")).filter(Boolean));
-  const lineDurationsMs = Object.fromEntries(Object.entries(state.audio).map(([k, v]) => [k, v.durationMs]));
-  const timeline = state.spec ? buildTimeline(state.spec, { lineDurationsMs }) : null;
+  const timing = clipTimelineOptions(state.audio);
+  const timeline = state.spec ? buildTimeline(state.spec, timing) : null;
   const url = (id: string, dl?: string) => readUrl(ctx, { id }, 6 * 60 * 60, dl);
   const rowByStep = new Map(state.stepRows.map((r) => [r.step, r]));
   const approvals = Object.fromEntries(STOPS.map((stop) => [stop, approvalView(state.approvals[stop], names)])) as Record<Stop, ApprovalView>;
@@ -189,7 +189,7 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
     },
     style: state.style ? { ...styleSummary(state.style), cameraMoves: state.style.cameraMoves, sound: state.style.sound } : null,
     specIssues: state.specIssues,
-    estimatedSeconds: state.spec ? estimateDurationSeconds(state.spec, { lineDurationsMs }) : null,
+    estimatedSeconds: state.spec ? estimateDurationSeconds(state.spec, timing) : null,
     timeline: timeline ? { fps: timeline.fps, totalFrames: timeline.totalFrames, scenes: timeline.scenes.map((s) => ({ sceneId: s.sceneId, type: s.type, startFrame: s.startFrame, endFrame: s.endFrame })) } : null,
     /** The voice the clips are made in (the video's own, else the style's default); null when there is no narration. */
     voice: state.voice,
@@ -208,6 +208,8 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
         fresh: l.fresh,
         transcript: l.transcript,
         transcriptScore: l.transcriptScore,
+        /** The clip's word timings (ms from its start); null for clips made before they existed. */
+        words: l.words,
         clip: l.clip ? { id: l.clip.id, durationMs: l.clip.durationMs, url: await url(l.clip.id) } : null,
       })),
     ),

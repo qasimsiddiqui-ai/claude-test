@@ -7,7 +7,11 @@ import type { Timeline as SpecTimeline, VideoSpec } from "@studio/video-spec";
 export type TimedLine = {
   id: string;
   text: string;
+  /** Subtitle override (figures for numbers said as words); subtitles show it instead of `text`. */
+  display?: string;
   cue?: string;
+  /** Spoken words, frames relative to the scene (from the clip's timings, or reading pace). */
+  words: { word: string; start: number; end: number }[];
   start: number; // frame, relative to the scene
   end: number; // frame the line stops being spoken (excl. pause), relative to the scene
 };
@@ -42,7 +46,9 @@ export const toSceneTimeline = <S extends VideoSpec["scenes"][number]>(spec: { s
       lines: st.lines.map((l, i) => ({
         id: l.lineId,
         text: l.text,
+        ...(l.display ? { display: l.display } : {}),
         cue: scene.lines[i]?.cue,
+        words: l.words.map((w) => ({ word: w.word, start: w.startFrame - st.startFrame, end: w.endFrame - st.startFrame })),
         start: l.startFrame - st.startFrame,
         end: l.endFrame - st.startFrame,
       })),

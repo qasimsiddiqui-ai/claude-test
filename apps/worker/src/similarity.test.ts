@@ -45,6 +45,13 @@ describe("transcriptScore", () => {
     expect(s).toBeCloseTo(1 - 1 / 9, 3);
     expect(s).toBeLessThan(0.9);
   });
+  it("matches what Whisper writes for numbers said as words: years, money", () => {
+    expect(transcriptScore("In twenty twenty-one, Bill Gates was the largest private owner of farmland.", "In 2021, Bill Gates was the largest private owner of farmland.")).toBe(1);
+    expect(transcriptScore("Back in nineteen oh five.", "Back in 1905.")).toBe(1);
+    expect(transcriptScore("The West froze about three hundred billion dollars.", "The West froze about $300 billion.")).toBe(1);
+    expect(transcriptScore("It cost two thousand four hundred dollars.", "It cost $2,400.")).toBe(1);
+    expect(normaliseWords("£5 and €2.5 million")).toEqual(["five", "pounds", "and", "two", "point", "five", "million", "euros"]);
+  });
   it("is low for garbled speech and clamps at 0", () => {
     expect(transcriptScore("hello there friend", "completely different words entirely here now")).toBe(0);
   });

@@ -26,7 +26,7 @@ export const Subtitles = <S,>({
     for (const l of s.lines) {
       const start = s.from + l.start;
       const end = s.from + l.end + timeline.pause;
-      if (frame >= start && frame < end) page = { start, text: l.text, color: highlight(s.scene) };
+      if (frame >= start && frame < end) page = { start, text: l.display ?? l.text, color: highlight(s.scene) };
     }
   }
   if (!page) return null;

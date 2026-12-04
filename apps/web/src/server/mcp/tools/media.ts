@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/server";
-import { buildTimeline } from "@studio/video-spec";
+import { buildTimeline, clipTimelineOptions } from "@studio/video-spec";
 import { addImageFromUrl, assetSummary, createUpload } from "../../core/media";
 import { queueJob } from "../../core/jobs";
 import { syncStepStatus } from "../../core/change";
@@ -206,8 +206,7 @@ export const getStillsTool = defineTool({
       picked = picked.slice(0, args.max ?? 10);
     } else picked = pickEvenly(stills, args.max ?? 6);
 
-    const lineDurationsMs = Object.fromEntries(Object.entries(state.audio).map(([k, v]) => [k, v.durationMs]));
-    const timeline = state.spec ? buildTimeline(state.spec, { lineDurationsMs }) : null;
+    const timeline = state.spec ? buildTimeline(state.spec, clipTimelineOptions(state.audio)) : null;
     const sceneAt = (frame: number | null) => {
       if (frame === null || !timeline) return null;
       return timeline.scenes.find((s) => frame >= s.startFrame && frame < s.endFrame) ?? null;

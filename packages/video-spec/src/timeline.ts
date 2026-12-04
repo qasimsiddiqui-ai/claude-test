@@ -1,5 +1,7 @@
-import type { LineTiming, SceneTiming, Timeline, TimelineOptions, Timing, VideoSpec } from "./types";
+import type { LineTiming, RenderClip, SceneTiming, Timeline, TimelineOptions, Timing, VideoSpec, WordFrame } from "./types";
 import { spokenWords } from "./text";
+import { resolveAnchor } from "./anchors";
+import { alignWordTimings, estimateWordTimings, type WordTiming } from "./words";
 
 export const DEFAULT_TIMING: Timing = {
   wordsPerSecond: 2.8,
@@ -38,11 +40,20 @@ export const readingSeconds = (text: string, timing: Timing) =>
  *
  * `LineTiming.endFrame` is when the line stops being spoken (the pause is not
  * included); a subtitle stays up until the next line starts.
+ *
+ * Every line also gets its spoken words in frames: from the clip's word
+ * timings (`opts.lineWords`) when there are some, else spread over the line at
+ * reading pace (estimateWordTimings).
+ *
+ * A scene with a `start` anchor starts where the anchor resolves (a word of
+ * its own or the previous scene's lines), and the previous scene ends there:
+ * the cut moves, the narration does not. Each scene keeps at least one frame.
  */
 export const buildTimeline = (spec: VideoSpec, opts: TimelineOptions = {}): Timeline => {
   const fps = spec.meta?.fps ?? DEFAULT_FPS;
   const timing = resolveTiming(spec.meta);
   const durations = opts.lineDurationsMs ?? {};
+  const measured = opts.lineWords ?? {};
   const pause = Math.round(timing.linePauseSeconds * fps);
   const scenes: SceneTiming[] = [];
   let cursor = 0;
@@ -56,7 +67,22 @@ export const buildTimeline = (spec: VideoSpec, opts: TimelineOptions = {}): Time
       const len = fromAudio ? Math.max(1, Math.ceil((ms / 1000) * fps)) : Math.round(readingSeconds(line.text, timing) * fps);
       const start = t;
       t = start + len + pause;
-      return { lineId: line.id, sceneId: scene.id, text: line.text, startFrame: cursor + start, endFrame: cursor + start + len, fromAudio };
+      const startFrame = cursor + start;
+      const given = fromAudio ? measured[line.id] : undefined;
+      const wordsFromAudio = Boolean(given?.length);
+      const timings = wordsFromAudio ? alignWordTimings(line.text, given, ms!) : estimateWordTimings(line.text, ((fromAudio ? ms! : (len * 1000) / fps)));
+      const display = (line as { display?: unknown }).display;
+      return {
+        lineId: line.id,
+        sceneId: scene.id,
+        text: line.text,
+        ...(typeof display === "string" ? { display } : {}),
+        startFrame,
+        endFrame: startFrame + len,
+        fromAudio,
+        words: wordFrames(timings, startFrame, startFrame + len, fps),
+        wordsFromAudio,
+      };
     });
     const hold = scene.holdSeconds ?? (isLast ? timing.endHoldSeconds : SCENE_DEFAULT_HOLD_SECONDS);
     const duration = t + Math.round(hold * fps);
@@ -64,7 +90,37 @@ export const buildTimeline = (spec: VideoSpec, opts: TimelineOptions = {}): Time
     cursor += duration;
   });
 
-  return { fps, totalFrames: cursor, scenes };
+  const timeline: Timeline = { fps, totalFrames: cursor, scenes };
+  // Scene start anchors move the cut between a scene and the one before it.
+  spec.scenes.forEach((scene, k) => {
+    const anchor = (scene as { start?: Parameters<typeof resolveAnchor>[1] }).start;
+    if (k === 0 || !anchor) return;
+    const r = resolveAnchor(timeline, anchor);
+    if (!r) return;
+    const prev = scenes[k - 1]!;
+    const cur = scenes[k]!;
+    const frame = Math.max(prev.startFrame + 1, Math.min(cur.endFrame - 1, r.frame));
+    prev.endFrame = frame;
+    cur.startFrame = frame;
+  });
+  return timeline;
+};
+
+/** Word timings (ms from the line start) as absolute frames inside the line: each at least one frame, in order. */
+const wordFrames = (timings: WordTiming[], lineStart: number, lineEnd: number, fps: number): WordFrame[] =>
+  timings.map((w) => {
+    const startFrame = Math.min(Math.max(lineStart + Math.round((w.startMs / 1000) * fps), lineStart), Math.max(lineEnd - 1, lineStart));
+    const endFrame = Math.max(startFrame + 1, Math.min(lineStart + Math.round((w.endMs / 1000) * fps), lineEnd));
+    return { word: w.word, startFrame, endFrame };
+  });
+
+/** Timeline options from a renderer's clips: their lengths and word timings. */
+export const clipTimelineOptions = (audio: Record<string, Pick<RenderClip, "durationMs" | "words">> | undefined): TimelineOptions => {
+  const entries = Object.entries(audio ?? {});
+  return {
+    lineDurationsMs: Object.fromEntries(entries.map(([id, a]) => [id, a.durationMs])),
+    lineWords: Object.fromEntries(entries.filter(([, a]) => a.words?.length).map(([id, a]) => [id, a.words!])),
+  };
 };
 
 export const estimateDurationSeconds = (spec: VideoSpec, opts: TimelineOptions = {}) => {

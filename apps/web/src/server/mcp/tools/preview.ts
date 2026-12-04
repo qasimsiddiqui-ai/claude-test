@@ -10,7 +10,7 @@ export const getPreviewPropsTool = defineTool({
   name: "get_preview_props",
   title: "Get preview props",
   description:
-    "The props to play a video locally with its composition: { spec, assets: assetId → signed URL, audio: lineId → { url, durationMs } } (ShortProps of @studio/renderer-remotion). Includes every stored image of the video and each line's up-to-date voice clip; lines without one play silent, timed by reading pace. The links expire (default 6 hours). Used by the `studio` command that opens a video in Remotion Studio; you rarely need it yourself.",
+    "The props to play a video locally with its composition: { spec, assets: assetId → signed URL, audio: lineId → { url, durationMs, words } } (ShortProps of @studio/renderer-remotion). Includes every stored image of the video and each line's up-to-date voice clip; lines without one play silent, timed by reading pace. The links expire (default 6 hours). Used by the `studio` command that opens a video in Remotion Studio; you rarely need it yourself.",
   input: z.object({
     workspace: workspaceArg,
     video: videoArg,

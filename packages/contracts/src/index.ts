@@ -28,7 +28,7 @@
 // - 429 and 5xx are retryable; other 4xx are not.
 
 import { z } from "zod";
-import { EnvelopeSchema, VoiceSchema } from "@studio/video-spec";
+import { EnvelopeSchema, VoiceSchema, WordTimingSchema } from "@studio/video-spec";
 
 /**
  * 2 (milestone 1): eight steps replace the seven stages (STEPS); renderers
@@ -41,8 +41,11 @@ import { EnvelopeSchema, VoiceSchema } from "@studio/video-spec";
  * 5 (milestone 3, part B): `asset_still` draws models and SVGs too; render
  * payloads carry the video's chosen sound (`sound`: music and effects as files
  * or recipes) and render results record what was mixed in (`sounds`).
+ * 6 (milestone 4, part A): every voice clip in a tts result carries its word
+ * timings (`words`: one {word, startMs, endMs} per spoken word of the line),
+ * and stills and render payloads pass them on with each clip (`audio[].words`).
  */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 export const JOB_URL_TTL_SECONDS = 6 * 60 * 60;
 /** A running job without progress or heartbeat for this long goes back to the queue. */
 export const JOB_LEASE_SECONDS = 120;
@@ -98,8 +101,8 @@ const RenderBase = z.object({
   spec: EnvelopeSchema,
   /** assetId -> signed download URL. */
   assets: z.record(z.string(), SignedUrl),
-  /** lineId -> clip download URL and measured length. */
-  audio: z.record(z.string(), z.object({ url: SignedUrl, durationMs: z.number() })),
+  /** lineId -> clip download URL, measured length and word timings (absent for clips made before protocol 6). */
+  audio: z.record(z.string(), z.object({ url: SignedUrl, durationMs: z.number(), words: z.array(WordTimingSchema).optional() })),
   /** Hash of spec + assets + audio; recorded on outputs for staleness checks. */
   inputHash: z.string(),
 });
@@ -195,6 +198,12 @@ export const TtsClipResultSchema = z.object({
   transcript: z.string().optional(),
   /** 0..1 similarity between transcript and line text. */
   transcriptScore: z.number().min(0).max(1).optional(),
+  /**
+   * One timing per spoken word of the line (lineWords order), ms from the
+   * start of the uploaded clip: measured by the voice model, or estimated at
+   * the clip's pace when the provider measures none.
+   */
+  words: z.array(WordTimingSchema).max(500),
 });
 
 export const TtsResultSchema = z.object({

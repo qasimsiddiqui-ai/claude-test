@@ -1,8 +1,11 @@
 // tts job: one clip per line. Synthesize, listen back (speech-to-text), retry a
 // line whose transcript drifts from the text, normalise loudness, measure, upload.
+// Every clip carries one timing per spoken word of its line: the provider's,
+// matched to the line's words, or estimated at the clip's pace when it has none.
 
 import path from "node:path";
 import type { TtsPayload, JobResult } from "@studio/contracts";
+import { alignWordTimings, type WordTiming } from "@studio/video-spec";
 import { normaliseToM4a, probe } from "../ffmpeg";
 import { transcriptScore } from "../similarity";
 import { JobError, type JobContext } from "./context";
@@ -10,7 +13,7 @@ import { JobError, type JobContext } from "./context";
 /** Extra attempts for a line whose transcript scores below minTranscriptScore. */
 export const TTS_LINE_RETRIES = 2;
 
-type Attempt = { file: string; transcript: string | null; score: number | undefined };
+type Attempt = { file: string; transcript: string | null; score: number | undefined; words: WordTiming[] | undefined };
 
 export async function runTts(ctx: JobContext, payload: TtsPayload): Promise<JobResult> {
   const { tts, log, signal } = ctx;
@@ -43,11 +46,11 @@ export async function runTts(ctx: JobContext, payload: TtsPayload): Promise<JobR
     for (let attempt = 1; attempt <= 1 + TTS_LINE_RETRIES; attempt++) {
       const raw = path.join(ctx.workDir, `${safeId}.${attempt}.wav`);
       const started = Date.now();
-      await tts.synthesize({ lineId: line.lineId, text: line.text, voice: payload.voice }, raw, signal);
+      const made = await tts.synthesize({ lineId: line.lineId, text: line.text, voice: payload.voice }, raw, signal);
       const transcript = await tts.transcribe(raw, line.text, signal);
       const score = transcript === null ? undefined : transcriptScore(line.text, transcript);
       llog.info("synthesized", { attempt, ms: Date.now() - started, score, transcript: score !== undefined && score < 1 ? transcript : undefined });
-      if (!best || (score ?? 1) > (best.score ?? 1)) best = { file: raw, transcript, score };
+      if (!best || (score ?? 1) > (best.score ?? 1)) best = { file: raw, transcript, score, words: made.words };
       if (score === undefined || score >= payload.minTranscriptScore) break;
       if (attempt <= TTS_LINE_RETRIES) llog.warn("transcript below threshold, regenerating", { score, min: payload.minTranscriptScore });
     }
@@ -69,11 +72,14 @@ export async function runTts(ctx: JobContext, payload: TtsPayload): Promise<JobR
       durationMs,
       inputHash: line.inputHash,
     });
+    const words = alignWordTimings(line.text, best!.words, durationMs);
+    if (!best!.words?.length) llog.debug("no word timings from the provider; estimated at the clip's pace");
     clips.push({
       lineId: line.lineId,
       assetId,
       durationMs,
       inputHash: line.inputHash,
+      words,
       ...(best!.transcript !== null ? { transcript: best!.transcript.slice(0, 2000) } : {}),
       ...(best!.score !== undefined ? { transcriptScore: best!.score } : {}),
     });

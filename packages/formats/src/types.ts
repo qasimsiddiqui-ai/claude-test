@@ -93,6 +93,12 @@ export interface StyleSource<S extends VideoSpec = VideoSpec> {
   assets?: StyleAssetKind[];
   /** Data the worker generates music and effects from when the video picked none (ADR-0002: never code), in the general recipe schema of @studio/assets. */
   soundRecipe?: SoundRecipeInput;
+  /**
+   * Narrated styles that cut and cue on spoken words: scenes take a `start`
+   * anchor (sceneStartField) and fields that say when something happens use
+   * AnchorSchema. get_style then explains anchors (anchorsSection).
+   */
+  wordAnchors?: boolean;
   /** The style's effect cue points: an effect sound picked for a video plays at every cue of the name it is given (`cue`). */
   effectCues?: readonly string[];
   /**

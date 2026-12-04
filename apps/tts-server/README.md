@@ -13,6 +13,8 @@ It listens on `127.0.0.1:8765` only. Do not expose it to the network: it has no 
 
 The worker normalises loudness and converts to AAC itself, so the server only returns raw WAV.
 
+The server does not report word timings, so the worker estimates them at each clip's pace. For Kokoro without a GPU, the worker's own `TTS_PROVIDER=kokoro` is simpler and reports Kokoro's measured word timings (see "Voice with Kokoro" in `apps/worker/README.md`); this server is for a GPU PC or Chatterbox.
+
 ## Engines
 
 Pick one with `TTS_ENGINE`.

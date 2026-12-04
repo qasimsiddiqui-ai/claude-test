@@ -1,7 +1,7 @@
 // Styles and voices: how Claude learns to make a video in any style.
 
 import { z } from "zod";
-import { getStyle, styleJsonSchema, type Block, type StyleDefinition } from "@studio/formats";
+import { anchorsSection, displaySection, getStyle, styleJsonSchema, type Block, type StyleDefinition } from "@studio/formats";
 import { KIND_RULES, soundRecipeJsonSchema } from "@studio/assets";
 import { UPLOAD_KINDS } from "../../core/assets";
 import { styleLibrarySlice } from "../../core/library";
@@ -96,9 +96,15 @@ export const getStyleTool = defineTool({
     if (parts.has("guide")) {
       out.push(`\n## Style guide\n\n${s.guide.trim()}`);
       structured.guide = s.guide;
+      // Narrated styles: what the voice says vs what is shown, and (for styles that cut on words) word anchors.
+      if (s.sound.narration) {
+        const spoken = [displaySection, ...(s.wordAnchors ? [anchorsSection] : [])].join("\n\n");
+        out.push(`\n${spoken}`);
+        structured.spokenWords = { display: true, wordAnchors: Boolean(s.wordAnchors), guide: spoken };
+      }
     }
     if (parts.has("blocks")) {
-      out.push(`\n## Blocks (${s.blocks.length})\n\nEvery scene is one block; \`type\` picks it. Every block also has \`id\`, \`lines\` and optional \`holdSeconds\`.\n\n${s.blocks.map(blockMarkdown).join("\n")}`);
+      out.push(`\n## Blocks (${s.blocks.length})\n\nEvery scene is one block; \`type\` picks it. Every block also has \`id\`, \`lines\` and optional \`holdSeconds\`${s.wordAnchors ? " and \`start\` (a word anchor)" : ""}.\n\n${s.blocks.map(blockMarkdown).join("\n")}`);
       structured.blocks = s.blocks;
     }
     if (parts.has("schema")) {

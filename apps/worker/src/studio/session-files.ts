@@ -5,19 +5,19 @@
 // `readSpecFromRoot` reads it back with Remotion's own parser.
 
 import { CodemodsInternals } from "@remotion/codemods";
-import type { VideoSpec } from "@studio/video-spec";
+import type { VideoSpec, WordTiming } from "@studio/video-spec";
 
 /** Files in the session's public folder: assetId -> file name, lineId -> clip file and length. */
 export type SessionMedia = {
   assets: Record<string, string>;
-  audio: Record<string, { file: string; durationMs: number }>;
+  audio: Record<string, { file: string; durationMs: number; words?: WordTiming[] }>;
 };
 
 /** The props the app's get_preview_props tool returns (ShortProps of @studio/renderer-remotion). */
 export type PreviewProps = {
   spec: VideoSpec;
   assets: Record<string, string>;
-  audio: Record<string, { url: string; durationMs: number }>;
+  audio: Record<string, { url: string; durationMs: number; words?: WordTiming[] }>;
 };
 
 export const compositionIdFor = (videoNumber: number) => `video-${videoNumber}`;
@@ -26,7 +26,7 @@ export const compositionIdFor = (videoNumber: number) => `video-${videoNumber}`;
 export function sessionMedia(props: Pick<PreviewProps, "assets" | "audio">, fileFor: (url: string) => string): SessionMedia {
   return {
     assets: Object.fromEntries(Object.entries(props.assets).map(([id, url]) => [id, fileFor(url)])),
-    audio: Object.fromEntries(Object.entries(props.audio).map(([id, a]) => [id, { file: fileFor(a.url), durationMs: a.durationMs }])),
+    audio: Object.fromEntries(Object.entries(props.audio).map(([id, a]) => [id, { file: fileFor(a.url), durationMs: a.durationMs, ...(a.words ? { words: a.words } : {}) }])),
   };
 }
 

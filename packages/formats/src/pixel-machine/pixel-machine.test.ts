@@ -155,8 +155,8 @@ describe("beats", () => {
     startFrame: 100,
     endFrame: 250,
     lines: [
-      { lineId: "a", sceneId: "s", text: "x", startFrame: 106, endFrame: 150, fromAudio: false },
-      { lineId: "b", sceneId: "s", text: "y", startFrame: 156, endFrame: 200, fromAudio: false },
+      { lineId: "a", sceneId: "s", text: "x", startFrame: 106, endFrame: 150, fromAudio: false, words: [], wordsFromAudio: false },
+      { lineId: "b", sceneId: "s", text: "y", startFrame: 156, endFrame: 200, fromAudio: false, words: [], wordsFromAudio: false },
     ],
   };
   it("resolves start, end, lines, offsets and seconds, clamped to the scene", () => {

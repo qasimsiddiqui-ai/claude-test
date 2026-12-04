@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { RenderInput } from "@studio/video-spec";
+import { lineWords, type RenderInput } from "@studio/video-spec";
 import { probe } from "./ffmpeg";
 import { sleep } from "./retry";
 import { FakeStudio } from "./test/fake-studio";
@@ -61,7 +61,7 @@ function renderPayload(extra: Record<string, unknown> = {}) {
     renderer: "remotion",
     spec: testSpec(),
     assets: { a1: img },
-    audio: { l1: { url: clip, durationMs: 1200 } },
+    audio: { l1: { url: clip, durationMs: 1200, words: [{ word: "Hi", startMs: 0, endMs: 400 }] } },
     inputHash: "rh1",
     quality: "draft",
     ...extra,
@@ -105,6 +105,12 @@ describe.skipIf(!hasFfmpeg)("worker against a fake Studio API", { timeout: 30_00
       const f = await writeBytes(cacheDir, `${clip.lineId}.m4a`, asset.bytes!);
       const facts = await probe(f);
       expect(facts.audio).toMatchObject({ codec: "aac", sampleRate: 48000, channels: 1 });
+      // One timing per spoken word, in order, inside the clip (the fake voice paces them evenly).
+      const line = clip.lineId === "l1" ? "Hello world, this is a test." : "Second line.";
+      expect(clip.words.map((w) => w.word)).toEqual(lineWords(line));
+      expect(clip.words[0]!.startMs).toBe(0);
+      expect(clip.words.at(-1)!.endMs).toBeLessThanOrEqual(clip.durationMs);
+      for (let i = 1; i < clip.words.length; i++) expect(clip.words[i]!.startMs).toBeGreaterThanOrEqual(clip.words[i - 1]!.endMs);
     }
     expect(studio.assets.get(result.clips[0]!.assetId)!.inputHash).toBe("h1");
   });
@@ -119,6 +125,35 @@ describe.skipIf(!hasFfmpeg)("worker against a fake Studio API", { timeout: 30_00
     await studio.waitFor(() => job.status === "done", 20_000, "tts job done");
     expect(synths).toBe(2);
     expect(job.result).toMatchObject({ type: "tts", clips: [{ lineId: "l1", transcriptScore: 1 }] });
+  });
+
+  it("matches a provider's words to the line, and estimates them when it reports none", async () => {
+    const tts = new FakeTtsProvider();
+    const orig = tts.synthesize.bind(tts);
+    let call = 0;
+    tts.synthesize = async (...a) => {
+      const r = await orig(...a);
+      // first line: a model that splits "farmland" and drops "In"; second: no timings at all
+      return ++call === 1
+        ? { ...r, words: [{ word: "Gates", startMs: 100, endMs: 400 }, { word: "bought", startMs: 450, endMs: 700 }, { word: "farm", startMs: 720, endMs: 900 }, { word: "land", startMs: 900, endMs: 1200 }] }
+        : { ...r, words: undefined };
+    };
+    const job = studio.enqueue(
+      ttsPayload([
+        { lineId: "l1", text: "In short, Gates bought farmland.", inputHash: "h1" },
+        { lineId: "l2", text: "Nobody saw it coming.", inputHash: "h2" },
+      ]),
+    );
+    startWorker({ tts });
+    await studio.waitFor(() => job.status === "done", 20_000, "tts job done");
+    if (job.result?.type !== "tts") throw new Error("no tts result");
+    const [a, b] = job.result.clips;
+    expect(a!.words.map((w) => w.word)).toEqual(["In", "short", "Gates", "bought", "farmland"]);
+    expect(a!.words[2]).toEqual({ word: "Gates", startMs: 100, endMs: 400 });
+    expect(a!.words[4]).toEqual({ word: "farmland", startMs: 720, endMs: 1200 });
+    expect(a!.words[0]!.startMs).toBe(0);
+    expect(b!.words.map((w) => w.word)).toEqual(["Nobody", "saw", "it", "coming"]);
+    expect(b!.words.at(-1)!.endMs).toBe(b!.durationMs);
   });
 
   it("keeps the best attempt after 3 low scores and still completes", async () => {
@@ -157,6 +192,7 @@ describe.skipIf(!hasFfmpeg)("worker against a fake Studio API", { timeout: 30_00
     expect(asset).toMatchObject({ kind: "render", contentType: "video/mp4", width: 64, height: 64, inputHash: "rh1" });
     expect(asset.bytes!.length).toBe(first.result.sizeBytes);
     expect(renderer.inputs[0]!.audio.l1!.durationMs).toBe(1200);
+    expect(renderer.inputs[0]!.audio.l1!.words).toEqual([{ word: "Hi", startMs: 0, endMs: 400 }]);
     expect(first.progress.some((p) => p.message?.startsWith("rendering draft"))).toBe(true);
 
     // Same assets with fresh signatures: served from the cache, not downloaded again.

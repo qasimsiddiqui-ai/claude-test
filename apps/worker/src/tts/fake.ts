@@ -1,9 +1,10 @@
-// Fake voice for machines without a GPU: a quiet sine tone (or silence) as long
-// as the line would take to read, and a "transcript" equal to the input text.
+// Fake voice for tests and machines without a voice model: a quiet sine tone (or
+// silence) as long as the line would take to read, evenly paced word timings
+// over it, and a "transcript" equal to the input text.
 // Lets the whole pipeline (claim, loudness, upload, timing, render) run anywhere.
 
 import { readFile } from "node:fs/promises";
-import type { TtsRequest, TtsResult } from "@studio/video-spec";
+import { estimateWordTimings, type TtsRequest, type TtsResult } from "@studio/video-spec";
 import { ffmpeg } from "../ffmpeg";
 import { sleep } from "../retry";
 import { wavDurationMs, type WorkerTtsProvider } from "./types";
@@ -33,7 +34,7 @@ export class FakeTtsProvider implements WorkerTtsProvider {
   }
 
   async describe() {
-    return "fake (sine tone, no GPU)";
+    return "fake (sine tone with estimated word timings)";
   }
 
   async synthesize(req: TtsRequest, outFile: string, signal?: AbortSignal): Promise<TtsResult> {
@@ -46,7 +47,7 @@ export class FakeTtsProvider implements WorkerTtsProvider {
         : ["-f", "lavfi", "-i", `sine=frequency=${req.voice.voiceId === "tone-high" ? 440 : 220}:sample_rate=24000:duration=${seconds}`];
     await ffmpeg([...src, "-af", "volume=0.3", "-ac", "1", "-c:a", "pcm_s16le", outFile], signal);
     const durationMs = wavDurationMs(await readFile(outFile)) ?? Math.round(Number(seconds) * 1000);
-    return { file: outFile, durationMs, contentType: "audio/wav" };
+    return { file: outFile, durationMs, contentType: "audio/wav", words: estimateWordTimings(req.text, durationMs) };
   }
 
   async transcribe(_file: string, expectedText: string): Promise<string | null> {

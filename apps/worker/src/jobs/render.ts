@@ -49,7 +49,7 @@ async function resolveInputs(
     await mapLimit(audioEntries, 4, async ([lineId, a]) => {
       const name = await ctx.cache.get(a.url, ctx.signal);
       tick();
-      return [lineId, { url: files.urlFor(name), durationMs: a.durationMs }] as const;
+      return [lineId, { url: files.urlFor(name), durationMs: a.durationMs, ...(a.words ? { words: a.words } : {}) }] as const;
     }),
   );
   ctx.log.info("inputs ready", { assets: assetEntries.length, clips: audioEntries.length, ms: Date.now() - started });
