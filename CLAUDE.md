@@ -1,6 +1,6 @@
 # Shorts Studio
 
-Kanban pipeline for short videos. `PLAN.md` holds the design and its reasons; `DEPLOY.md` the setup steps. Scripts live in the root and workspace `package.json` files.
+Kanban pipeline for short videos. `docs/PRODUCT.md` says what the studio is (styles, steps, stops, assets, build order); `docs/GLOSSARY.md` fixes the words (style, block, step, stop, asset…), so use them in code, UI and docs; `docs/adr/` records decisions not to reopen. `PLAN.md` holds the technical design; `DEPLOY.md` the setup steps. Scripts live in the root and workspace `package.json` files.
 
 ## Where things go
 
