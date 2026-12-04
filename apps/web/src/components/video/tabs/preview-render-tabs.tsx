@@ -17,21 +17,32 @@ import { stableUrl, useVideo } from "../video-context";
 
 type Render = NonNullable<Detail["draft"]>;
 
-export function VideoTab() {
+/** The frame shape of a video of this size, for stills and players. */
+export function aspectClass(size: string) {
+  return size === "16:9" ? "aspect-video" : size === "1:1" ? "aspect-square" : "aspect-[9/16]";
+}
+
+function useQueue() {
   const { data, videoId, run } = useVideo();
   const [busy, setBusy] = useState<string | null>(null);
+  const active = (type: string) => data.jobs.some((j) => j.type === type && (j.status === "queued" || j.status === "running"));
+  const queue = async (key: string, input: Parameters<typeof queueJobAction>[1]) => {
+    setBusy(key);
+    await run(() => queueJobAction(videoId, input), { success: (r) => r.message });
+    setBusy(null);
+  };
+  return { busy, active, queue };
+}
+
+/** Preview: key stills and the low-resolution draft, then the stop. */
+export function PreviewTab() {
+  const { data } = useVideo();
+  const { busy, active, queue } = useQueue();
   const [still, setStill] = useState<number | null>(null);
   const fps = data.timeline?.fps ?? 30;
   const poster = data.stills[0] ? stableUrl(data.stills[0].id, data.stills[0].url) : undefined;
-  const active = (type: string) => data.jobs.some((j) => j.type === type && (j.status === "queued" || j.status === "running"));
-
-  async function act(key: string, fn: () => Promise<unknown>) {
-    setBusy(key);
-    await fn();
-    setBusy(null);
-  }
-  const queue = (key: string, input: Parameters<typeof queueJobAction>[1]) =>
-    act(key, () => run(() => queueJobAction(videoId, input), { success: (r) => r.message }));
+  const aspect = aspectClass(data.video.size);
+  const wide = data.video.size === "16:9";
 
   return (
     <div className="flex flex-col gap-4">
@@ -40,7 +51,7 @@ export function VideoTab() {
 
       <Section
         title="Stills"
-        description={data.stills.length ? "One frame per scene. Check for clipped text, empty areas or a wrong image before rendering." : "Representative frames rendered on the PC, quicker than a full render."}
+        description={data.stills.length ? "One frame per scene. Check for clipped text, empty areas or a wrong image before approving." : "Key frames rendered on a worker, quicker than a full render."}
         actions={
           <>
             {data.stills.length ? <FreshBadge fresh={data.stillsFresh} /> : null}
@@ -59,12 +70,12 @@ export function VideoTab() {
               </EmptyMedia>
               <EmptyTitle>No stills yet</EmptyTitle>
               <EmptyDescription>
-                {data.video.spec ? "Make stills to preview each scene. The PC worker renders them in a few seconds." : "Save a valid script first."}
+                {data.video.spec ? "Entering Preview queues them; a worker renders them in a few seconds." : "Save a valid script first."}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
-          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          <ul className={wide ? "grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4" : "grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"}>
             {data.stills.map((s, i) => (
               <li key={s.id}>
                 <button
@@ -74,7 +85,7 @@ export function VideoTab() {
                   aria-label={`Open still at frame ${s.frame ?? "?"}`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived links */}
-                  <img src={stableUrl(s.id, s.url)} alt="" loading="lazy" className="aspect-[9/16] w-full object-cover transition-transform group-hover/still:scale-[1.02]" />
+                  <img src={stableUrl(s.id, s.url)} alt="" loading="lazy" className={`${aspect} w-full object-cover transition-transform group-hover/still:scale-[1.02]`} />
                   <span className="flex justify-between px-1.5 py-1 font-mono text-[10px] text-muted-foreground tabular-nums">
                     <span>f{s.frame ?? "?"}</span>
                     <span>{s.frame !== null ? `${(s.frame / fps).toFixed(1)}s` : ""}</span>
@@ -86,49 +97,75 @@ export function VideoTab() {
         )}
       </Section>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <RenderCard
-          title="Draft"
-          description="Lower quality, for checking timing and layout."
-          render={data.draft}
-          poster={poster}
-          action={
-            <Button size="sm" variant="outline" onClick={() => queue("draft", { type: "render", quality: "draft" })} disabled={busy !== null || active("render") || !data.video.spec}>
-              {busy === "draft" ? <Spinner data-icon="inline-start" /> : <FilmIcon data-icon="inline-start" />}
-              Render draft
-            </Button>
-          }
-        />
-        <RenderCard
-          title="Final"
-          description="Full quality. This is the file that gets approved."
-          render={data.final}
-          poster={poster}
-          action={
-            <>
-              <Button size="sm" onClick={() => queue("final", { type: "render", quality: "final" })} disabled={busy !== null || active("render") || !data.video.spec}>
-                {busy === "final" ? <Spinner data-icon="inline-start" /> : <ClapperboardIcon data-icon="inline-start" />}
-                Render final
-              </Button>
-              {data.final?.fresh ? (
-                <Badge variant="outline" className="h-7 border-emerald-500/30 px-2.5 text-emerald-700 dark:text-emerald-300">
-                  <CircleCheckIcon data-icon="inline-start" />
-                  Up to date
-                </Badge>
-              ) : null}
-            </>
-          }
-        />
-      </div>
-
-      <RenderLog jobs={data.jobs} />
+      <RenderCard
+        title="Draft"
+        description="Low resolution, for checking timing and layout before the final render."
+        render={data.draft}
+        poster={poster}
+        aspect={aspect}
+        action={
+          <Button size="sm" variant="outline" onClick={() => queue("draft", { type: "render", quality: "draft" })} disabled={busy !== null || active("render") || !data.video.spec}>
+            {busy === "draft" ? <Spinner data-icon="inline-start" /> : <FilmIcon data-icon="inline-start" />}
+            {data.draft ? "Render the draft again" : "Render draft"}
+          </Button>
+        }
+      />
 
       <StillViewer stills={data.stills} fps={fps} index={still} onIndex={setStill} />
     </div>
   );
 }
 
-function RenderCard({ title, description, render, poster, action }: { title: string; description: string; render: Render | null; poster?: string; action: React.ReactNode }) {
+/** Render: the final render, its file checks and the log of every job. */
+export function RenderTab() {
+  const { data } = useVideo();
+  const { busy, active, queue } = useQueue();
+  const poster = data.stills[0] ? stableUrl(data.stills[0].id, data.stills[0].url) : undefined;
+  return (
+    <div className="flex flex-col gap-4">
+      <StageCheck stage="render" />
+      <ActiveJob jobs={data.jobs} types={["render"]} />
+      <RenderCard
+        title="Final render"
+        description="Full quality, with music and effects mixed in. When it passes its file checks the video reaches Final by itself."
+        render={data.final}
+        poster={poster}
+        aspect={aspectClass(data.video.size)}
+        action={
+          <>
+            <Button size="sm" onClick={() => queue("final", { type: "render", quality: "final" })} disabled={busy !== null || active("render") || !data.video.spec}>
+              {busy === "final" ? <Spinner data-icon="inline-start" /> : <ClapperboardIcon data-icon="inline-start" />}
+              {data.final ? "Render again" : "Render final"}
+            </Button>
+            {data.final?.fresh ? (
+              <Badge variant="outline" className="h-7 border-emerald-500/30 px-2.5 text-emerald-700 dark:text-emerald-300">
+                <CircleCheckIcon data-icon="inline-start" />
+                Up to date
+              </Badge>
+            ) : null}
+          </>
+        }
+      />
+      <RenderLog jobs={data.jobs} />
+    </div>
+  );
+}
+
+function RenderCard({
+  title,
+  description,
+  render,
+  poster,
+  aspect,
+  action,
+}: {
+  title: string;
+  description: string;
+  render: Render | null;
+  poster?: string;
+  aspect: string;
+  action: React.ReactNode;
+}) {
   return (
     <Section title={title} description={description} actions={render ? <FreshBadge fresh={render.fresh} /> : null} className="flex flex-col">
       <div className="flex flex-col gap-3">
@@ -141,7 +178,7 @@ function RenderCard({ title, description, render, poster, action }: { title: str
               preload="metadata"
               poster={poster}
               src={stableUrl(render.id, render.url)}
-              className="mx-auto aspect-[9/16] max-h-[520px] w-full rounded-lg bg-black object-contain"
+              className={`mx-auto max-h-[520px] w-full rounded-lg bg-black object-contain ${aspect} ${aspect === "aspect-video" ? "max-w-3xl" : "max-w-sm"}`}
               aria-label={`${title} render`}
             />
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
@@ -156,7 +193,7 @@ function RenderCard({ title, description, render, poster, action }: { title: str
                 <TimeAgo iso={String(render.createdAt)} />
               </span>
             </div>
-            {!render.fresh ? <p className="text-xs text-amber-700 dark:text-amber-300">The script or audio changed after this render. Render again to see the changes.</p> : null}
+            {!render.fresh ? <p className="text-xs text-amber-700 dark:text-amber-300">The script or voice changed after this render. Render again to see the changes.</p> : null}
           </>
         ) : (
           <div className="flex h-48 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-center text-sm text-muted-foreground">
@@ -174,9 +211,9 @@ function RenderLog({ jobs }: { jobs: DetailJob[] }) {
   const { run } = useVideo();
   const [cancelling, setCancelling] = useState<string | null>(null);
   return (
-    <Section title="Render log" description="Every job for this video: voice, stills and renders.">
+    <Section title="Render log" description="Every job for this video: voice clips, stills and renders, with their errors.">
       {jobs.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No jobs yet. Jobs appear here when the card enters Audio or Video, or when you start one.</p>
+        <p className="text-sm text-muted-foreground">No jobs yet. Jobs appear here when the video enters Voice, Preview or Render, or when you start one.</p>
       ) : (
         <div className="-mx-4 overflow-x-auto">
           <Table className="min-w-[640px]">

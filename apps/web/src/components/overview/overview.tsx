@@ -24,7 +24,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { StageStatusBadge } from "@/components/stage-status-badge";
 import { NewVideoDialog } from "@/components/shell/new-video-dialog";
-import type { ShellFormat } from "@/components/shell/types";
 import { describeEvent, eventActor, jobLabel } from "@/lib/format";
 import { TimeAgo } from "@/components/time-ago";
 import { cn } from "@/lib/utils";
@@ -37,7 +36,7 @@ async function fetchOverview(): Promise<OverviewView> {
   return res.json();
 }
 
-export function Overview({ initial, formats }: { initial: OverviewView; formats: ShellFormat[] }) {
+export function Overview({ initial }: { initial: OverviewView }) {
   const { data } = useQuery({
     queryKey: ["overview"],
     queryFn: fetchOverview,
@@ -58,7 +57,7 @@ export function Overview({ initial, formats }: { initial: OverviewView; formats:
         </div>
       </div>
 
-      {isEmpty ? <WelcomeCard formats={formats} hasWorker={v.workers.length > 0} /> : null}
+      {isEmpty ? <WelcomeCard hasWorker={v.workers.length > 0} /> : null}
 
       <StatCards stats={v.stats} online={online} hasWorker={v.workers.length > 0} />
 
@@ -66,21 +65,21 @@ export function Overview({ initial, formats }: { initial: OverviewView; formats:
         <Card className="@5xl/main:col-span-2">
           <CardHeader>
             <CardTitle>Finished per week</CardTitle>
-            <CardDescription>Videos approved in the last 12 weeks · {totalFinished} total</CardDescription>
+            <CardDescription>Videos that reached Final in the last 12 weeks · {totalFinished} total</CardDescription>
           </CardHeader>
           <CardContent className="relative px-2 sm:px-4">
             <FinishedChart data={v.perWeek} />
             {totalFinished === 0 ? (
               <p className="pointer-events-none absolute inset-0 flex items-center justify-center pb-6 text-sm text-muted-foreground">
-                Approved videos will show up here.
+                Finished videos will show up here.
               </p>
             ) : null}
           </CardContent>
         </Card>
-        <PcStatus workers={v.workers} running={v.running} />
+        <WorkerStatus workers={v.workers} running={v.running} />
       </div>
 
-      <StageStrip counts={v.stepCounts} />
+      <StepStrip counts={v.stepCounts} />
 
       <div className="grid grid-cols-1 gap-4 px-4 lg:px-6 @5xl/main:grid-cols-3">
         <AttentionCard items={v.attention} />
@@ -90,7 +89,7 @@ export function Overview({ initial, formats }: { initial: OverviewView; formats:
   );
 }
 
-function WelcomeCard({ formats, hasWorker }: { formats: ShellFormat[]; hasWorker: boolean }) {
+function WelcomeCard({ hasWorker }: { hasWorker: boolean }) {
   return (
     <div className="px-4 lg:px-6">
       <Card className="bg-linear-to-br from-primary/[0.04] to-card">
@@ -101,21 +100,24 @@ function WelcomeCard({ formats, hasWorker }: { formats: ShellFormat[]; hasWorker
           <div className="flex-1">
             <p className="font-medium">Start your first video</p>
             <p className="text-sm text-muted-foreground">
-              Create a card with a title and a format. Then connect Claude to research and script it
-              {hasWorker ? "." : ", and add your PC worker for voice and rendering."}
+              Create a video with a title, a style and a size, or start from a style on the{" "}
+              <Link href="/styles" className="underline underline-offset-2">
+                Styles
+              </Link>{" "}
+              page. Then connect Claude to research and script it
+              {hasWorker ? "." : ", and add a worker for voice and rendering."}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             {!hasWorker ? (
               <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/settings#workers" />}>
-                Add PC worker
+                Add a worker
               </Button>
             ) : null}
             <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/settings#claude" />}>
               Connect Claude
             </Button>
             <NewVideoDialog
-              formats={formats}
               trigger={
                 <Button size="sm">
                   <PlusIcon data-icon="inline-start" />
@@ -170,12 +172,12 @@ function StatCards({ stats, online, hasWorker }: { stats: OverviewView["stats"];
   );
 }
 
-function PcStatus({ workers, running }: { workers: OverviewView["workers"]; running: OverviewView["running"] }) {
+function WorkerStatus({ workers, running }: { workers: OverviewView["workers"]; running: OverviewView["running"] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>PC worker</CardTitle>
-        <CardDescription>Voice and rendering run on your GPU PC.</CardDescription>
+        <CardTitle>Workers</CardTitle>
+        <CardDescription>Voice and rendering run on a worker, on any machine.</CardDescription>
         <CardAction>
           <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/settings#workers" />}>
             Manage
@@ -190,7 +192,7 @@ function PcStatus({ workers, running }: { workers: OverviewView["workers"]; runn
                 <MonitorIcon />
               </EmptyMedia>
               <EmptyTitle>No worker yet</EmptyTitle>
-              <EmptyDescription>Add your PC in Settings to make voice clips and renders.</EmptyDescription>
+              <EmptyDescription>Add a worker in Settings to make voice clips and renders.</EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
               <Button size="sm" nativeButton={false} render={<Link href="/settings#workers" />}>
@@ -245,7 +247,7 @@ function PcStatus({ workers, running }: { workers: OverviewView["workers"]; runn
   );
 }
 
-function StageStrip({ counts }: { counts: OverviewView["stepCounts"] }) {
+function StepStrip({ counts }: { counts: OverviewView["stepCounts"] }) {
   const max = Math.max(1, ...counts.map((c) => c.count));
   return (
     <div className="px-4 lg:px-6">
@@ -286,7 +288,7 @@ function AttentionCard({ items }: { items: OverviewView["attention"] }) {
     <Card className="@5xl/main:col-span-2">
       <CardHeader>
         <CardTitle>Needs attention</CardTitle>
-        <CardDescription>Failed jobs and cards waiting for your review.</CardDescription>
+        <CardDescription>Failed jobs and videos waiting at a stop for an owner or admin.</CardDescription>
       </CardHeader>
       <CardContent className="px-0">
         {items.length === 0 ? (
@@ -371,7 +373,7 @@ function ActivityCard({ events }: { events: OverviewView["events"] }) {
                       "absolute top-1.5 left-0 size-[11px] rounded-full border-2 border-card",
                       e.type.includes("failed") || e.type.includes("blocked")
                         ? "bg-red-500"
-                        : e.type === "video.approved"
+                        : e.type === "approval.given"
                           ? "bg-emerald-500"
                           : actor.viaClaude
                             ? "bg-violet-500"

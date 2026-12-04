@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireManager, requirePageCtx } from "../context";
 import { getAuth } from "../auth";
 import { appUrl } from "../env";
-import { setEnabledStyles } from "../core/styles";
+import { setEnabledStyles, setStyleEnabled } from "../core/styles";
 import { attachWorker, createPersonalKey, createWorker, removeWorker } from "../core/workers";
 import { attempt, type ActionResult } from "./result";
 
@@ -104,6 +104,18 @@ export async function setEnabledStylesAction(styleIds: string[]): Promise<Action
     revalidatePath("/settings");
     revalidatePath("/board");
     revalidatePath("/styles");
+    return { ok: true };
+  });
+}
+
+/** The switch on a style's page: one style on or off for this workspace (owners and admins). */
+export async function setStyleEnabledAction(styleId: string, on: boolean): Promise<ActionResult> {
+  const ctx = await requirePageCtx();
+  return attempt(async () => {
+    await setStyleEnabled(ctx, z.string().min(1).max(100).parse(styleId), z.boolean().parse(on));
+    revalidatePath("/settings");
+    revalidatePath("/styles", "layout");
+    revalidatePath("/", "layout");
     return { ok: true };
   });
 }

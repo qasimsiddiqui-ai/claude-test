@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { KanbanSquareIcon, LayoutDashboardIcon, PlugZapIcon, Settings2Icon } from "lucide-react";
+import { KanbanSquareIcon, LayoutDashboardIcon, PaletteIcon, PlugZapIcon, Settings2Icon } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -22,6 +22,7 @@ import type { ShellUser, ShellWorkspace } from "./types";
 const NAV = [
   { title: "Overview", href: "/", icon: LayoutDashboardIcon, match: (p: string) => p === "/" },
   { title: "Board", href: "/board", icon: KanbanSquareIcon, match: (p: string) => p.startsWith("/board") || p.startsWith("/videos") },
+  { title: "Styles", href: "/styles", icon: PaletteIcon, match: (p: string) => p.startsWith("/styles") },
   { title: "Settings", href: "/settings", icon: Settings2Icon, match: (p: string) => p.startsWith("/settings") },
 ];
 
@@ -77,7 +78,7 @@ export function AppSidebar({
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton tooltip="PC worker" render={<Link href="/settings#workers" />}>
+                <SidebarMenuButton tooltip="Worker" render={<Link href="/settings#workers" />}>
                   <span className="relative flex size-4 items-center justify-center" aria-hidden>
                     <span className={workerOnline ? "size-2 rounded-full bg-emerald-500" : "size-2 rounded-full bg-muted-foreground/40"} />
                   </span>

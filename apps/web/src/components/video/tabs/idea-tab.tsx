@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LockIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,13 +11,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { updateIdeaAction } from "@/server/actions/video";
+import { languageName, useNewVideoOptions } from "@/components/shell/new-video-options";
 import { Section } from "../bits";
 import { AssigneePicker } from "../header";
 import { StageCheck } from "../stage-check";
 import { useVideo } from "../video-context";
 
 export function IdeaTab() {
-  const { data, videoId, run, formats, format } = useVideo();
+  const { data, videoId, run, archived } = useVideo();
+  const { styles, languages } = useNewVideoOptions();
   const router = useRouter();
   const v = data.video;
   const [base, setBase] = useState({ title: v.title, angle: v.angle ?? "" });
@@ -36,9 +39,17 @@ export function IdeaTab() {
 
   const dirty = title.trim() !== v.title || angle.trim() !== (v.angle ?? "").trim();
   const locked = Boolean(v.spec);
-  const formatItems = formats.some((f) => f.id === v.styleId)
-    ? formats.map((f) => ({ value: f.id, label: f.name }))
-    : [{ value: v.styleId, label: format?.name ?? v.styleId }, ...formats.map((f) => ({ value: f.id, label: f.name }))];
+  // Styles this person may start a video in, plus the video's own (it may be switched off since, or a draft).
+  const styleItems = [
+    ...(styles.some((f) => f.id === v.styleId) ? [] : [{ value: v.styleId, label: data.style?.name ?? v.styleId }]),
+    ...styles.map((f) => ({ value: f.id, label: f.pilot ? `${f.name} (draft · pilot)` : f.name })),
+  ];
+  const sizes = data.style?.sizes ?? [];
+  const sizeItems = [
+    ...(sizes.some((z) => z.size === v.size) ? [] : [{ value: v.size, label: v.size }]),
+    ...sizes.map((z) => ({ value: z.size, label: z.label })),
+  ];
+  const range = sizes.find((z) => z.size === v.size)?.lengthSeconds;
 
   async function save() {
     setSaving(true);
@@ -83,22 +94,25 @@ export function IdeaTab() {
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel>Format</FieldLabel>
+                <FieldLabel>Style</FieldLabel>
                 <Select
-                  items={formatItems}
+                  items={styleItems}
                   value={v.styleId}
-                  disabled={locked}
+                  disabled={locked || archived}
                   onValueChange={async (val) => {
                     if (!val || val === v.styleId) return;
-                    const r = await run(() => updateIdeaAction(videoId, { styleId: String(val) }), { success: "Format changed." });
+                    const next = styles.find((s) => s.id === val);
+                    const keepSize = next?.sizes.some((z) => z.size === v.size);
+                    const patch = { styleId: String(val), ...(keepSize || !next?.sizes[0] ? {} : { size: next.sizes[0].size as "9:16" }) };
+                    const r = await run(() => updateIdeaAction(videoId, patch), { success: `Style changed to ${next?.name ?? val}.` });
                     if (r.ok) router.refresh();
                   }}
                 >
-                  <SelectTrigger className="w-full" aria-label="Format">
+                  <SelectTrigger className="w-full" aria-label="Style">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {formatItems.map((f) => (
+                    {styleItems.map((f) => (
                       <SelectItem key={f.value} value={f.value}>
                         {f.label}
                       </SelectItem>
@@ -107,14 +121,71 @@ export function IdeaTab() {
                 </Select>
                 <FieldDescription>
                   {locked ? (
-                    <span className="inline-flex items-center gap-1">
-                      <LockIcon className="size-3" />
-                      Fixed once a script exists. Create a new video to use another format.
-                    </span>
+                    <Locked>Fixed once a script exists. Make a new video to use another style.</Locked>
                   ) : (
-                    (format?.description ?? "Pick the kind of video.")
+                    <>
+                      {v.pilot ? "A pilot of this draft style. " : ""}
+                      <Link href={`/styles/${v.styleId}`} className="underline underline-offset-2">
+                        Read the style
+                      </Link>
+                    </>
                   )}
                 </FieldDescription>
+              </Field>
+              <Field>
+                <FieldLabel>Size</FieldLabel>
+                <Select
+                  items={sizeItems}
+                  value={v.size}
+                  disabled={locked || archived}
+                  onValueChange={async (val) => {
+                    if (!val || val === v.size) return;
+                    const r = await run(() => updateIdeaAction(videoId, { size: String(val) as "9:16" }), { success: `Size changed to ${val}.` });
+                    if (r.ok) router.refresh();
+                  }}
+                >
+                  <SelectTrigger className="w-full" aria-label="Size">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {sizeItems.map((z) => (
+                      <SelectItem key={z.value} value={z.value}>
+                        {z.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldDescription>
+                  {locked ? (
+                    <Locked>Fixed once a script exists: the script is laid out for its size.</Locked>
+                  ) : range ? (
+                    `${range.min}–${range.max} s in this style.`
+                  ) : null}
+                </FieldDescription>
+              </Field>
+              <Field>
+                <FieldLabel>Language</FieldLabel>
+                <Select
+                  items={languages.map((l) => ({ value: l, label: languageName(l) }))}
+                  value={v.language}
+                  disabled={archived}
+                  onValueChange={async (val) => {
+                    if (!val || val === v.language) return;
+                    await run(() => updateIdeaAction(videoId, { language: String(val) as "en" }), { success: "Language changed." });
+                  }}
+                >
+                  <SelectTrigger className="w-full" aria-label="Language">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {languages.map((l) => (
+                      <SelectItem key={l} value={l}>
+                        {languageName(l)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldDescription>Narration is English only for now.</FieldDescription>
               </Field>
               <Field>
                 <FieldLabel>Assignee</FieldLabel>
@@ -126,5 +197,14 @@ export function IdeaTab() {
         </form>
       </Section>
     </div>
+  );
+}
+
+function Locked({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      <LockIcon className="size-3" />
+      {children}
+    </span>
   );
 }

@@ -10,6 +10,7 @@ import {
   ArrowRightIcon,
   CheckIcon,
   CircleAlertIcon,
+  HandIcon,
   CircleCheckBigIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -42,8 +43,11 @@ import { DiscussionToggle } from "./sidebar";
 import { useVideo } from "./video-context";
 
 export function VideoHeader() {
-  const { data, videoId, run, format, archived, move } = useVideo();
+  const { data, videoId, run, archived, move, tab, setTab } = useVideo();
   const v = data.video;
+  const current = data.steps.find((s) => s.current);
+  // At a stop the way on is the stop panel in that step's tab (approve there, nowhere else).
+  const atStop = Boolean(current?.stop && !current.approval?.valid);
   const router = useRouter();
   const { next, moving, blocked, moveNext, dismiss } = move;
   const approved = Boolean(v.finishedAt);
@@ -58,7 +62,13 @@ export function VideoHeader() {
           Board
         </Button>
         <span className="font-mono text-xs tabular-nums">#{v.number}</span>
-        <Badge variant="outline">{format ? format.name : `${v.styleId} v${v.styleVersion}`}</Badge>
+        <Badge variant="outline" render={<Link href={`/styles/${v.styleId}`} />} title="Style">
+          {data.style ? data.style.name : v.styleId} v{v.styleVersion}
+        </Badge>
+        <Badge variant="outline" className="font-mono" title="Size">
+          {v.size}
+        </Badge>
+        {v.pilot ? <Badge variant="outline">Pilot</Badge> : null}
         <Badge variant="outline" className={style.className}>
           {approved ? <CircleCheckBigIcon data-icon="inline-start" /> : <span className={cn("size-1.5 rounded-full", style.dotClassName)} aria-hidden />}
           {STEP_LABELS[v.step]} · {stageStatusLabel(v.stepStatus, approved)}
@@ -73,7 +83,13 @@ export function VideoHeader() {
         <div className="flex shrink-0 items-center gap-2">
           <AssigneePicker className="min-w-0 flex-1 sm:min-w-40 sm:flex-none" />
           <DiscussionToggle />
-          {next && !approved ? (
+          {atStop && tab !== v.step ? (
+            <Button variant="outline" onClick={() => setTab(v.step)}>
+              <HandIcon data-icon="inline-start" />
+              {STEP_LABELS[v.step]} stop
+            </Button>
+          ) : null}
+          {next && !approved && !atStop ? (
             <Button onClick={() => void moveNext()} disabled={moving || archived}>
               {moving ? <Spinner data-icon="inline-start" /> : null}
               <span className="hidden sm:inline">Move to</span>

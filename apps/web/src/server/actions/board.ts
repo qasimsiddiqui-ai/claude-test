@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { STEP_LABELS, StepSchema } from "@studio/contracts";
-import { SIZES } from "@studio/video-spec";
+import { LANGUAGES, SIZES } from "@studio/video-spec";
 import { requirePageCtx } from "../context";
 import { createVideo, getVideoOrThrow, moveVideo, reorderVideo } from "../core/pipeline";
 import { attempt, type ActionResult } from "./result";
@@ -12,6 +12,7 @@ const CreateInput = z.object({
   title: z.string().trim().min(1, "Give the video a title.").max(200),
   styleId: z.string().min(1, "Pick a style."),
   size: z.enum(SIZES).optional(),
+  language: z.enum(LANGUAGES).optional(),
   angle: z.string().max(2000).optional().nullable(),
 });
 
@@ -22,6 +23,7 @@ export async function createVideoAction(input: z.input<typeof CreateInput>): Pro
     const video = await createVideo(ctx, data);
     revalidatePath("/board");
     revalidatePath("/");
+    revalidatePath("/styles", "layout");
     return { ok: true, id: video.id, number: video.number };
   });
 }

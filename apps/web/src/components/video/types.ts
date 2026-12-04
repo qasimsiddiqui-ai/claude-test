@@ -18,7 +18,7 @@ export type DetailCheck = Detail["checks"][number];
 
 export type { Issue };
 
-/** How the script editor draws a field, derived from the format's JSON schema (see script/schema-fields.ts). */
+/** How the script editor draws a field, derived from the style's JSON schema (see script/schema-fields.ts). */
 export type FieldType =
   | { kind: "text"; multiline: boolean; maxLength: number | null }
   | { kind: "number"; integer: boolean; min: number | null; max: number | null }
@@ -72,15 +72,12 @@ export type FormatInfo = {
   metaFields: SceneField[];
 };
 
-export type VoiceOption = { provider: string; id: string; name: string; language?: string };
-
 export type PageStatic = {
   videoId: string;
   currentUserId: string;
   archived: boolean;
+  /** The video's style, as the script editor needs it (null when this app does not have its version). */
   format: FormatInfo | null;
-  formats: { id: string; name: string }[];
-  voices: VoiceOption[];
 };
 
 /** Loose shape of a script while it is being edited. */

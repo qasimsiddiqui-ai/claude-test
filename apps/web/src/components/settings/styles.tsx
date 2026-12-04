@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
@@ -34,13 +35,15 @@ export function StylesSection({ styles, enabled, canManage }: { styles: StyleRow
   }
 
   return (
-    <SettingsSection id="styles" title="Styles" description="Published styles offered when creating a video. Existing videos keep their style.">
+    <SettingsSection id="styles" title="Styles" description="Published styles offered when making a video. Existing videos keep their style. Open a style to read it.">
       <ul className="divide-y rounded-lg border">
         {styles.map((f) => (
           <li key={f.id} className="flex items-start gap-3 px-3 py-3">
             <div className="min-w-0 flex-1">
               <label htmlFor={`style-${f.id}`} className="text-sm font-medium">
-                {f.name}
+                <Link href={`/styles/${f.id}`} className="hover:underline">
+                  {f.name}
+                </Link>
                 <span className="ml-2 font-mono text-[11px] font-normal text-muted-foreground">
                   {f.id} v{f.version}
                 </span>

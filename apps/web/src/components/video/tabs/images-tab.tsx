@@ -233,7 +233,7 @@ function ImageCard({ image, missing, onUseFor, onEdit }: { image: DetailImage; m
             </DropdownMenu>
           ) : null}
         </div>
-        {missingCredit ? <p className="text-destructive">Add a licence and an author before the card can leave Images.</p> : null}
+        {missingCredit ? <p className="text-destructive">Add a licence and an author before the video can leave Assets.</p> : null}
       </div>
     </li>
   );

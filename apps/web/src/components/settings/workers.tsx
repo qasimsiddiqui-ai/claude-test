@@ -27,7 +27,7 @@ import { ReadOnlyNote, SettingsSection } from "./section";
 
 export type WorkerCaps = {
   jobTypes?: string[];
-  renderers?: { id: string; version: string; formats: { id: string; versions: number[] }[] }[];
+  renderers?: { id: string; version: string; styles?: { id: string; versions: number[] }[]; formats?: { id: string; versions: number[] }[] }[];
   voices?: { provider: string; id: string; name: string; language?: string }[];
   host?: string;
 } | null;
@@ -57,7 +57,7 @@ export function WorkersSection({
     <SettingsSection
       id="workers"
       title="Workers"
-      description="The worker on your GPU PC makes voice clips and renders. It only connects out to this app; nothing needs to be opened on your network."
+      description="A worker makes voice clips and renders. It runs on any machine and only connects out to the studio; nothing needs to be opened on your network."
       action={
         canManage ? (
           <Button size="sm" onClick={() => setAddOpen(true)}>
@@ -76,7 +76,7 @@ export function WorkersSection({
               </EmptyMedia>
               <EmptyTitle>No worker yet</EmptyTitle>
               <EmptyDescription>
-                Add one, run it on your PC with the key it gives you, and it shows up here as online.
+                Add one, run it on any machine with the key it gives you, and it shows up here as online.
               </EmptyDescription>
             </EmptyHeader>
             {canManage ? (
@@ -106,10 +106,11 @@ export function WorkersSection({
 function capsSummary(c: WorkerCaps) {
   if (!c) return null;
   const renderers = (c.renderers ?? []).map((r) => `${r.id} ${r.version}`);
-  const formats = [...new Set((c.renderers ?? []).flatMap((r) => r.formats.map((f) => f.id)))];
+  // Protocol 2 reports `styles`; a worker still on protocol 1 reported `formats`.
+  const styles = [...new Set((c.renderers ?? []).flatMap((r) => (r.styles ?? r.formats ?? []).map((f) => f.id)))];
   const voices = c.voices ?? [];
   const providers = [...new Set(voices.map((v) => v.provider))];
-  return { renderers, formats, voices, providers, host: c.host, jobTypes: c.jobTypes ?? [] };
+  return { renderers, styles, voices, providers, host: c.host, jobTypes: c.jobTypes ?? [] };
 }
 
 function WorkerItem({ worker, canManage }: { worker: WorkerRow; canManage: boolean }) {
@@ -170,8 +171,8 @@ function WorkerItem({ worker, canManage }: { worker: WorkerRow; canManage: boole
           </dd>
           <dt className="text-muted-foreground">Renderers</dt>
           <dd>{caps.renderers.join(", ") || "none"}</dd>
-          <dt className="text-muted-foreground">Formats</dt>
-          <dd>{caps.formats.join(", ") || "none"}</dd>
+          <dt className="text-muted-foreground">Styles</dt>
+          <dd>{caps.styles.join(", ") || "none"}</dd>
           <dt className="text-muted-foreground">Voices</dt>
           <dd>
             {caps.voices.length
@@ -238,7 +239,7 @@ function AttachWorker({ attachable }: { attachable: { id: string; name: string }
 function AddWorkerDialog({ open, onOpenChange, appUrl }: { open: boolean; onOpenChange: (o: boolean) => void; appUrl: string }) {
   const id = useId();
   const router = useRouter();
-  const [name, setName] = useState("Studio PC");
+  const [name, setName] = useState("Studio worker");
   const [error, setError] = useState<string | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -248,7 +249,7 @@ function AddWorkerDialog({ open, onOpenChange, appUrl }: { open: boolean; onOpen
     if (!o) {
       setKey(null);
       setError(null);
-      setName("Studio PC");
+      setName("Studio worker");
     }
   }
 
@@ -280,14 +281,14 @@ function AddWorkerDialog({ open, onOpenChange, appUrl }: { open: boolean; onOpen
             </DialogHeader>
             <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">
               <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-              Anyone with this key can take jobs and read this workspace&apos;s files. Keep it on the PC only.
+              Anyone with this key can take jobs and read this workspace&apos;s files. Keep it on the worker&apos;s machine only.
             </div>
             <Field>
               <FieldLabel>API key</FieldLabel>
               <CopyField value={key} />
             </Field>
             <Field>
-              <FieldLabel>On the PC, in the repository</FieldLabel>
+              <FieldLabel>On the worker&apos;s machine, in the repository</FieldLabel>
               <FieldDescription>
                 Put this in <code className="font-mono">apps/worker/.env</code>, then run <code className="font-mono">npm run check -w worker</code> and{" "}
                 <code className="font-mono">npm run worker</code>.
@@ -307,7 +308,7 @@ function AddWorkerDialog({ open, onOpenChange, appUrl }: { open: boolean; onOpen
           <form onSubmit={submit} className="grid gap-4">
             <DialogHeader>
               <DialogTitle>Add a worker</DialogTitle>
-              <DialogDescription>Creates an API key for the program that runs on your GPU PC.</DialogDescription>
+              <DialogDescription>Creates an API key for the worker program, on whichever machine runs it.</DialogDescription>
             </DialogHeader>
             <Field>
               <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>

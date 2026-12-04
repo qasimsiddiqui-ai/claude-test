@@ -4,7 +4,7 @@
 // changeVideo (./change.ts), which keeps the stored step status in sync.
 
 import { STEPS, STEP_LABELS, isStop, type Step } from "@studio/contracts";
-import { getStyle, sizeList, styleSize, validateSpec } from "@studio/formats";
+import { getStyle, listStyles, sizeList, styleSize, validateSpec } from "@studio/formats";
 import { ensureIds, isSize, LANGUAGES, SIZE_DIMENSIONS, SIZES, type Issue, type Size, type VideoSpec, type Voice } from "@studio/video-spec";
 import type { VideoRow } from "@studio/db";
 import type { Ctx } from "../context";
@@ -13,7 +13,8 @@ import { InputError } from "./media";
 import { addNote, type StepNoteInput } from "./notes";
 import { queueJob } from "./jobs";
 import { SILENT_VOICE, parseSound, voiceKey, workspaceVoices, type SoundRecommendation, type VideoSound } from "./sound";
-import { availableStyles, loadVideoState, stepIndex, type VideoState } from "./state";
+import { enabledStyleIds, loadVideoState, stepIndex, type VideoState } from "./state";
+import { startRule } from "./styles";
 import { checkStepExit, isApproved, isSkipped, nextStep, renderFileChecks } from "./steps";
 import { recordApprovalRequest } from "./approvals";
 
@@ -37,13 +38,12 @@ function parseLanguage(language: string | undefined): string {
   return l;
 }
 
-/** A style a new video may use, by id. Draft styles are only for pilots, made by an owner or admin. */
+/** A style a new video may use, by id (startRule: draft styles only for pilots, made by an owner or admin). */
 async function pickStyle(ctx: Ctx, styleId: string) {
-  const style = (await availableStyles(ctx)).find((s) => s.id === styleId);
+  const style = listStyles().find((s) => s.id === styleId);
   if (!style) throw new InputError(`Style "${styleId}" is not available in this workspace.`);
-  if (style.status === "draft" && ctx.role !== "owner" && ctx.role !== "admin") {
-    throw new InputError(`${style.name} is a draft style: only an owner or admin can make its pilot videos.`);
-  }
+  const rule = startRule(style, await enabledStyleIds(ctx), ctx.role);
+  if (!rule.ok) throw new InputError(rule.reason);
   return style;
 }
 

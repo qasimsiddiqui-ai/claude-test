@@ -317,16 +317,27 @@ export function describeEvent(e: Ev): string {
       return "created the video";
     case "video.updated": {
       const fields = Array.isArray(d.fields) ? (d.fields as string[]) : [];
-      const names = fields.map((f) => (f === "assigneeId" ? "assignee" : f === "styleId" || f === "styleVersion" ? "format" : f));
+      const names = fields.map((f) => (f === "assigneeId" ? "assignee" : f === "styleId" || f === "styleVersion" ? "style" : f));
       const uniq = [...new Set(names)];
       return uniq.length ? `changed the ${uniq.join(", ")}` : "updated the idea";
     }
     case "video.moved":
       return `moved it from ${stage(d.from)} to ${stage(d.to)}`;
     case "video.move_blocked":
+      if (d.waitingForApproval) return `tried to move it to ${stage(d.to)}; it waits at the ${stage(d.at)} stop`;
       return `tried to move it to ${stage(d.to)}; ${stage(d.at)} has ${d.issues ?? "open"} issue${d.issues === 1 ? "" : "s"}`;
-    case "video.approved":
-      return "approved the video";
+    case "approval.requested":
+      return `asked for approval at ${stage(d.step)}${d.note ? `: “${String(d.note).slice(0, 120)}”` : ""}`;
+    case "approval.given":
+      return `approved ${stage(d.step)}${d.note ? `: “${String(d.note).slice(0, 120)}”` : ""}`;
+    case "approval.changes_requested":
+      return `sent it back at ${stage(d.step)}: “${String(d.note ?? "").slice(0, 160)}”`;
+    case "step_note.saved":
+      return `saved a ${stage(d.step)} step note`;
+    case "sound.recommended":
+      return "recommended the voice, music and effects";
+    case "final.updated":
+      return "edited the caption and hashtags";
     case "video.archived":
       return "archived the video";
     case "research.saved":
@@ -335,8 +346,8 @@ export function describeEvent(e: Ev): string {
       return Number(d.errors) > 0 ? `saved a draft script with ${d.errors} error${d.errors === 1 ? "" : "s"}` : "saved the script";
     case "voice.changed": {
       const v = d.voice as { provider?: string; voiceId?: string } | null;
-      if (!v) return "set the voice to the workspace default";
-      if (v.provider === "none") return "made the video silent";
+      if (!v) return "set the voice to the style's default";
+      if (v.provider === "none") return "chose no narration";
       return `set the voice to ${v.provider}/${v.voiceId}`;
     }
     case "comment.added":
@@ -359,11 +370,7 @@ export function describeEvent(e: Ev): string {
     case "job.cancelled":
       return "cancelled a job";
     case "job.lease_expired":
-      return `${job} lost contact with the PC and went back to the queue`;
-    case "audio.reviewed":
-      return "marked the audio as reviewed";
-    case "video.reviewed":
-      return "marked the final render as reviewed";
+      return `${job} lost contact with the worker and went back to the queue`;
     default:
       return e.type.replace(/[._]/g, " ");
   }
@@ -371,7 +378,7 @@ export function describeEvent(e: Ev): string {
 
 function actorOf(e: Ev) {
   if (e.actorKind === "system") return "System";
-  if (e.actorKind === "worker") return "PC worker";
+  if (e.actorKind === "worker") return "Worker";
   return e.actorName ?? "Someone";
 }
 

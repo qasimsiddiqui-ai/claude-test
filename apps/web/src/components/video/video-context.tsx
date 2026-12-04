@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { STEPS, STEP_LABELS, type Step } from "@studio/contracts";
+import { STEP_LABELS, type Step } from "@studio/contracts";
 import { moveVideoToAction } from "@/server/actions/video";
 import type { Detail, Issue, PageStatic } from "./types";
 
@@ -19,11 +19,11 @@ type VideoCtx = PageStatic & {
   /** Names of actions in flight, for pending states. */
   pending: Set<string>;
   track: <T>(key: string, p: Promise<T>) => Promise<T>;
-  /** The stage tab being viewed. */
+  /** The step tab being viewed. */
   tab: Step;
-  /** Switch the page to a tab (used by issue links and the stage navigation). */
+  /** Switch the page to a tab (used by issue links and the step navigation). */
   setTab: (tab: string) => void;
-  /** Move the card to the next stage; shared by the header button and the tab's status block. */
+  /** Move the video to the next step it needs; shared by the header button and the tab's status block. */
   move: MoveState;
 };
 
@@ -136,9 +136,15 @@ export function VideoProvider({
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+/** The next step the video lands on: the first one after its own that it does not skip (the server passes over the same ones). */
+export function nextStepOf(data: Detail): Step | null {
+  const i = data.steps.findIndex((s) => s.step === data.video.step);
+  return data.steps.slice(i + 1).find((s) => !s.skipped)?.step ?? null;
+}
+
 function useMoveNext(data: Detail, videoId: string, run: VideoCtx["run"]): MoveState {
   const stage = data.video.step;
-  const next = (STEPS[STEPS.indexOf(stage) + 1] as Step | undefined) ?? null;
+  const next = nextStepOf(data);
   const [moving, setMoving] = useState(false);
   const [blocked, setBlocked] = useState<MoveState["blocked"]>(null);
 
@@ -148,7 +154,7 @@ function useMoveNext(data: Detail, videoId: string, run: VideoCtx["run"]): MoveS
     setBlocked(null);
     const r = await run(() => moveVideoToAction(videoId, next), {
       quiet: true,
-      success: (res) => `Moved to ${STEP_LABELS[next]}${res.queued ? `; ${res.queued} job${res.queued > 1 ? "s" : ""} queued for the PC` : ""}.`,
+      success: (res) => `Moved to ${STEP_LABELS[next]}${res.queued ? `; ${res.queued} job${res.queued > 1 ? "s" : ""} queued for a worker` : ""}.`,
     });
     setMoving(false);
     if (!r.ok) {

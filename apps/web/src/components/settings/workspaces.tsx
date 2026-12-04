@@ -19,7 +19,7 @@ export function WorkspacesSection({
     <SettingsSection
       id="workspaces"
       title="Workspaces"
-      description="Offer the studio to someone else: create a workspace for them, invite them, and attach your PC worker so their jobs run on your GPU."
+      description="Offer the studio to someone else: create a workspace for them, invite them, and attach your worker so their jobs run on your machine."
       action={
         <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
           <PlusIcon data-icon="inline-start" />

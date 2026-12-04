@@ -6,21 +6,16 @@ import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { queueJobAction, setVoiceAction } from "@/server/actions/video";
+import { queueJobAction } from "@/server/actions/video";
 import { ActiveJob, formatMs, FreshBadge, Section } from "../bits";
+import { VoicePicker } from "../sound-panel";
 import { StageCheck } from "../stage-check";
 import type { DetailLine } from "../types";
 import { stableUrl, useVideo } from "../video-context";
 
 const MIN_SCORE = 0.85;
-const BUILTIN_PROVIDERS = ["chatterbox", "kokoro"];
-
-type Mode = "default" | "silent" | "custom";
 
 export function AudioTab() {
   const { data, videoId, run } = useVideo();
@@ -44,7 +39,16 @@ export function AudioTab() {
   return (
     <div className="flex flex-col gap-4">
       <StageCheck stage="voice" />
-      <VoicePicker />
+      <Section
+        title="Voice"
+        description={
+          data.silent
+            ? "No narration: the Voice step is skipped and subtitles are timed at reading pace."
+            : "The voice every clip is spoken in. Changing it marks the clips in another voice out of date."
+        }
+      >
+        <VoicePicker />
+      </Section>
 
       {!data.video.spec ? (
         <Empty className="border border-dashed">
@@ -62,8 +66,8 @@ export function AudioTab() {
             <EmptyMedia variant="icon">
               <MicOffIcon />
             </EmptyMedia>
-            <EmptyTitle>This video has no voice</EmptyTitle>
-            <EmptyDescription>Subtitles are timed at reading pace. Pick a voice above to add narration.</EmptyDescription>
+            <EmptyTitle>Voice is skipped</EmptyTitle>
+            <EmptyDescription>This video has no narration, so it passes over the Voice step. Pick a voice above to add narration.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
@@ -123,7 +127,7 @@ export function AudioTab() {
           )}
           {!data.audioComplete && data.lines.length > 0 && !activeTts ? (
             <p className="mt-3 text-xs text-muted-foreground">
-              Clips are made on the PC worker. Moving the card into Audio queues them automatically; &ldquo;Generate voice&rdquo; does it now.
+              Clips are made on a worker. Moving the video into Voice queues them; &ldquo;Generate voice&rdquo; does it now.
             </p>
           ) : null}
         </Section>
@@ -195,113 +199,5 @@ function LineRow({
         </Tooltip>
       </div>
     </li>
-  );
-}
-
-function VoicePicker() {
-  const { data, videoId, run, voices } = useVideo();
-  const explicit = data.video.voice as { provider?: string; voiceId?: string } | null;
-  const currentMode: Mode = !explicit?.provider ? "default" : explicit.provider === "none" ? "silent" : "custom";
-  const resolved = data.voice as { provider: string; voiceId: string } | null;
-
-  const [mode, setMode] = useState<Mode>(currentMode);
-  const [provider, setProvider] = useState(explicit?.provider && explicit.provider !== "none" ? explicit.provider : (resolved?.provider ?? "chatterbox"));
-  const [voiceId, setVoiceId] = useState(explicit?.voiceId && explicit.provider !== "none" ? explicit.voiceId : (resolved?.voiceId ?? "default"));
-  const [saving, setSaving] = useState(false);
-
-  const providers = [...new Set([...voices.map((v) => v.provider), ...BUILTIN_PROVIDERS, provider])];
-  const providerVoices = voices.filter((v) => v.provider === provider);
-  const changed =
-    mode !== currentMode || (mode === "custom" && (provider !== explicit?.provider || voiceId.trim() !== (explicit?.voiceId ?? "")));
-
-  const modeItems = [
-    { value: "default", label: "Workspace default" },
-    { value: "custom", label: "Choose a voice" },
-    { value: "silent", label: "No voice" },
-  ];
-
-  async function apply() {
-    setSaving(true);
-    await run(() => setVoiceAction(videoId, mode === "default" ? null : mode === "silent" ? "none" : { provider, voiceId: voiceId.trim() }), {
-      success: "Voice updated. Lines with another voice now show as stale.",
-    });
-    setSaving(false);
-  }
-
-  return (
-    <Section
-      title="Voice"
-      description={
-        data.silent ? "No narration: subtitles only." : resolved ? `Speaking with ${resolved.provider} / ${resolved.voiceId}${currentMode === "default" ? " (the style's default)" : ""}.` : undefined
-      }
-    >
-      <div className="flex flex-wrap items-end gap-3">
-        <Field className="w-full sm:w-48">
-          <FieldLabel>Voice for this video</FieldLabel>
-          <Select items={modeItems} value={mode} onValueChange={(v) => v && setMode(v as Mode)}>
-            <SelectTrigger className="w-full" aria-label="Voice mode">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {modeItems.map((m) => (
-                <SelectItem key={m.value} value={m.value}>
-                  {m.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        {mode === "custom" ? (
-          <>
-            <Field className="w-full sm:w-40">
-              <FieldLabel>Provider</FieldLabel>
-              <Select items={providers.map((p) => ({ value: p, label: p }))} value={provider} onValueChange={(v) => v && setProvider(String(v))}>
-                <SelectTrigger className="w-full" aria-label="Voice provider">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {providers.map((p) => (
-                    <SelectItem key={p} value={p}>
-                      {p}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field className="w-full sm:w-56">
-              <FieldLabel htmlFor="voice-id">Voice</FieldLabel>
-              {providerVoices.length ? (
-                <Select
-                  items={providerVoices.map((v) => ({ value: v.id, label: v.name }))}
-                  value={voiceId}
-                  onValueChange={(v) => v && setVoiceId(String(v))}
-                >
-                  <SelectTrigger id="voice-id" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {providerVoices.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {v.name}
-                        {v.language ? <span className="text-muted-foreground">{v.language}</span> : null}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <Input id="voice-id" value={voiceId} onChange={(e) => setVoiceId(e.target.value)} placeholder="Voice id" />
-              )}
-            </Field>
-          </>
-        ) : null}
-        <Button onClick={apply} disabled={!changed || saving || (mode === "custom" && !voiceId.trim())}>
-          {saving ? <Spinner data-icon="inline-start" /> : null}
-          Apply
-        </Button>
-      </div>
-      {voices.length === 0 && mode === "custom" ? (
-        <p className="mt-2 text-xs text-muted-foreground">No PC has reported its voices yet, so type the voice id the worker uses.</p>
-      ) : null}
-    </Section>
   );
 }

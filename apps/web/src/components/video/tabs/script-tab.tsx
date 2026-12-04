@@ -35,6 +35,7 @@ import { JsonDisclosure } from "../script/json-field";
 import { changeType, countBySeverity, indexIssues, move, newScene, pathLabel, pretty, toDraft } from "../script/model";
 import { ReadView } from "../script/read-view";
 import { SceneCard, type LineClips, type ScenePlayback } from "../script/scene-card";
+import { SoundPanel } from "../sound-panel";
 import { StageCheck } from "../stage-check";
 import type { DraftScene, DraftSpec, FormatInfo, Issue } from "../types";
 import { useVideo } from "../video-context";
@@ -44,17 +45,22 @@ type Mode = "scenes" | "read" | "json";
 
 export function ScriptTab() {
   const { data, format } = useVideo();
-  if (!format) {
-    return (
-      <Alert variant="destructive">
-        <AlertTitle>Format not installed</AlertTitle>
-        <AlertDescription>
-          This video uses {data.video.styleId} v{data.video.styleVersion}, which this app does not have. The script cannot be edited here.
-        </AlertDescription>
-      </Alert>
-    );
-  }
-  return <ScriptEditor format={format} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <StageCheck stage="script" />
+      <SoundPanel />
+      {format ? (
+        <ScriptEditor format={format} />
+      ) : (
+        <Alert variant="destructive">
+          <AlertTitle>Style not installed</AlertTitle>
+          <AlertDescription>
+            This video uses {data.video.styleId} v{data.video.styleVersion}, which this app does not have. The script cannot be edited here.
+          </AlertDescription>
+        </Alert>
+      )}
+    </div>
+  );
 }
 
 function ScriptEditor({ format }: { format: FormatInfo }) {
@@ -201,7 +207,6 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
   if (!draft) {
     return (
       <div className="flex flex-col gap-4">
-        <StageCheck stage="script" />
         <Empty className="border border-dashed">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -244,7 +249,6 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
 
   return (
     <div className="@container flex flex-col gap-4">
-      <StageCheck stage="script" />
 
       <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-2 rounded-xl border bg-background/95 px-3 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <ToggleGroup value={[mode]} onValueChange={(v) => v[0] && switchMode(v[0] as Mode)} variant="outline" size="sm" aria-label="Editor view">
@@ -289,7 +293,7 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
           size="sm"
           onClick={previewStills}
           disabled={dirty || errors > 0 || !data.video.spec}
-          title={dirty ? "Save the script first" : errors ? "Fix the errors first" : "Render one still per scene on the PC"}
+          title={dirty ? "Save the script first" : errors ? "Fix the errors first" : "Render one still per scene on a worker"}
         >
           <ImagesIcon data-icon="inline-start" />
           Stills
@@ -326,7 +330,7 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
               <span>The script does not match the {format.name} schema, so it cannot be stored. Fix the errors marked below.</span>
             ) : (
               <>
-                <span>The script breaks some of the format&apos;s rules. Fix them, or save it as a draft and come back later; a draft cannot leave Script.</span>
+                <span>The script breaks some of the style&apos;s rules. Fix them, or save it as a draft and come back later; a draft cannot leave Script.</span>
                 <Button size="sm" variant="outline" className="self-start" onClick={() => save(true)} disabled={saving}>
                   Save as draft
                 </Button>

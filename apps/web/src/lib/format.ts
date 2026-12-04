@@ -22,7 +22,7 @@ export function timeAgo(iso: string | null | undefined, now = Date.now()): strin
   return new Date(iso).toLocaleDateString("en", { month: "short", day: "numeric" });
 }
 
-/** Whole days since a date, for "days in stage". */
+/** Whole days since a date, for "days in step". */
 export function daysSince(iso: string, now = Date.now()): number {
   return Math.max(0, Math.floor((now - new Date(iso).getTime()) / 86_400_000));
 }
@@ -41,7 +41,7 @@ export function jobLabel(type: string): string {
 
 type EventLike = { type: string; data: unknown; videoNumber?: number | null };
 
-/** One short sentence per event type: "moved #12 from Script to Images". Subject is added by the caller. */
+/** One short sentence per event type: "moved #12 from Script to Assets". Subject is added by the caller. */
 export function describeEvent(e: EventLike): string {
   const d = (e.data && typeof e.data === "object" ? e.data : {}) as Record<string, unknown>;
   const ref = e.videoNumber != null ? `#${e.videoNumber}` : "a video";
@@ -54,9 +54,23 @@ export function describeEvent(e: EventLike): string {
     case "video.moved":
       return `moved ${ref} from ${stageLabel(str("from"))} to ${stageLabel(str("to"))}`;
     case "video.move_blocked":
-      return `tried to move ${ref} to ${stageLabel(str("to"))}; ${stageLabel(str("at"))} isn't finished`;
-    case "video.approved":
-      return `approved ${ref}`;
+      return d.waitingForApproval
+        ? `tried to move ${ref} to ${stageLabel(str("to"))}; it waits at the ${stageLabel(str("at"))} stop`
+        : `tried to move ${ref} to ${stageLabel(str("to"))}; ${stageLabel(str("at"))} isn't finished`;
+    case "approval.requested":
+      return `asked for approval of ${ref} at ${stageLabel(str("step"))}`;
+    case "approval.given":
+      return `approved ${ref} at ${stageLabel(str("step"))}`;
+    case "approval.changes_requested":
+      return `sent ${ref} back at ${stageLabel(str("step"))}`;
+    case "step_note.saved":
+      return `saved a ${stageLabel(str("step"))} step note for ${ref}`;
+    case "sound.recommended":
+      return `recommended the sound for ${ref}`;
+    case "final.updated":
+      return `edited the caption of ${ref}`;
+    case "styles.enabled":
+      return "changed the styles switched on";
     case "video.archived":
       return `archived ${ref}`;
     case "research.saved":
@@ -67,10 +81,6 @@ export function describeEvent(e: EventLike): string {
       return `changed the voice of ${ref}`;
     case "comment.added":
       return `commented on ${ref}`;
-    case "audio.reviewed":
-      return `reviewed the audio of ${ref}`;
-    case "video.reviewed":
-      return `reviewed the render of ${ref}`;
     case "job.queued":
       return `queued ${jobLabel(str("type")).toLowerCase() || "a job"} for ${ref}`;
     case "job.started":
@@ -96,9 +106,9 @@ export function describeEvent(e: EventLike): string {
   }
 }
 
-/** Who did it: the person's name, "Claude" for MCP, "PC worker", or "System". */
+/** Who did it: the person's name (with "via Claude" for MCP), "Worker", or "System". */
 export function eventActor(e: { actorKind: string; actorName: string | null }): { name: string; viaClaude: boolean } {
-  if (e.actorKind === "worker") return { name: "PC worker", viaClaude: false };
+  if (e.actorKind === "worker") return { name: "Worker", viaClaude: false };
   if (e.actorKind === "system") return { name: "System", viaClaude: false };
   return { name: e.actorName ?? "Someone", viaClaude: e.actorKind === "claude" };
 }

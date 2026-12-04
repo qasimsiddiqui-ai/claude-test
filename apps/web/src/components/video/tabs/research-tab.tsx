@@ -228,7 +228,7 @@ export function ResearchTab() {
           <Switch id="brief-ready" checked={draft.ready} onCheckedChange={(c) => update((d) => ({ ...d, ready: Boolean(c) }))} />
           <Label htmlFor="brief-ready" className="flex flex-col items-start gap-0">
             <span>Brief ready</span>
-            <span className={cn("text-xs font-normal text-muted-foreground")}>Needed before the card can move to Script.</span>
+            <span className={cn("text-xs font-normal text-muted-foreground")}>Needed before the video can move to Script.</span>
           </Label>
         </div>
         <div className="flex items-center gap-2">

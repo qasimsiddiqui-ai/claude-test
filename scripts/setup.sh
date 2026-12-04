@@ -198,7 +198,7 @@ finish() {
 # the whole file before the first prompt, so an edit mid-run can't break it.
 # ──────────────────────────────────────────────────────────────────────────
 
-# Shorts Studio: Cloudflare + Google sign-in setup and first deploy (DEPLOY.md steps 1-6).
+# Shorts Studio: Cloudflare + Google sign-in setup and first deploy (DEPLOY.md steps 1-7).
 # Run from anywhere: bash scripts/setup.sh
 # Non-secret answers are remembered in apps/web/.env.setup (gitignored) for re-runs.
 # Secrets go straight to Cloudflare with `wrangler secret put`; they are never written to disk.
@@ -271,8 +271,8 @@ pause
 # ── 4 ─────────────────────────────────────────────────────────────────────
 stage "Address and owners"
 say "APP_URL is the public address, without a trailing slash."
-note "No domain: https://shorts-studio.<your-subdomain>.workers.dev"
-note "Your own domain on Cloudflare: add a routes entry in apps/web/wrangler.jsonc (see DEPLOY.md step 3)."
+note "Start with the free address: https://shorts-studio.<your-subdomain>.workers.dev"
+note "A domain can come later: add a routes entry in apps/web/wrangler.jsonc (see DEPLOY.md step 3)."
 ask APP_URL "APP_URL:"
 APP_URL="${APP_URL%/}"
 write_env APP_URL "$APP_URL"
@@ -310,7 +310,10 @@ ask_secret GOOGLE_CLIENT_SECRET "Client secret (hidden; sent to Cloudflare in st
 # ── 7 ─────────────────────────────────────────────────────────────────────
 stage "Create tables and deploy"
 say "Applies packages/db/migrations to the remote D1 database, then builds and deploys the app."
-if confirm "Apply migrations to the REMOTE database now?"; then
+note "0002_styles_steps renames format/stage to style/step. On a database that already holds videos,"
+note "export it first: (cd apps/web && npx wrangler d1 export shorts-studio --remote --output backup.sql)"
+wr d1 migrations list DB --remote 2>&1 | tail -n 12 || true
+if confirm "Apply these migrations to the REMOTE database now?"; then
   wr d1 migrations apply DB --remote
 else
   SKIPPED+=("Migrations: npm run db:migrate:remote")
@@ -338,7 +341,8 @@ fi
 unset GOOGLE_CLIENT_SECRET
 open_url "$APP_URL"
 step "Sign in with Google and create your workspace."
-step "Next: Settings → Workers → Add worker, then set up the PC (DEPLOY.md step 7)."
+step "Next: Settings → Workers → Add worker, then run the worker on any machine (DEPLOY.md step 8)."
+step "Then connect Claude Code and claude.ai to $APP_URL/mcp (DEPLOY.md step 9)."
 pause "Press Enter to finish"
 
 finish

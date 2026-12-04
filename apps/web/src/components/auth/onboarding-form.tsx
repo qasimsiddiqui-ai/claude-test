@@ -33,7 +33,7 @@ export function OnboardingCreate({ firstName }: { firstName: string }) {
       <form onSubmit={submit}>
         <CardHeader>
           <CardTitle className="text-lg">Welcome, {firstName}</CardTitle>
-          <CardDescription>Create your first workspace. It holds your board, files, members and PC workers.</CardDescription>
+          <CardDescription>Create your first workspace. It holds your board, files, members and workers.</CardDescription>
         </CardHeader>
         <CardContent className="py-4">
           <CreateWorkspaceFields form={form} error={error} />

@@ -3,7 +3,7 @@
 import { STEPS, STEP_LABELS, STOPS, isStop, type Step, type Stop } from "@studio/contracts";
 import type { JobRow, VideoRow } from "@studio/db";
 import { buildTimeline, estimateDurationSeconds } from "@studio/video-spec";
-import type { Ctx } from "../context";
+import { normaliseRole, type Ctx } from "../context";
 import { background } from "../env";
 import { canApprove } from "./approvals";
 import { assetSummary, readUrl } from "./media";
@@ -240,6 +240,8 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
     approvals,
     /** Whether the signed-in person may approve stops (owner or admin, in the web app). */
     canApprove: canApprove(ctx),
+    /** Who may approve the stops: the workspace's owners and admins. */
+    approvers: members.filter((m) => canApprove({ actor: { kind: "user", userId: m.userId }, role: normaliseRole(m.role) ?? "member" })).map((m) => m.name),
     stepNotes: notes,
     jobs: jobs.map(jobView),
     comments,

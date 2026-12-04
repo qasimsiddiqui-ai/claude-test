@@ -305,14 +305,16 @@ R2: one private bucket, keys start with `ws/<workspace>/videos/<video>/`; the Li
 
 ## 12. Screens
 
+Built in milestone 1 unless marked *later*.
+
 - **/login**: Google button.
 - **/** Overview, from `dashboard-01`: stat cards (in pipeline, waiting for a worker, waiting at a stop for you, finished this week), chart of videos finished per week, table of what needs attention, worker status, recent activity.
-- **/board**: eight columns, one per step; cards show thumbnail, title, style, size, assignee, step status with progress, days in step. "New video" creates a card in Idea.
-- **/videos/[id]**: one tab per step: Idea, Research, Script, Assets, Voice, Preview, Render, Final. Each tab shows the step's output and its step notes. Script has the generic editor with checks shown as you type, the recommended voice, music and effects with their reasons (changeable at the stop), and the approve button. Assets shows each asset and its restyled still. Voice plays each line and regenerates one (marked skipped for a style without narration). Preview has the stills grid, the draft player and approve. Render has the render log. Final has download, caption, hashtags and thumbnail.
-- **/styles**: every style with name, version, draft or published, preview video, sizes, and the workspace switch.
-- **/styles/[id]**: read-only: sizes and length ranges, the style guide, every block with a sample still and its fields, camera moves, voice and sound, its slice of the Library, every video made in it, and "make a video in this style" (creates a video in Idea with the style set).
-- **/library**: in the sidebar. Sounds tab (upload music and effects; filter by kind, mood, tempo; play) and Assets tab (promoted assets, filtered by style).
-- **/settings**: members and invitations, workers and their keys, styles switched on, how to connect Claude.
+- **/board**: eight columns, one per step, the two stops marked; cards show thumbnail, title, style, size, assignee, step status with progress, days in step, and "waiting for approval" at a stop. Dragging runs `moveVideo`: a move into or past a stop without approval snaps back and asks for approval. "New video" creates a video in Idea.
+- **/videos/[id]**: one tab per step: Idea, Research, Script, Assets, Voice, Preview, Render, Final, each with its output and its step notes (who, client, model, summary, sources, decisions, left out, notes for the next step). Skipped steps say why. Idea sets style (switched-on styles; drafts only for pilots, by owners and admins), size (the style's sizes) and language. Script has the generic editor with checks shown as you type and the recommended voice, music and effects with their reasons; the voice picker lists the voices the workers report. Assets shows each image (*later:* every asset kind and its restyled still). Voice plays each line and regenerates one. Preview has the stills grid and the draft player; Render the final render and the render log; Final download, caption and hashtags (*later:* thumbnail). At Script and Preview the stop panel shows the approval state: owners and admins approve or send back with a reason; members and read-only views see who approves and can ask for approval. There is no approve control anywhere else.
+- **/styles**: every style as a card with name, version, draft / published / legacy, sizes with length ranges, narration, blocks and how many videos use it, and whether it is on here (*later:* preview video).
+- **/styles/[id]**: read-only: the style guide, sizes and length ranges, every block with its fields (*later:* a sample still), camera moves, default voice and sound tags, every video made in it, the workspace switch (owners and admins), and "Make a video in this style" (title, size and language; creates a video in Idea with the style set). *Later:* its slice of the Library.
+- **/library** (*later*, milestone 3): in the sidebar. Sounds tab (upload music and effects; filter by kind, mood, tempo; play) and Assets tab (promoted assets, filtered by style).
+- **/settings**: members and invitations, workers and their keys (with the styles and voices each reports), styles switched on, how to connect Claude.
 - A workspace switcher in the sidebar.
 
 ## 13. Build order
@@ -331,9 +333,9 @@ Each milestone ends in something you can use.
 
 1. **Style system and deploy.**
    - *Built (server, data, contracts, worker, MCP):* the style registry with the four legacy styles; style, size and language on videos with the size check; the eight steps with the two stops (approval in the web app only, `request_approval` for Claude), skips, Final reached by itself; step notes; `list_styles`, `get_style`, `list_voices`; the per-video voice and Claude's voice, music and effects recommendation with reasons in the Script step note; `PROTOCOL_VERSION` 2 (steps, `styles` in capabilities).
-   - *Next:* the dashboard: "Format" becomes "style" everywhere users see it, the Styles page, the board's eight columns, the step tabs with step notes, the approve and request-changes controls at the stops, the voice picker. The core functions and server actions for all of it exist (`core/styles.ts`, `core/approvals.ts`, `core/notes.ts`, `actions/video.ts`).
-   - *Deferred:* word timings (another protocol change, with the Kokoro wiring).
-   - When the dashboard work is done, deploy to the `workers.dev` address and bring `DEPLOY.md` up to date. The items in section 15 marked "check at deploy" are settled here.
+   - *Built (dashboard):* "style" and "step" everywhere users see them; the Styles list and style pages with the workspace switch and "Make a video in this style" (`startRule` in `core/styles.ts` decides who may start a video in which style); the board's eight columns with the stops and the waiting state; one tab per step with its step notes, Preview and Render apart; the stop panel (approve, send back with a reason, ask for approval); the voice picker and the sound recommendation at Script; style, size and language in the new-video form and the Idea tab. `DEPLOY.md` and `scripts/setup.sh` are up to date, and the OpenNext build passes at about 4.1 MiB compressed.
+   - *Deferred:* word timings (another protocol change, with the Kokoro wiring); sample stills for blocks and a preview video per style; the thumbnail on Final.
+   - *Next:* the owner deploys to the `workers.dev` address (`DEPLOY.md`). The items in section 15 marked "check at deploy" are settled there.
 
    *You can browse styles and drive a video's steps from claude.ai.*
 2. **Pixel Machine (draft → published).**
@@ -357,7 +359,7 @@ Later, not scheduled: old-render cleanup, retry and error states, time-per-step 
 
 ## 15. Risks and things to settle
 
-- **App size on Workers (check at deploy).** OpenNext's page says the app must fit 3 MiB compressed on the free plan and 10 MiB on paid; Cloudflare's limits page gives different numbers. The first deploy tells us; it is one more reason to be on the paid plan.
+- **App size on Workers (check at deploy).** OpenNext's page says the app must fit 3 MiB compressed on the free plan and 10 MiB on paid; Cloudflare's limits page gives different numbers. `wrangler deploy --dry-run` after milestone 1 measures 4.1 MiB compressed (19.2 MiB raw): over the free plan, well inside paid. The first deploy confirms it.
 - **claude.ai sign-in to the MCP server (check at deploy).** Better Auth leaves automatic client registration off and uses published client identities, which is also claude.ai's recommended setting. It needs a real test with both Claude Code and claude.ai on the deployed URL.
 - **Better Auth with Drizzle on D1.** Works locally. If the Drizzle route misbehaves, Better Auth keeps its built-in adapter for its own tables and Drizzle handles ours.
 - **Auth checks per page.** OpenNext's support for the Next 16 `proxy.ts` file is experimental, and Better Auth advises checking the session in each page and route anyway. That is what we do.

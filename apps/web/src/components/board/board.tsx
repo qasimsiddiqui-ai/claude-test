@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { PlusIcon, SearchIcon, WifiOffIcon, XIcon } from "lucide-react";
+import { HandIcon, PlusIcon, SearchIcon, WifiOffIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Step } from "@studio/contracts";
 import { Kanban, KanbanBoard, KanbanColumn, KanbanItem, KanbanOverlay } from "@/components/ui/kanban";
@@ -21,7 +21,8 @@ import { BoardCardBody, type CardMember } from "./board-card";
 type Columns = Record<string, BoardCard[]>;
 
 const QUERY_KEY = ["board"] as const;
-const PC_STAGES = new Set<string>(["audio", "video"]);
+/** Steps whose work runs on a worker. */
+const WORKER_STEPS = new Set<string>(["voice", "preview", "render"]);
 const ALL = "__all";
 const UNASSIGNED = "__none";
 
@@ -65,7 +66,7 @@ export function Board({ initial }: { initial: BoardView }) {
   const latestColumns = useRef<Columns | null>(null);
 
   const [search, setSearch] = useState("");
-  const [formatFilter, setFormatFilter] = useState<string>(ALL);
+  const [styleFilter, setStyleFilter] = useState<string>(ALL);
   const [assigneeFilter, setAssigneeFilter] = useState<string>(ALL);
 
   const { data } = useQuery({
@@ -77,22 +78,22 @@ export function Board({ initial }: { initial: BoardView }) {
   });
   const view = data ?? initial;
 
-  const formatNames = useMemo(() => new Map(view.styles.map((f) => [f.id, f.name])), [view.styles]);
+  const styleNames = useMemo(() => new Map(view.styles.map((f) => [f.id, f.name])), [view.styles]);
   const members = useMemo(() => new Map<string, CardMember>(view.members.map((m) => [m.userId, m])), [view.members]);
-  const usedFormats = useMemo(() => {
+  const usedStyles = useMemo(() => {
     const ids = new Set(view.cards.map((c) => c.styleId));
     for (const f of view.styles) ids.add(f.id);
-    return [...ids].map((id) => ({ id, name: formatNames.get(id) ?? id }));
-  }, [view.cards, view.styles, formatNames]);
+    return [...ids].map((id) => ({ id, name: styleNames.get(id) ?? id }));
+  }, [view.cards, view.styles, styleNames]);
 
   const q = search.trim().toLowerCase();
-  const filtering = q !== "" || formatFilter !== ALL || assigneeFilter !== ALL;
+  const filtering = q !== "" || styleFilter !== ALL || assigneeFilter !== ALL;
   const keep = useCallback(
     (c: BoardCard) =>
       (!q || c.title.toLowerCase().includes(q) || `#${c.number}` === q || String(c.number) === q) &&
-      (formatFilter === ALL || c.styleId === formatFilter) &&
+      (styleFilter === ALL || c.styleId === styleFilter) &&
       (assigneeFilter === ALL || (assigneeFilter === UNASSIGNED ? !c.assigneeId : c.assigneeId === assigneeFilter)),
-    [q, formatFilter, assigneeFilter],
+    [q, styleFilter, assigneeFilter],
   );
   const serverColumns = useMemo(() => group(view, keep), [view, keep]);
   const columns = dragColumns ?? serverColumns;
@@ -133,12 +134,12 @@ export function Board({ initial }: { initial: BoardView }) {
         const res = await reorderVideoAction({ videoId: drag.id, position });
         if (!res.ok) {
           queryClient.setQueryData(QUERY_KEY, drag.snapshot);
-          toast.error("Couldn't reorder the card", { description: res.error });
+          toast.error("Couldn't reorder the video", { description: res.error });
         }
         return;
       }
 
-      // Optimistic move; snap back if the stage check blocks it.
+      // Optimistic move; snap back if a step's check or a stop blocks it.
       patchCard(drag.id, {
         step: to.column as Step,
         position,
@@ -150,6 +151,15 @@ export function Board({ initial }: { initial: BoardView }) {
       if (!res.ok) {
         queryClient.setQueryData(QUERY_KEY, drag.snapshot);
         const issues = res.issues ?? [];
+        if (issues.some((i) => i.code === "stop.approval")) {
+          const at = view.steps.find((s) => s.id === res.blockedAt)?.label ?? res.blockedAt;
+          toast.info(`#${card.number} waits at the ${at} stop`, {
+            description: issues[0]?.message,
+            duration: 9_000,
+            action: { label: "Open", onClick: () => router.push(`/videos/${drag.id}?tab=${res.blockedAt ?? ""}`) },
+          });
+          return;
+        }
         toast.error(`#${card.number} stays in ${view.steps.find((s) => s.id === drag.from.column)?.label ?? drag.from.column}`, {
           description: (
             <div className="flex flex-col gap-1">
@@ -168,7 +178,7 @@ export function Board({ initial }: { initial: BoardView }) {
           action: { label: "Open", onClick: () => router.push(`/videos/${drag.id}`) },
         });
       } else if (res.queued > 0) {
-        toast.success(`#${card.number} moved`, { description: "Work queued for the PC worker." });
+        toast.success(`#${card.number} moved`, { description: "Work queued for a worker." });
       }
     } finally {
       setBusy((n) => n - 1);
@@ -188,20 +198,20 @@ export function Board({ initial }: { initial: BoardView }) {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search titles or #number"
             className="pl-8"
-            aria-label="Search cards"
+            aria-label="Search videos"
           />
         </div>
         <Select
-          items={[{ value: ALL, label: "All styles" }, ...usedFormats.map((f) => ({ value: f.id, label: f.name }))]}
-          value={formatFilter}
-          onValueChange={(v) => setFormatFilter((v as string | null) ?? ALL)}
+          items={[{ value: ALL, label: "All styles" }, ...usedStyles.map((f) => ({ value: f.id, label: f.name }))]}
+          value={styleFilter}
+          onValueChange={(v) => setStyleFilter((v as string | null) ?? ALL)}
         >
-          <SelectTrigger className="w-40" aria-label="Filter by format">
+          <SelectTrigger className="w-40" aria-label="Filter by style">
             <SelectValue />
           </SelectTrigger>
           <SelectContent alignItemWithTrigger={false}>
-            <SelectItem value={ALL}>All formats</SelectItem>
-            {usedFormats.map((f) => (
+            <SelectItem value={ALL}>All styles</SelectItem>
+            {usedStyles.map((f) => (
               <SelectItem key={f.id} value={f.id}>
                 {f.name}
               </SelectItem>
@@ -236,7 +246,7 @@ export function Board({ initial }: { initial: BoardView }) {
             size="sm"
             onClick={() => {
               setSearch("");
-              setFormatFilter(ALL);
+              setStyleFilter(ALL);
               setAssigneeFilter(ALL);
             }}
           >
@@ -256,18 +266,18 @@ export function Board({ initial }: { initial: BoardView }) {
                 }
               >
                 <WifiOffIcon className="size-3.5" />
-                PC offline
+                Worker offline
               </TooltipTrigger>
               <TooltipContent>Voice and render jobs wait until the worker is back.</TooltipContent>
             </Tooltip>
           ) : (
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
-              PC online
+              Worker online
             </span>
           )}
           <span className="tabular-nums">
-            {totalCards} card{totalCards === 1 ? "" : "s"}
+            {totalCards} video{totalCards === 1 ? "" : "s"}
           </span>
         </div>
       </div>
@@ -297,28 +307,47 @@ export function Board({ initial }: { initial: BoardView }) {
           setTimeout(() => setDragColumns(null), 0);
         }}
       >
-        <div className="min-h-0 flex-1 overflow-x-auto overscroll-x-contain">
+        <div className="relative min-h-0 flex-1 overflow-x-auto overscroll-x-contain">
           <KanbanBoard className="h-full w-max min-w-full gap-3 px-4 py-4 lg:px-6">
-            {view.steps.map((stage) => {
-              const items = columns[stage.id] ?? [];
+            {view.steps.map((step) => {
+              const items = columns[step.id] ?? [];
+              const waiting = items.filter((c) => c.waitingAtStop).length;
               return (
                 <KanbanColumn
-                  key={stage.id}
-                  value={stage.id}
-                  className="flex w-[300px] shrink-0 flex-col rounded-xl border bg-muted/40 dark:bg-muted/20"
+                  key={step.id}
+                  value={step.id}
+                  className={cn(
+                    "flex w-[280px] shrink-0 flex-col rounded-xl border bg-muted/40 dark:bg-muted/20",
+                    step.stop && "border-violet-500/25 bg-violet-500/[0.03] dark:bg-violet-400/[0.04]",
+                  )}
                 >
                   <div className="flex items-center gap-2 px-3 pt-3 pb-2">
-                    <h2 className="text-sm font-medium">{stage.label}</h2>
+                    <h2 className="text-sm font-medium">{step.label}</h2>
                     <span className="rounded-full bg-background px-1.5 text-xs text-muted-foreground tabular-nums ring-1 ring-border">
                       {items.length}
                     </span>
-                    {PC_STAGES.has(stage.id) && !view.workerOnline ? (
+                    {step.stop ? (
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <span className="inline-flex items-center gap-1 rounded-full border border-violet-500/30 px-1.5 text-[10px] font-medium text-violet-700 dark:text-violet-300" />
+                          }
+                        >
+                          <HandIcon className="size-2.5" />
+                          Stop{waiting ? ` · ${waiting} waiting` : ""}
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-60">
+                          A video waits here until an owner or admin approves it on its page. Moving it on asks for approval.
+                        </TooltipContent>
+                      </Tooltip>
+                    ) : null}
+                    {WORKER_STEPS.has(step.id) && !view.workerOnline ? (
                       <Tooltip>
                         <TooltipTrigger render={<span className="ml-auto inline-flex text-amber-600 dark:text-amber-400" />}>
                           <WifiOffIcon className="size-3.5" />
-                          <span className="sr-only">PC offline</span>
+                          <span className="sr-only">Worker offline</span>
                         </TooltipTrigger>
-                        <TooltipContent>PC offline: {stage.label.toLowerCase()} jobs will wait.</TooltipContent>
+                        <TooltipContent>Worker offline: {step.label} work waits until one is back.</TooltipContent>
                       </Tooltip>
                     ) : null}
                   </div>
@@ -327,13 +356,14 @@ export function Board({ initial }: { initial: BoardView }) {
                       <KanbanItem key={card.id} value={card.id} asHandle className="rounded-lg">
                         <BoardCardBody
                           card={card}
-                          formatName={formatNames.get(card.styleId) ?? card.styleId}
+                          styleName={styleNames.get(card.styleId) ?? card.styleId}
                           assignee={card.assigneeId ? (members.get(card.assigneeId) ?? null) : null}
+                          canApprove={view.canApprove}
                         />
                       </KanbanItem>
                     ))}
                     {items.length === 0 ? (
-                      <EmptyColumn stage={stage.id} filtering={filtering} formats={view.styles} />
+                      <EmptyColumn step={step.id} filtering={filtering} />
                     ) : null}
                   </div>
                 </KanbanColumn>
@@ -349,8 +379,9 @@ export function Board({ initial }: { initial: BoardView }) {
             return (
               <BoardCardBody
                 card={card}
-                formatName={formatNames.get(card.styleId) ?? card.styleId}
+                styleName={styleNames.get(card.styleId) ?? card.styleId}
                 assignee={card.assigneeId ? (members.get(card.assigneeId) ?? null) : null}
+                canApprove={view.canApprove}
                 overlay
               />
             );
@@ -361,16 +392,15 @@ export function Board({ initial }: { initial: BoardView }) {
   );
 }
 
-function EmptyColumn({ stage, filtering, formats }: { stage: string; filtering: boolean; formats: BoardView["styles"] }) {
+function EmptyColumn({ step, filtering }: { step: string; filtering: boolean }) {
   if (filtering) {
-    return <p className="rounded-lg border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">No matching cards</p>;
+    return <p className="rounded-lg border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">No matching videos</p>;
   }
-  if (stage === "idea") {
+  if (step === "idea") {
     return (
       <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed px-3 py-6 text-center">
         <p className="text-xs text-muted-foreground">Every video starts here as an idea.</p>
         <NewVideoDialog
-          formats={formats}
           trigger={
             <Button variant="outline" size="sm">
               <PlusIcon data-icon="inline-start" />
@@ -383,7 +413,7 @@ function EmptyColumn({ stage, filtering, formats }: { stage: string; filtering: 
   }
   return (
     <p className={cn("rounded-lg border border-dashed px-3 py-6 text-center text-xs text-muted-foreground")}>
-      Drop a card here
+      Drop a video here
     </p>
   );
 }

@@ -14,17 +14,18 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { NewVideoButton } from "./new-video-dialog";
-import type { ShellFormat } from "./types";
 
 function crumbsFor(pathname: string): { label: string; href?: string }[] {
   if (pathname === "/") return [{ label: "Overview" }];
   if (pathname.startsWith("/board")) return [{ label: "Board" }];
   if (pathname.startsWith("/settings")) return [{ label: "Settings" }];
+  if (pathname === "/styles") return [{ label: "Styles" }];
+  if (pathname.startsWith("/styles/")) return [{ label: "Styles", href: "/styles" }, { label: "Style" }];
   if (pathname.startsWith("/videos/")) return [{ label: "Board", href: "/board" }, { label: "Video" }];
   return [{ label: "Shorts Studio" }];
 }
 
-export function SiteHeader({ workspaceName, formats }: { workspaceName: string; formats: ShellFormat[] }) {
+export function SiteHeader({ workspaceName }: { workspaceName: string }) {
   const pathname = usePathname();
   const crumbs = crumbsFor(pathname);
   return (
@@ -53,7 +54,7 @@ export function SiteHeader({ workspaceName, formats }: { workspaceName: string; 
           </BreadcrumbList>
         </Breadcrumb>
         <div className="ml-auto flex items-center gap-2">
-          <NewVideoButton formats={formats} />
+          <NewVideoButton />
         </div>
       </div>
     </header>

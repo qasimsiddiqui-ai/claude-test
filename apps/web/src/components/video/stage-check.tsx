@@ -1,37 +1,68 @@
 "use client";
 
-import { STEPS, STEP_LABELS, type Step } from "@studio/contracts";
-import { AlertTriangleIcon, ArrowRightIcon, CheckIcon, CircleDashedIcon } from "lucide-react";
+import { STEP_LABELS, isStop, type Step } from "@studio/contracts";
+import { AlertTriangleIcon, ArrowRightIcon, CheckIcon, CircleDashedIcon, SkipForwardIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { stageState, stageStatusLabel, stageStatusStyle } from "@/lib/stage-style";
 import { IssueList, jobLabel } from "./bits";
+import { StopPanel } from "./stop-panel";
 import { useVideo } from "./video-context";
 
+const SKIP_REASON: Partial<Record<Step, string>> = {
+  assets: "The scene plan uses no assets, so the video passes over this step.",
+  voice: "The video has no narration, so it passes over this step.",
+};
+
 /**
- * Where this stage stands, at the top of its tab. It depends on where the card is:
- * the card's own stage says what is missing to move on (or that it can move, or what
- * the PC is doing); a stage behind the card is quietly Done; a stage ahead is Not started.
+ * Where this step stands, at the top of its tab. It depends on where the video is:
+ * its own step says what is missing to move on (or that it can move, or what a
+ * worker is doing); a step behind it is Done; a step ahead is Not started.
+ * At a stop (Script, Preview) the stop panel follows.
  *
  * `hide` drops issues the tab already shows in its own way.
  */
 export function StageCheck({ stage, className, hide }: { stage: Step; className?: string; hide?: (code: string) => boolean }) {
+  const stop = isStop(stage);
+  return (
+    <div className={cn("flex flex-col gap-3", className)}>
+      <StepState step={stage} hide={hide} />
+      {stop ? <StopPanel stop={stage} /> : null}
+    </div>
+  );
+}
+
+function StepState({ step, hide }: { step: Step; hide?: (code: string) => boolean }) {
   const { data, archived, setTab, move } = useVideo();
   const v = data.video;
-  const check = data.checks[STEPS.indexOf(stage)];
-  if (!check) return null;
+  const info = data.steps.find((s) => s.step === step);
+  if (!info) return null;
+  const check = info.check;
   const issues = hide ? check.issues.filter((i) => !hide(i.code)) : check.issues;
-  const state = stageState(stage, v.step, Boolean(v.finishedAt));
+  const state = stageState(step, v.step, Boolean(v.finishedAt));
+
+  if (info.skipped) {
+    return (
+      <div className="rounded-lg border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
+        <p className="flex items-center gap-2">
+          <SkipForwardIcon className="size-4 shrink-0" aria-hidden />
+          <span>
+            <span className="font-medium text-foreground">Skipped.</span> {SKIP_REASON[step] ?? "The video does not need this step."}
+          </span>
+        </p>
+      </div>
+    );
+  }
 
   if (state === "done") {
     return (
-      <div className={cn("flex flex-col gap-2 text-sm text-muted-foreground", className)}>
+      <div className="flex flex-col gap-2 text-sm text-muted-foreground">
         <p className="flex items-center gap-2">
           <CheckIcon className="size-4 shrink-0" aria-hidden />
           <span>
             <span className="font-medium text-foreground">Done.</span>{" "}
-            {v.step === stage ? "The video is approved." : `The card has moved on to ${STEP_LABELS[v.step]}; you can still make changes here.`}
+            {v.step === step ? "The video is finished." : `The video has moved on to ${STEP_LABELS[v.step]}; you can still make changes here.`}
           </span>
         </p>
         {!check.ok && issues.length ? (
@@ -49,11 +80,11 @@ export function StageCheck({ stage, className, hide }: { stage: Step; className?
 
   if (state === "not_started") {
     return (
-      <div className={cn("rounded-lg border border-dashed px-3 py-2.5 text-sm text-muted-foreground", className)}>
+      <div className="rounded-lg border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
         <p className="flex items-center gap-2">
           <CircleDashedIcon className="size-4 shrink-0" aria-hidden />
           <span>
-            <span className="font-medium text-foreground">Not started yet.</span> The card is in{" "}
+            <span className="font-medium text-foreground">Not started yet.</span> The video is in{" "}
             <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => setTab(v.step)}>
               {STEP_LABELS[v.step]}
             </button>
@@ -62,7 +93,7 @@ export function StageCheck({ stage, className, hide }: { stage: Step; className?
         </p>
         {issues.length ? (
           <>
-            <p className="mt-2 mb-1 text-xs">When it gets here, {STEP_LABELS[stage]} needs:</p>
+            <p className="mt-2 mb-1 text-xs">When it gets here, {STEP_LABELS[step]} needs:</p>
             <IssueList issues={issues} muted />
           </>
         ) : null}
@@ -70,26 +101,28 @@ export function StageCheck({ stage, className, hide }: { stage: Step; className?
     );
   }
 
-  // The card's current stage.
+  // The video's current step.
   const status = v.stepStatus;
   const style = stageStatusStyle(status);
   const job = data.jobs.find((j) => j.status === "queued" || j.status === "running");
   const next = move.next;
-  const goal = next ? `To move on to ${STEP_LABELS[next]}` : "Before approving";
+  const waitsAtStop = isStop(step) && !info.approval?.valid;
   const busy = status === "queued" || status === "running";
-  const ready = check.ok && !busy && next !== null;
+  const ready = check.ok && !busy && next !== null && !waitsAtStop;
 
   let detail: React.ReactNode = null;
   let action: React.ReactNode = null;
   if (busy) {
     detail = job ? (
       <span className="text-muted-foreground">
-        {jobLabel(job)} {status === "queued" ? "is queued; it starts when the PC picks it up." : "is running on the PC."}
+        {jobLabel(job)} {status === "queued" ? "is queued; it starts when a worker picks it up." : "is running on a worker."}
       </span>
     ) : null;
   } else if (check.ok) {
-    if (next) {
-      detail = <span className="text-muted-foreground">Everything {STEP_LABELS[stage]} needs is in place.</span>;
+    if (waitsAtStop) {
+      detail = <span className="text-muted-foreground">Everything {STEP_LABELS[step]} needs is in place. It is a stop: see below.</span>;
+    } else if (next) {
+      detail = <span className="text-muted-foreground">Everything {STEP_LABELS[step]} needs is in place.</span>;
       action = (
         <Button size="sm" onClick={() => void move.moveNext()} disabled={move.moving || archived} className="ml-auto">
           {move.moving ? <Spinner data-icon="inline-start" /> : null}
@@ -97,13 +130,9 @@ export function StageCheck({ stage, className, hide }: { stage: Step; className?
           {move.moving ? null : <ArrowRightIcon data-icon="inline-end" />}
         </Button>
       );
-    } else {
-      detail = <span className="text-muted-foreground">Everything is ticked: approve it below.</span>;
     }
-  } else if (issues.length === 0) {
-    detail = <span className="text-muted-foreground">{goal}, sort out what is flagged below.</span>;
   } else {
-    detail = <span className="text-muted-foreground">{goal}:</span>;
+    detail = <span className="text-muted-foreground">{next ? `To move on to ${STEP_LABELS[next]}` : "To finish"}:</span>;
   }
 
   return (
@@ -112,14 +141,11 @@ export function StageCheck({ stage, className, hide }: { stage: Step; className?
       className={cn(
         "rounded-lg border px-3 py-2.5",
         ready ? "border-emerald-500/30 bg-emerald-500/5" : status === "failed" ? "border-destructive/30 bg-destructive/5" : "bg-muted/30",
-        className,
       )}
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-sm">
         <span className={cn("size-2 shrink-0 rounded-full", ready ? stageStatusStyle("done").dotClassName : style.dotClassName, status === "running" && "animate-pulse")} aria-hidden />
-        <span className="font-medium">
-          {ready ? `Ready to move to ${STEP_LABELS[next]}` : `${STEP_LABELS[stage]}: ${stageStatusLabel(status)}`}
-        </span>
+        <span className="font-medium">{ready ? `Ready to move to ${STEP_LABELS[next]}` : `${STEP_LABELS[step]}: ${stageStatusLabel(status)}`}</span>
         {detail}
         {action}
       </div>

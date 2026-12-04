@@ -1,5 +1,5 @@
-// What the script editor needs to know about a format, computed on the server
-// from the format registry (guide, example, starter script, scene types).
+// What the script editor needs to know about a style, computed on the server
+// from the style registry (guide, example, starter script, blocks).
 
 import "server-only";
 import { styleJsonSchema, getStyle, styleSize } from "@studio/formats";
@@ -7,7 +7,7 @@ import { fieldsOf, type JsonSchema } from "@/components/video/script/schema-fiel
 import type { FormatInfo, SceneTypeInfo } from "@/components/video/types";
 
 const SHARED = new Set(["id", "type", "lines"]);
-/** Meta fields left out of the settings form (still in its JSON): size and frame rate are fixed per format, the voice is chosen on the Audio tab. */
+/** Meta fields left out of the settings form (still in its JSON): frame size and rate follow the video's size and style; the voice is chosen at Script and Voice. */
 const META_HIDDEN = new Set(["width", "height", "fps", "voice"]);
 
 function scenesOf(spec: unknown): Record<string, unknown>[] {

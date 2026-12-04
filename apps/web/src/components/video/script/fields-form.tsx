@@ -281,7 +281,7 @@ function AssetPicker({ id, value, required, onChange }: { id?: string; value: st
             size="sm"
             onClick={() => {
               setOpen(false);
-              setTab("images");
+              setTab("assets");
             }}
           >
             <ImagePlusIcon data-icon="inline-start" />

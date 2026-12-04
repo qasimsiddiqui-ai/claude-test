@@ -12,6 +12,7 @@ import { updateFinalAction } from "@/server/actions/video";
 import { FreshBadge, Section, TimeAgo } from "../bits";
 import { StageCheck } from "../stage-check";
 import { stableUrl, useVideo } from "../video-context";
+import { aspectClass } from "./preview-render-tabs";
 
 /** Final: reached by itself when the final render passes its file checks. Download, caption, hashtags. */
 export function FinalTab() {
@@ -30,7 +31,7 @@ export function FinalTab() {
           </AlertDescription>
         </Alert>
       ) : (
-        <StageCheck stage="render" />
+        <StageCheck stage="final" />
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
@@ -44,7 +45,7 @@ export function FinalTab() {
                 preload="metadata"
                 poster={poster}
                 src={stableUrl(data.final.id, data.final.url)}
-                className="mx-auto aspect-[9/16] max-h-[560px] w-full rounded-lg bg-black object-contain"
+                className={`mx-auto max-h-[560px] w-full rounded-lg bg-black object-contain ${aspectClass(v.size)}`}
                 aria-label="Final render"
               />
               <Button variant="outline" nativeButton={false} render={<a href={data.final.downloadUrl} download />}>
@@ -55,7 +56,7 @@ export function FinalTab() {
           ) : (
             <div className="flex h-56 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 text-center text-sm text-muted-foreground">
               <FilmIcon className="size-5" />
-              No final render yet. It is made at the Render step, after the Preview stop is approved.
+              No final render yet. It is made at the Render step, after the Preview stop is approved. Download, caption and hashtags are ready here when it passes its checks.
             </div>
           )}
         </Section>
@@ -94,7 +95,7 @@ function CaptionEditor() {
   return (
     <Section
       title="Caption and hashtags"
-      description="What goes with the post."
+      description="What goes with the post. Posting itself happens outside the studio."
       actions={
         <Button
           size="sm"

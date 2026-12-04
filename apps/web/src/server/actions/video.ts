@@ -8,7 +8,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { STOPS, StepSchema } from "@studio/contracts";
-import { estimateDurationSeconds, SIZES, type Issue } from "@studio/video-spec";
+import { estimateDurationSeconds, LANGUAGES, SIZES, type Issue } from "@studio/video-spec";
 import { requirePageCtx } from "../context";
 import { approveStop, requestApproval, requestChanges } from "../core/approvals";
 import { cancelJob, queueJob } from "../core/jobs";
@@ -45,6 +45,7 @@ const IdeaPatch = z.object({
   angle: z.string().max(4000).nullable().optional(),
   styleId: z.string().min(1).optional(),
   size: z.enum(SIZES).optional(),
+  language: z.enum(LANGUAGES).optional(),
   assigneeId: z.string().nullable().optional(),
 });
 

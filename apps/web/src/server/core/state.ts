@@ -55,7 +55,7 @@ export async function enabledStyleIds(ctx: Ctx): Promise<string[] | null> {
   return (settings?.enabledStyles as string[] | null) ?? null;
 }
 
-/** Styles a new video can be made in: published styles switched on for the workspace, then draft styles (pilots). */
+/** Styles a new video can be made in: published styles switched on for the workspace, then draft styles (pilots, for owners and admins: see startRule). */
 export async function availableStyles(ctx: Ctx) {
   const enabled = await enabledStyleIds(ctx);
   return listStyles().filter((s) => s.status === "draft" || !enabled || enabled.includes(s.id));

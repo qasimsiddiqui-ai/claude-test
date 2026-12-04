@@ -2,10 +2,33 @@
 // models behind the Styles page and MCP list_styles / get_style.
 
 import { getStyle, listStyles, type StyleDefinition } from "@studio/formats";
-import { SIZE_LABELS, type Size } from "@studio/video-spec";
-import { requireManager, type Ctx } from "../context";
+import { LANGUAGES, SIZE_LABELS, type Size } from "@studio/video-spec";
+import { requireManager, type Ctx, type Role } from "../context";
 import { enabledStyleIds } from "./state";
 import { InputError } from "./media";
+
+const manages = (role: Role) => role === "owner" || role === "admin";
+
+/** A published style is switched on here when the workspace has no list yet (every published style) or lists it. */
+export function isEnabled(style: Pick<StyleDefinition, "id" | "status">, enabled: string[] | null): boolean {
+  return style.status === "published" && (!enabled || enabled.includes(style.id));
+}
+
+export type StartRule = { ok: true; pilot: boolean } | { ok: false; reason: string };
+
+/**
+ * Whether a person may start a new video in a style: a published style that is
+ * switched on, by anyone; a draft style (the video is a pilot), only by an
+ * owner or admin. The one place this rule lives (createVideo, updateIdea, the
+ * new-video form and the Styles page all ask here).
+ */
+export function startRule(style: Pick<StyleDefinition, "id" | "name" | "status">, enabled: string[] | null, role: Role): StartRule {
+  if (style.status === "draft") {
+    return manages(role) ? { ok: true, pilot: true } : { ok: false, reason: `${style.name} is a draft style: only an owner or admin can make its pilot videos.` };
+  }
+  if (!isEnabled(style, enabled)) return { ok: false, reason: `${style.name} is switched off in this workspace. An owner or admin can switch it on on its Styles page.` };
+  return { ok: true, pilot: false };
+}
 
 /** What every list of styles shows. */
 export function styleSummary(s: StyleDefinition) {
@@ -40,15 +63,31 @@ export function styleDetail(s: StyleDefinition) {
 }
 export type StyleDetail = ReturnType<typeof styleDetail>;
 
-/** Every style (latest versions), with whether it is switched on here and how many videos use it. */
+/** Every style (latest versions), with whether it is switched on here, whether this person may start a video in it, and how many videos use it. */
 export async function stylesView(ctx: Ctx) {
   const [enabled, videos] = await Promise.all([enabledStyleIds(ctx), ctx.repo.videos.list()]);
   return listStyles().map((s) => ({
     ...styleSummary(s),
-    enabled: s.status === "published" && (!enabled || enabled.includes(s.id)),
+    enabled: isEnabled(s, enabled),
+    canStart: startRule(s, enabled, ctx.role).ok,
     videoCount: videos.filter((v) => v.styleId === s.id).length,
   }));
 }
+
+/**
+ * What the new-video form offers: the styles this person may start a video in
+ * (drafts only for owners and admins, marked as pilots), each with the sizes it
+ * draws, and the narration languages.
+ */
+export async function newVideoOptions(ctx: Ctx) {
+  const enabled = await enabledStyleIds(ctx);
+  const styles = listStyles().flatMap((s) => {
+    const rule = startRule(s, enabled, ctx.role);
+    return rule.ok ? [{ id: s.id, name: s.name, description: s.description, status: s.status, pilot: rule.pilot, sizes: styleSummary(s).sizes }] : [];
+  });
+  return { styles, languages: [...LANGUAGES] as string[] };
+}
+export type NewVideoOptions = Awaited<ReturnType<typeof newVideoOptions>>;
 export type StylesView = Awaited<ReturnType<typeof stylesView>>;
 
 /** One style for the Styles page: its detail plus the workspace's videos made in it (any version). */
@@ -56,9 +95,15 @@ export async function styleView(ctx: Ctx, id: string, version?: number) {
   const s = getStyle(id, version);
   if (!s) return null;
   const [enabled, videos] = await Promise.all([enabledStyleIds(ctx), ctx.repo.videos.listByStyle(s.id)]);
+  const rule = startRule(s, enabled, ctx.role);
   return {
     ...styleDetail(s),
-    enabled: s.status === "published" && (!enabled || enabled.includes(s.id)),
+    enabled: isEnabled(s, enabled),
+    /** This person may start a video in it (and whether that video is a pilot). */
+    canStart: rule.ok,
+    startBlocked: rule.ok ? null : rule.reason,
+    /** This person may switch it on or off for the workspace (owners and admins; published styles only). */
+    canSwitch: manages(ctx.role) && s.status === "published",
     videos: videos.map((v) => ({
       id: v.id,
       number: v.number,
@@ -83,4 +128,17 @@ export async function setEnabledStyles(ctx: Ctx, styleIds: string[]) {
   await ctx.repo.settings.upsert({ enabledStyles: ids });
   await ctx.repo.events.add(ctx.actor, "styles.enabled", { styles: ids });
   return ids;
+}
+
+/** Switch one published style on or off for the workspace (owners and admins); the others stay as they are. */
+export async function setStyleEnabled(ctx: Ctx, styleId: string, on: boolean) {
+  requireManager(ctx);
+  const style = getStyle(styleId);
+  if (!style) throw new InputError(`There is no style "${styleId}".`);
+  if (style.status !== "published") throw new InputError(`${style.name} is a draft style: it is used only by its pilots until it is published.`);
+  const published = listStyles().filter((s) => s.status === "published");
+  const enabled = await enabledStyleIds(ctx);
+  const current = published.filter((s) => isEnabled(s, enabled)).map((s) => s.id);
+  const next = on ? [...current, styleId] : current.filter((id) => id !== styleId);
+  return setEnabledStyles(ctx, next);
 }
