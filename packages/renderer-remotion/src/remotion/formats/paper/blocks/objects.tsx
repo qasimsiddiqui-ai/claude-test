@@ -16,11 +16,13 @@ export const ObjectsBlock: React.FC<{ scene: Of<"objects"> }> = ({ scene }) => {
   const c = useScene();
   const { L, R, sched, fps } = c;
   const wide = L.size === "16:9";
+  // Several stacks in a tall frame grow up rather than out, so they fill the frame's height.
+  const narrow = L.size === "9:16" && scene.stacks.length > 1;
   const stacks = scene.stacks.map((s, i) => {
     const n = Math.max(1, Math.ceil(s.value / scene.per));
     const at = sched.beats[`stack:${i}`]!;
     const end = sched.beats[`stackEnd:${i}`]!;
-    return { ...s, n, at, end, k: progress(c.frame, at, end, inOut), size: stackSize(n, scene.object) };
+    return { ...s, n, at, end, k: progress(c.frame, at, end, inOut), size: stackSize(n, scene.object, narrow) };
   });
   const gap = 1.1;
   const totalW = stacks.reduce((w, s) => w + s.size[0], 0) + gap * (stacks.length - 1);
@@ -42,7 +44,8 @@ export const ObjectsBlock: React.FC<{ scene: Of<"objects"> }> = ({ scene }) => {
   const vw = vh * aspect;
   // Shift the target so the stacks sit in their box (and below the labels in tall frames).
   const dx = (0.5 - box.cx) * vw;
-  const dy = L.size === "9:16" ? vh * 0.03 : L.size === "1:1" ? vh * 0.06 : 0;
+  // Deep stacks (narrow) run down the picture: lift them clear of the key and source line under them.
+  const dy = L.size === "9:16" ? vh * (narrow ? -0.015 : 0.03) : L.size === "1:1" ? vh * 0.06 : 0;
   const yaw = 24 + pose.yaw;
   const yr = (yaw * Math.PI) / 180;
   const target: Vec3 = [dx * Math.cos(yr), maxH * 0.45 + dy, -dx * Math.sin(yr)];
@@ -61,8 +64,8 @@ export const ObjectsBlock: React.FC<{ scene: Of<"objects"> }> = ({ scene }) => {
           const wait = s.estimate ? 0 : 0.45 * (1 - s.k) * appear(c, sched.start, 0.6);
           return (
             <group key={i}>
-              {wait > 0.01 ? <Objects3D kind={scene.object} count={s.n} max={s.n} position={s.pos} fill={fill} edge={c.mode === "dark" ? "#FFFFFF" : "#4A4A4A"} ghost opacity={wait} /> : null}
-              <Objects3D kind={scene.object} count={s.n * s.k} max={s.n} position={s.pos} fill={fill} edge={c.mode === "dark" ? "#FFFFFF" : "#4A4A4A"} ghost={s.estimate} drop={0.9 + maxH * 0.3} />
+              {wait > 0.01 ? <Objects3D kind={scene.object} count={s.n} max={s.n} position={s.pos} fill={fill} edge={c.mode === "dark" ? "#FFFFFF" : "#4A4A4A"} ghost opacity={wait} narrow={narrow} /> : null}
+              <Objects3D kind={scene.object} count={s.n * s.k} max={s.n} position={s.pos} fill={fill} edge={c.mode === "dark" ? "#FFFFFF" : "#4A4A4A"} ghost={s.estimate} drop={0.9 + maxH * 0.3} narrow={narrow} />
             </group>
           );
         })}

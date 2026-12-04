@@ -5,12 +5,12 @@
 // of at most 8 words that are really in the text, places the maps know, beats
 // that land inside their scene, and something new on screen every few seconds.
 
-import { buildTimeline, checkSubtitles, sizeOf, stripMarkup, type Issue, type Size, type TimelineOptions } from "@studio/video-spec";
+import { buildTimeline, checkSubtitles, resolveAnchor, sizeOf, stripMarkup, type Issue, type Size, type TimelineOptions } from "@studio/video-spec";
 import { checkHook, checkLength, checkNoEmoji } from "../shared/checks";
 import type { LengthRange } from "../types";
 import { resolveRows } from "./data";
 import { closeNames, COUNTRIES, findCountry, findState, STATES } from "./geo";
-import { fit, fitRules, layoutFor, type FitRule } from "./layout";
+import { fit, fitRules, layoutFor, statColumn, type FitRule } from "./layout";
 import { buildSchedule, sceneBeats } from "./schedule";
 import type { PaperScene, PaperSpec } from "./schema";
 
@@ -44,7 +44,7 @@ export function hasFigure(text: string): boolean {
 const words = (s: string) => stripMarkup(s).trim().split(/\s+/).filter(Boolean).length;
 
 /** Text set in a box, for the fit check: [field path, the text, its rule]. */
-function textFields(scene: PaperScene, R: ReturnType<typeof fitRules>): [(string | number)[], string, FitRule][] {
+function textFields(scene: PaperScene, R: ReturnType<typeof fitRules>, L: ReturnType<typeof layoutFor>): [(string | number)[], string, FitRule][] {
   const out: [(string | number)[], string, FitRule][] = [];
   const add = (path: (string | number)[], text: string | undefined, rule: FitRule) => text && out.push([path, text, rule]);
   switch (scene.type) {
@@ -67,7 +67,7 @@ function textFields(scene: PaperScene, R: ReturnType<typeof fitRules>): [(string
       add(["speaker"], scene.speaker, R.quote.speaker);
       break;
     case "stat":
-      add(["value"], `${scene.format?.prefix ?? ""}${scene.value.toLocaleString("en-US", { maximumFractionDigits: scene.format?.decimals ?? 3 })}${scene.format?.suffix ?? ""}`, R.stat.value);
+      add(["value"], `${scene.format?.prefix ?? ""}${scene.value.toLocaleString("en-US", { maximumFractionDigits: scene.format?.decimals ?? 3 })}${scene.format?.suffix ?? ""}`, { ...R.stat.value, width: Math.min(R.stat.value.width, statColumn(L, Boolean(scene.ring))) });
       add(["label"], scene.label, R.stat.label);
       add(["sub"], scene.sub?.toUpperCase(), R.stat.sub);
       add(["ring", "label"], scene.ring?.label?.toUpperCase(), R.stat.ring);
@@ -79,6 +79,14 @@ function textFields(scene: PaperScene, R: ReturnType<typeof fitRules>): [(string
       add(["source"], scene.source ? `Source: ${scene.source}` : undefined, R.chart.source);
       if (scene.data.rows && (scene.type === "bars" || scene.type === "share")) scene.data.rows.forEach((r, i) => add(["data", "rows", i, "label"], r.label, scene.type === "share" ? R.chart.segment : R.chart.rowLabel));
       if (scene.type === "line") (scene.marks ?? []).forEach((m, i) => add(["marks", i, "sub"], m.sub?.toUpperCase(), R.chart.markSub));
+      break;
+    case "timeline":
+      add(["title"], scene.title, R.timeline.title);
+      scene.events.forEach((e, i) => {
+        add(["events", i, "date"], e.date, R.timeline.date);
+        add(["events", i, "label"], e.label, R.timeline.label);
+        add(["events", i, "sub"], e.sub?.toUpperCase(), R.timeline.sub);
+      });
       break;
     case "world":
     case "usmap": {
@@ -127,6 +135,10 @@ function figures(scene: PaperScene): [(string | number)[], string][] {
       add(["title"], scene.title);
       add(["sub"], scene.sub);
       add(["kicker"], scene.kicker);
+      break;
+    case "timeline":
+      add(["title"], scene.title);
+      scene.events.forEach((e, i) => (add(["events", i, "label"], e.label), add(["events", i, "sub"], e.sub)));
       break;
     case "world":
       (scene.countries ?? []).forEach((c, i) => (add(["countries", i, "label"], c.label), add(["countries", i, "sub"], c.sub)));
@@ -185,7 +197,7 @@ export function checkPaper(spec: PaperSpec, opts?: TimelineOptions): Issue[] {
     const at = (...path: (string | number)[]): At => ({ path: ["scenes", si, ...path], sceneId: scene.id });
 
     // Text fits its box in this size.
-    for (const [path, text, rule] of textFields(scene, R)) {
+    for (const [path, text, rule] of textFields(scene, R, L)) {
       const f = fit(stripMarkup(text), rule);
       if (!f.ok)
         push(
@@ -291,7 +303,16 @@ export function checkPaper(spec: PaperSpec, opts?: TimelineOptions): Issue[] {
   }
   for (const s of schedule.scenes) {
     if (s.type === "ending") continue;
-    const b = [...sceneBeats(s), s.end];
+    // A data asset's rows are not known here (the table is not loaded), but their anchors are: count them.
+    const scene = spec.scenes[s.index]!;
+    const tableBeats =
+      (scene.type === "line" || scene.type === "bars" || scene.type === "share") && scene.data.table
+        ? (scene.data.rowStyle ?? []).flatMap((r) => {
+            const a = r.at ? resolveAnchor(timeline, r.at) : null;
+            return a && a.frame >= s.start && a.frame < s.end ? [a.frame] : [];
+          })
+        : [];
+    const b = [...sceneBeats(s), ...tableBeats, s.end].sort((x, y) => x - y);
     let worst = 0;
     for (let i = 1; i < b.length; i++) worst = Math.max(worst, b[i]! - b[i - 1]!);
     if (worst / timeline.fps > MAX_STATIC_SECONDS)

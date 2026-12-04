@@ -1,0 +1,50 @@
+{
+ "sound": {
+  "voice": {
+   "provider": "kokoro",
+   "voiceId": "am_michael",
+   "reason": "The style's narrator: a calm, close-mic'd American male read (speed 1.1) that suits an investigative explainer; the style's pacing of 2.8 words a second is tuned to it."
+  },
+  "music": {
+   "tags": [
+    "ambient",
+    "pulsing",
+    "electronic",
+    "documentary",
+    "minimal"
+   ],
+   "description": "The style's generated ambient bed (D minor, 92 bpm), ducked under the voice and swelling at the title.",
+   "reason": "Nothing in the Library fits (its three sounds are upbeat synthwave and chiptune test loops); a low pulsing bed is the reference's underscore and keeps the numbers serious."
+  },
+  "effects": [
+   {
+    "tags": [
+     "whoosh"
+    ],
+    "cue": "whoosh",
+    "reason": "Soft whoosh on the title swoosh and the map's flow arrow: the reference's only transition sound."
+   },
+   {
+    "tags": [
+     "tick"
+    ],
+    "cue": "tick",
+    "reason": "Subtle tick as bars grow, timeline events land and the highlighter wipes, so each beat on a spoken word is felt."
+   },
+   {
+    "tags": [
+     "thump"
+    ],
+    "cue": "thump",
+    "reason": "Low thump when a figure lands (the -7%, the bar stacks, countries rising): weight for the numbers."
+   },
+   {
+    "tags": [
+     "shimmer"
+    ],
+    "cue": "shimmer",
+    "reason": "A shimmer when the 8% ring sweeps on and at the ending; sparing, as in the reference."
+   }
+  ]
+ }
+}

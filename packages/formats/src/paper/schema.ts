@@ -191,6 +191,28 @@ export const ShareSceneSchema = z
   .describe("Parts of a whole: a stacked bar or a donut or pie whose segments sweep on in turn, labels under or beside each");
 
 // ---------------------------------------------------------------------------
+// Time
+
+export const EventSchema = z
+  .strictObject({
+    date: text(24).describe('When, as shown: "Feb 2022", "Jan 29, 2026", "2022-24"'),
+    label: text(60).describe('What happened, a few words in serif: "Russia invades Ukraine"'),
+    sub: text(40).optional().describe('Mono line under it: "$300 BN FROZEN", "PEAK · $5,595"'),
+    tone: ToneSchema.optional().describe("The dot's colour (default accent; neutral for background events)"),
+    at: at("When the travelling dot reaches it and it lands: the word that names it"),
+  })
+  .describe("One dated event on the timeline");
+
+export const TimelineSceneSchema = z
+  .strictObject({
+    ...block("timeline"),
+    title: text(80).optional().describe('Title, top left: "How we got here"'),
+    source: sourceField.optional().describe("Needed when labels or subs show figures"),
+    events: z.array(EventSchema).min(2).max(6).describe("2-6 events in time order: a rail draws on and a dot travels from one to the next as each is named"),
+  })
+  .describe("A timeline replay: a rail that draws itself on with a travelling dot, each dated event landing (date, serif label, mono sub) as the narration names it; earlier events dim. Vertical in 9:16 and 1:1, horizontal in 16:9");
+
+// ---------------------------------------------------------------------------
 // Maps
 
 const PlaceMarkSchema = {
@@ -358,6 +380,7 @@ export const PaperSceneSchema = z.discriminatedUnion("type", [
   LineSceneSchema,
   BarsSceneSchema,
   ShareSceneSchema,
+  TimelineSceneSchema,
   WorldSceneSchema,
   UsMapSceneSchema,
   ObjectsSceneSchema,
@@ -383,5 +406,5 @@ export const PaperSpecSchema = specSchema(
 );
 export type PaperSpec = z.infer<typeof PaperSpecSchema>;
 
-export const PAPER_BLOCKS = ["title", "headline", "quote", "stat", "line", "bars", "share", "world", "usmap", "objects", "illustration", "photo", "ending"] as const;
+export const PAPER_BLOCKS = ["title", "headline", "quote", "stat", "line", "bars", "share", "timeline", "world", "usmap", "objects", "illustration", "photo", "ending"] as const;
 export type PaperBlock = (typeof PAPER_BLOCKS)[number];

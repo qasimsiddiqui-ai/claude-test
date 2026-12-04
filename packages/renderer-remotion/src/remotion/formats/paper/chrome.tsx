@@ -81,9 +81,12 @@ export const cameraTransform = (pose: pp.Pose, L: pp.PaperLayout, origin?: { x: 
   // The focus is relative to the origin: (0.5, 0.5) is the origin itself.
   const fx = O.x + (pose.x - 0.5) * L.width;
   const fy = O.y + (pose.y - 0.5) * L.height;
-  // Bring the focus point 60% of the way towards the origin, at the pose's zoom.
-  const tx = (O.x - fx) * 0.6 * pose.zoom;
-  const ty = (O.y - fy) * 0.6 * pose.zoom;
+  // Bring the focus point 60% of the way towards the origin, at the pose's zoom, but never further than
+  // the zoom has room for (plus a little), so a gentle rack re-frames without sliding the title off-frame.
+  const roomX = Math.max(0, pose.zoom - 1) * (L.width / 2) + 24;
+  const roomY = Math.max(0, pose.zoom - 1) * (L.height / 2) + 24;
+  const tx = Math.max(-roomX, Math.min(roomX, (O.x - fx) * 0.6 * pose.zoom));
+  const ty = Math.max(-roomY, Math.min(roomY, (O.y - fy) * 0.6 * pose.zoom));
   return { transform: `translate(${tx}px, ${ty}px) scale(${pose.zoom})`, transformOrigin: `${O.x}px ${O.y}px` };
 };
 

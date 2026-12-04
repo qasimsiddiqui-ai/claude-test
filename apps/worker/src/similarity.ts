@@ -48,8 +48,14 @@ export function normaliseWords(text: string, opts: { years?: boolean } = {}): st
     if (opts.years && d.length === 4 && n >= 1100 && n <= 2099) return ` ${yearToWords(n)} `;
     return ` ${d.length > 9 ? d.split("").map((c) => ONES[Number(c)]).join(" ") : numberToWords(n)} `;
   });
-  return t.split(/\s+/).filter(Boolean);
+  const words = t.split(/\s+/).filter(Boolean).map((w) => SPELLING[w] ?? w);
+  // "four hundred and thirty five" is said for 435 as often as "four hundred thirty five": drop that "and".
+  return words.filter((w, i) => !(w === "and" && (words[i - 1] === "hundred" || words[i - 1] === "thousand" || words[i - 1] === "million") && NUMBER_WORDS.has(words[i + 1] ?? "")));
 }
+
+/** Spellings speech-to-text writes the American way: "tonnes" is heard as "tons". */
+const SPELLING: Record<string, string> = { tonnes: "tons", tonne: "ton", metres: "meters", metre: "meter", litres: "liters", litre: "liter", kilometres: "kilometers", kilometre: "kilometer" };
+const NUMBER_WORDS = new Set([...ONES, ...TENS.filter(Boolean)]);
 
 /** Word-level Levenshtein distance. */
 export function editDistance(a: string[], b: string[]): number {

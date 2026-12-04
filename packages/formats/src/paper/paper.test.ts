@@ -32,7 +32,7 @@ describe("the Paper style", () => {
   });
 
   it("has every block, each with its fields and anchor fields", () => {
-    expect(style.blocks.map((b) => b.type)).toEqual(["title", "headline", "quote", "stat", "line", "bars", "share", "world", "usmap", "objects", "illustration", "photo", "ending"]);
+    expect(style.blocks.map((b) => b.type)).toEqual(["title", "headline", "quote", "stat", "line", "bars", "share", "timeline", "world", "usmap", "objects", "illustration", "photo", "ending"]);
     for (const b of style.blocks) {
       expect(b.fields.map((f) => f.name)).toEqual(expect.arrayContaining(["start", "paper", "camera", "swoosh"]));
       expect(style.guide).toContain(`### ${b.type}`);
@@ -160,6 +160,33 @@ describe("checks", () => {
     expect(codes(t)).toContain("paper.beat_outside");
   });
 
+  it("counts a data asset's row anchors as beats, though the table is not loaded at check time", () => {
+    const s = clone(paperExample("9:16"));
+    const bars = sceneOf(s, "bars");
+    // A long scene whose only beats are the rows of a table chart, anchored on its words.
+    bars.lines = [
+      { id: "b1", text: "So central banks bought over a thousand tonnes a year, from twenty twenty-two to twenty twenty-four." },
+      { id: "b2", text: "That is more than double their old pace, the World Gold Council says." },
+    ];
+    delete bars.reference;
+    bars.data = {
+      table: "asset:tbl",
+      label: "year",
+      columns: ["t"],
+      rowStyle: [
+        { label: "2022", at: { line: "b1", word: "thousand" } },
+        { label: "2023", at: { line: "b1", word: "twenty-two" } },
+        { label: "2024", at: { line: "b1", word: "twenty-four" } },
+        { label: "2025", at: { line: "b2", word: "double" } },
+        { label: "2026", at: { line: "b2", word: "Council" } },
+      ],
+    };
+    const staticOn = (spec: PaperSpec) => validateSpec(spec).issues.filter((i) => i.code === "paper.static" && i.sceneId === bars.id);
+    expect(staticOn(s)).toEqual([]);
+    delete bars.data.rowStyle;
+    expect(staticOn(s)).toHaveLength(1);
+  });
+
   it("checks inline chart data", () => {
     const s = base();
     const bars = sceneOf(s, "bars");
@@ -233,6 +260,55 @@ describe("schedule", () => {
     expect(sched.swells).toEqual([sched.scenes.find((x) => x.type === "title")!.start]);
     expect(sched.fadeOut).toBe(t.totalFrames - 24);
     for (let i = 1; i < sched.sfx.length; i++) expect(sched.sfx[i]!.frame).toBeGreaterThanOrEqual(sched.sfx[i - 1]!.frame);
+  });
+
+  it("lands every count, bar and stack on its final value before the cut", () => {
+    const s = spec();
+    // Anchor everything on the scene's last word: the animations still finish 0.4 s before the cut.
+    const stat = sceneOf(s, "stat");
+    stat.ring = { share: 8, at: { line: "s1l1", word: "percent" } };
+    const objects = sceneOf(s, "objects");
+    objects.stacks[0]!.at = { line: "s2l1", word: "years" };
+    const t = buildTimeline(s);
+    const sched = buildSchedule(s, t);
+    const st = sched.scenes[0]!;
+    expect(st.beats.countEnd).toBeLessThanOrEqual(st.end - 12);
+    expect(st.beats.ring! + 1.2 * 24).toBeLessThanOrEqual(st.end - 9);
+    const ob = sched.scenes[1]!;
+    expect(ob.beats["stackEnd:0"]).toBeLessThanOrEqual(ob.end - 9);
+    for (const sc of sched.scenes.filter((x) => x.type === "bars" || x.type === "share")) for (const r of sc.rows) expect(r + 0.75 * 24).toBeLessThanOrEqual(sc.end - 9);
+  });
+
+  it("a timeline lands its events in order, each before the cut", () => {
+    const s = spec();
+    const tl: PaperScene = {
+      id: "tl",
+      type: "timeline",
+      title: "How we got here",
+      events: [
+        { date: "Feb 2022", label: "Russia invades Ukraine" },
+        { date: "2022-24", label: "Central banks buy", at: { line: "tll1", word: "buying" } },
+        { date: "Jan 2026", label: "Gold peaks", sub: "$5,595 AN OUNCE" },
+      ],
+      source: "Reuters",
+      lines: [{ id: "tll1", text: "First the invasion, then the buying, then the peak in January." }],
+    };
+    s.scenes.splice(3, 0, tl);
+    const r = validateSpec(s);
+    expect(r.issues.filter((i) => i.severity === "error")).toEqual([]);
+    const sched = buildSchedule(r.spec as PaperSpec, buildTimeline(r.spec!));
+    const sc = sched.scenes[3]!;
+    const ev = [0, 1, 2].map((i) => sc.beats[`event:${i}`]!);
+    expect(ev[0]).toBeGreaterThanOrEqual(sc.start);
+    expect(ev[1]).toBeGreaterThan(ev[0]!);
+    expect(ev[2]).toBeGreaterThan(ev[1]!);
+    expect(ev[2]! + 0.6 * 24).toBeLessThanOrEqual(sc.end - 9);
+    // A figure in a sub needs the source; in 16:9 a label too long for its column is a fit error.
+    const bad = { ...clone(s), meta: { ...clone(s).meta, width: 1920, height: 1080 } };
+    const bt = bad.scenes[3] as Extract<PaperScene, { type: "timeline" }>;
+    delete bt.source;
+    bt.events[0]!.label = "Russia invades Ukraine; the West freezes its reserves abroad";
+    expect(codes(bad)).toEqual(expect.arrayContaining(["paper.number_unsourced", "paper.text_fit"]));
   });
 
   it("racks the camera to each stop as its word is spoken", () => {

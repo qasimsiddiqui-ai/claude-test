@@ -82,7 +82,17 @@ const SHAPES: Record<ObjectKind, () => Shape> = {
 };
 
 /** Footprint of a stack of `n` objects: columns along X, rows along Z, per layer. */
-export const footprint = (n: number, kind: ObjectKind) => {
+/**
+ * Columns and rows of a stack's layers. `narrow` (several stacks side by side in a tall frame):
+ * two columns, the same objects per layer in more rows, so a stack runs back into the picture
+ * (up the tall frame) rather than across it.
+ */
+export const footprint = (n: number, kind: ObjectKind, narrow = false) => {
+  const f = footprintOf(n, kind);
+  return narrow && f.cols > 2 && kind !== "coin" && kind !== "barrel" ? { cols: 2, rows: Math.ceil((f.cols * f.rows) / 2) } : f;
+};
+
+const footprintOf = (n: number, kind: ObjectKind) => {
   if (kind === "coin" || kind === "barrel") {
     const towers = n <= 8 ? 1 : n <= 40 ? 4 : n <= 120 ? 9 : 16;
     const side = Math.round(Math.sqrt(towers));
@@ -95,10 +105,10 @@ export const footprint = (n: number, kind: ObjectKind) => {
 };
 
 /** Slot positions (base centres), filling each layer back to front, then up. */
-export const stackSlots = (n: number, kind: ObjectKind): Vec3[] => {
+export const stackSlots = (n: number, kind: ObjectKind, narrow = false): Vec3[] => {
   const shape = SHAPES[kind]();
   shape.geo.dispose();
-  const { cols, rows } = footprint(n, kind);
+  const { cols, rows } = footprint(n, kind, narrow);
   const [sx, sy, sz] = shape.size;
   const gap = 0.05;
   const out: Vec3[] = [];
@@ -109,10 +119,10 @@ export const stackSlots = (n: number, kind: ObjectKind): Vec3[] => {
 };
 
 /** World size of a full stack: width (X), height, depth (Z). */
-export const stackSize = (n: number, kind: ObjectKind): Vec3 => {
+export const stackSize = (n: number, kind: ObjectKind, narrow = false): Vec3 => {
   const shape = SHAPES[kind]();
   shape.geo.dispose();
-  const { cols, rows } = footprint(n, kind);
+  const { cols, rows } = footprint(n, kind, narrow);
   const layers = Math.ceil(n / (cols * rows));
   return [cols * (shape.size[0] + 0.05), layers * shape.size[1], rows * (shape.size[2] + 0.05)];
 };
@@ -129,9 +139,11 @@ export const Objects3D: React.FC<{
   edgeWidth?: number;
   /** Multiplies the fill and edge opacity (the faint outline of the full stack before it fills). */
   opacity?: number;
-}> = ({ kind, count, max, position = [0, 0, 0], fill, edge, ghost = false, drop = 1.4, edgeWidth = 1.8, opacity = 1 }) => {
+  /** A narrower footprint (see footprint). */
+  narrow?: boolean;
+}> = ({ kind, count, max, position = [0, 0, 0], fill, edge, ghost = false, drop = 1.4, edgeWidth = 1.8, opacity = 1, narrow = false }) => {
   const shape = useMemo(() => SHAPES[kind](), [kind]);
-  const slots = useMemo(() => stackSlots(Math.max(1, max), kind), [max, kind]);
+  const slots = useMemo(() => stackSlots(Math.max(1, max), kind, narrow), [max, kind, narrow]);
   const mat = useMemo(() => new THREE.MeshLambertMaterial({ color: fill, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), []); // eslint-disable-line react-hooks/exhaustive-deps
   mat.color.set(fill);
   mat.transparent = ghost || opacity < 1;

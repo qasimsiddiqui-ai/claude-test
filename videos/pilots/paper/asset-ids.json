@@ -1,0 +1,32 @@
+{
+ "21": {
+  "cb-net-purchases-yearly": "asset:ast_0gtzgmxck0iw",
+  "cb-q3-2026-by-country": "asset:ast_f28cf0v5x84h",
+  "cb-q3-2026-reported": "asset:ast_3vz5xx2hn6x3",
+  "gold-price-monthly": "asset:ast_188c42yriui8",
+  "pboc-gold-reserves-monthly": "asset:ast_fx5cipjngeei",
+  "reserve-shares-end-2025": "asset:ast_cq4bpdf273y6",
+  "vault": "asset:ast_r4nwh5acrnry"
+ },
+ "22": {
+  "cb-net-purchases-yearly": "asset:ast_zbk0bf79qz24",
+  "cb-q3-2026-by-country": "asset:ast_emhtv2bhj9p5",
+  "cb-q3-2026-reported": "asset:ast_5gvqqkx9cpyv",
+  "gold-price-monthly": "asset:ast_9aeuy4iybghs",
+  "pboc-gold-reserves-monthly": "asset:ast_b22em40jkms4",
+  "reserve-shares-end-2025": "asset:ast_4e4aacbxd82x",
+  "vault": "asset:ast_2xdvfdgmn7b9",
+  "photo-trains": "asset:ast_gmvpkhmir6er",
+  "photo-platform": "asset:ast_cds07a4atxj4",
+  "photo-assay": "asset:ast_79mssg6d7d6f"
+ },
+ "23": {
+  "cb-net-purchases-yearly": "asset:ast_qfpe3j5dyf25",
+  "cb-q3-2026-by-country": "asset:ast_ie875b2vd8eg",
+  "cb-q3-2026-reported": "asset:ast_azxt1tamfas6",
+  "gold-price-monthly": "asset:ast_vz6kedy05z9k",
+  "pboc-gold-reserves-monthly": "asset:ast_c9a67ayr7imp",
+  "reserve-shares-end-2025": "asset:ast_k82ueug8bqed",
+  "vault": "asset:ast_2pjc076keksm"
+ }
+}

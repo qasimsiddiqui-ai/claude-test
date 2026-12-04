@@ -52,6 +52,7 @@ Use \`chapter\` titles (\`kind: "chapter"\`) between acts only in longer 16:9 vi
 | A trend over time | \`line\` (marks on points, a change bracket) |
 | Amounts by year or by name, a ranking | \`bars\` (vertical, horizontal, ranked, paired a vs b) |
 | Parts of a whole, reported vs estimated | \`share\` (stacked, donut, pie) |
+| A sequence of dated events: how we got here, a replay | \`timeline\` (2-6 events landing as they are named, a dot travelling between them) |
 | Where: countries, flows | \`world\` |
 | Where in the US | \`usmap\` |
 | How much, physically (tonnes of gold, money) | \`objects\` (gold bars, coins, banknotes, crates, barrels, blocks built from the numbers) |
@@ -72,7 +73,7 @@ Every element of a block lands on a word: \`highlightAt\`, \`countAt\`, \`drawAt
 - **Estimates** are never drawn as reported figures: set \`estimate\` on the row, stack or stat: hatched or ghosted with the ESTIMATE tag.
 - **Highlights**: at most ${MAX_HIGHLIGHT_WORDS} words, the exact words of the headline, body or quote.
 - **Article cards are neutral re-typesets**: the verbatim headline in the style's own type with "Outlet · date"; never a masthead, logo or the outlet's fonts. Quotes are verbatim; mark cuts with "…".
-- Count-ups end on the reported figure; prefer counting from a previous reported figure (\`from\`) to counting from zero.
+- Count-ups end on the reported figure; prefer counting from a previous reported figure (\`from\`) to counting from zero. Counts, bars, segments, stacks, rings and timeline events are timed to have landed, the final value shown, 0.4 s before the cut, even when anchored on the scene's last word.
 - Use only facts from the research brief, attributed as the brief does.
 
 ## Sizes: what each one changes
@@ -100,7 +101,7 @@ Every scene also takes:
 - \`push\`: a slow push in, \`amount\` 0.06 = 6% (titles, stats, photos, line art; maps and objects take more, 0.15-0.4).
 - \`pull\`: starts close and pulls out: a country first, then the continent.
 - \`pan\`: moves the framing to \`to\` between \`at\` and \`until\`: across a map to \`to.place\` (or \`to.lon\`/\`to.lat\`) with \`to.zoom\`, or across a 2D block to \`to.x\`/\`to.y\`.
-- \`rack\`: re-frames on one element after another: \`focus\` lists stops, each with its own \`at\` anchor (\`place\` on maps; \`x\`/\`y\` and \`zoom\` on 2D blocks). The camera arrives at each stop as its word is spoken. The move of the reference's map sequences.
+- \`rack\`: re-frames on one element after another: \`focus\` lists stops, each with its own \`at\` anchor (\`place\` on maps; \`x\`/\`y\` and \`zoom\` on 2D blocks). The camera arrives at each stop as its word is spoken. The move of the reference's map sequences. On 2D blocks keep it gentle (\`zoom\` 1.05-1.15): the frame only shifts as far as the zoom has room for, so a chart's title and axis stay in view.
 - \`orbit\`: turns slowly around a 3D map or object scene by \`degrees\` (default 16) with a gentle push.
 - \`hold\`: no movement (rarely: a deliberate still beat).
 
@@ -116,7 +117,7 @@ A real article as evidence: \`outlet\`, \`date\`, optional \`byline\`, \`headlin
 Light paper by default: the verbatim \`quote\` with a yellow bar down its left edge, \`highlight\` + \`highlightAt\`, \`speaker\` (serif), and \`headline\`, \`outlet\`, \`date\` small at the bottom right. Use for investigations, officials, papers.
 
 ### stat
-\`value\` (as reported), \`format\` (\`prefix\` "$" "+" "~", \`suffix\` "%" " t", \`decimals\`, \`signed\`), \`label\` (serif above), \`sub\` (mono under), \`source\` (required), \`countAt\`/\`countSeconds\`/\`from\` for the count-up, \`ring\` (\`share\` in percent, \`label\`, \`at\`: a donut beside the figure: "8.1% of its reserves"), \`estimate\`. In 16:9 the figure sits left and the ring right.
+\`value\` (as reported), \`format\` (\`prefix\` "$" "+" "~", \`suffix\` "%" " t", \`decimals\`, \`signed\`), \`label\` (serif above), \`sub\` (mono under), \`source\` (required), \`countAt\`/\`countSeconds\`/\`from\` for the count-up, \`ring\` (\`share\` in percent, \`label\`, \`at\`: a donut beside the figure: "8.1% of its reserves"), \`estimate\`. In 16:9 and 1:1 the figure sits left and the ring right; in 9:16 the ring sits under the figure.
 
 ### line
 \`title\`, \`unit\`, \`source\` or \`illustrative\`, \`data\` (a data asset or rows; labels are years "2022", months "2026-01", quarters "2026 Q1" or categories), \`series\` (names and tones; default one accent line), \`format\`, \`drawAt\`/\`drawUntil\` (the line draws on with a travelling dot and value; anchor \`drawUntil\` on the word that names the end or peak), \`marks\` (a dot and annotation on a row: \`label\`, optional \`value\` to mark a figure other than the row's, \`text\`, \`sub\`, \`at\`), \`change\` (a bracket between two rows with "−34.5%"), \`yMin\`/\`yMax\`.
@@ -126,6 +127,9 @@ Light paper by default: the verbatim \`quote\` with a yellow bar down its left e
 
 ### share
 \`shape\`: \`stacked\` (one bar split into segments: reported vs unreported), \`donut\` or \`pie\` (slices sweeping on clockwise). \`data\` rows are the segments (labels under or beside each, values formatted with \`format\`), \`total\` in the donut's centre or after the bar, \`source\` or \`illustrative\`. Mark an estimated segment with \`estimate\` (hatched).
+
+### timeline
+A replay of dated events, the style's answer to the reference's minute-by-minute crash replay: a rail draws itself on and a dot travels from event to event, each event landing as the narration names it (\`events[].at\`): \`date\` (bold, "Feb 2022"), \`label\` (serif, a few words), \`sub\` (mono: "$300 BN FROZEN"), \`tone\`. The current date is in the accent; earlier events dim as the dot moves on. 2-6 events in time order; vertical in 9:16 and 1:1 (it fills the tall frame), horizontal in 16:9. \`title\` top left; \`source\` when a label or sub shows a figure. Use it for "rewind to 2022" backstories, not for numbers over time (that is a \`line\`).
 
 ### world
 A tilted, extruded line-art world map. \`view\` (\`center\` [lon, lat], \`span\` degrees of longitude across the frame: ~45 Europe, ~90 Europe to China, 360 the world). \`countries\`: each by name ("Poland", "Czech Republic", "USA") with \`tone\`, \`hatch\` (sellers, estimates), \`label\` and \`sub\` on a pinned tab, \`raise\` (0..1: how far it rises; scale it to the amount), \`at\` (the word that names it). \`flows\`: curved arrows between countries. \`pins\`: place labels at [lon, lat]. Racking the camera from country to country (\`camera: { move: "rack", focus: [{ place: "Poland", zoom: 1.6, at }, …] }\`) or panning (\`move: "pan"\`, \`to: { place: "China", zoom: 1.4 }\`) is what makes a map scene feel alive. \`source\` when labels show figures.

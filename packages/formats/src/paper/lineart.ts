@@ -60,6 +60,12 @@ export type LineArtOptions = {
   renderWidth: number;
   /** Stroke weight in px (default 3: the reference's 1.5 px at 720p, scaled). */
   strokeWidth?: number;
+  /**
+   * Strokes ignore the drawing's scale (default true). The renderer turns it off and gives the
+   * drawn width instead: Chrome measures dashes of non-scaling strokes in screen pixels, so a
+   * draw-on by pathLength stops short on a drawing scaled up.
+   */
+  nonScalingStroke?: boolean;
 };
 
 /** The SVG restyled as Paper line art, and what was found. */
@@ -69,7 +75,7 @@ export function restyleSvg(svg: string, o: LineArtOptions) {
   const r = normalizeSvg(svg, {
     renderWidth: o.renderWidth,
     strokeWidth: o.strokeWidth ?? 3,
-    nonScalingStroke: true,
+    nonScalingStroke: o.nonScalingStroke ?? true,
     lineCap: "round",
     lineJoin: "round",
     colors: (c) => {

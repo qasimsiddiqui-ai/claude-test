@@ -116,6 +116,15 @@ describe("MCP server wiring", () => {
     expect(result.structuredContent.example).toBeUndefined();
     expect((result.structuredContent.blocks as unknown[]).length).toBe(6);
     expect(result.structuredContent.sizes).toMatchObject([{ size: "9:16", lengthSeconds: { min: 20, max: 75 } }]);
+    // Without parts: everything but the large JSON Schema, which comes only when asked for.
+    const all = (await request("tools/call", { name: "get_style", arguments: { style: "paper" } })).result as { content: { text: string }[]; structuredContent: Record<string, unknown> };
+    expect(all.content[0]!.text.slice(0, 300)).toContain("Style `paper`");
+    expect(all.structuredContent.schema).toBeUndefined();
+    expect(all.structuredContent.example).toBeDefined();
+    expect(all.content[0]!.text).toContain('parts: ["schema"]');
+    expect(all.content[0]!.text.length).toBeLessThan(120_000);
+    const withSchema = (await request("tools/call", { name: "get_style", arguments: { style: "paper", parts: ["schema"] } })).result as { structuredContent: Record<string, unknown> };
+    expect(withSchema.structuredContent.schema).toBeDefined();
     const missing = await request("tools/call", { name: "get_style", arguments: { style: "nope" } });
     expect((missing.result as { isError: boolean }).isError).toBe(true);
     await close();

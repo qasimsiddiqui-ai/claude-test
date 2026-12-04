@@ -188,12 +188,23 @@ export const cardWidth = (L: PaperLayout) => (L.size === "16:9" ? 1320 : L.stage
 /** Width of a quote's paragraph (the yellow bar and its gap come off). */
 export const quoteWidth = (L: PaperLayout) => (L.size === "16:9" ? 1220 : L.stage.w) - 38;
 
+/** The stat's ring radius and stroke per size, and the width left for the figure (the ring sits beside it in 16:9 and 1:1, under it in 9:16). */
+export const statRing = (L: PaperLayout) => ({ r: L.size === "16:9" ? 190 : L.size === "1:1" ? 130 : 200, thick: L.size === "16:9" ? 42 : 36, beside: L.size !== "9:16" });
+export const statColumn = (L: PaperLayout, hasRing: boolean) => {
+  const g = statRing(L);
+  return L.size === "16:9" ? 900 : hasRing && g.beside ? L.stage.w - 2 * (g.r + g.thick) - 50 : L.stage.w;
+};
+
+/** Width of one event's text on the timeline: beside the vertical rail, or a column of the horizontal one (16:9). */
+export const timelineColumn = (L: PaperLayout) => (L.size === "16:9" ? 360 : L.stage.w - 150);
+
 export function fitRules(L: PaperLayout) {
   const t = L.type;
   const wide = L.size === "16:9";
   return {
     title: {
-      title: { font: G(800), max: t.display, min: Math.round(t.display * 0.5), width: wide ? 1400 : L.stage.w, lines: 3, lineHeight: 1.04 },
+      // 9:16 sets the hook title larger, on up to four lines: it is the frame's one element.
+      title: { font: G(800), max: Math.round(t.display * (L.size === "9:16" ? 1.3 : 1)), min: Math.round(t.display * 0.5), width: wide ? 1400 : L.stage.w, lines: L.size === "9:16" ? 4 : 3, lineHeight: 1.04 },
       kicker: { font: MONO, max: t.sub + 4, min: t.sub, width: L.stage.w, lines: 1 },
       sub: { font: { face: "serifItalic", weight: 400 } as FontSpec, max: t.label, min: Math.round(t.label * 0.7), width: wide ? 1300 : L.stage.w, lines: 2 },
       term: { font: G(300), max: Math.round(t.display * 1.25), min: Math.round(t.display * 0.55), width: wide ? 1500 : L.stage.w, lines: 2, lineHeight: 1.0 },
@@ -203,16 +214,18 @@ export function fitRules(L: PaperLayout) {
       headline: { font: G(700), max: t.headline, min: Math.round(t.headline * 0.62), width: cardWidth(L), lines: wide ? 3 : 5, lineHeight: 1.14 },
       body: { font: G(400), max: t.body, min: Math.round(t.body * 0.75), width: cardWidth(L), lines: wide ? 4 : 6, lineHeight: 1.36 },
       meta: { font: G(500), max: t.source + 6, min: t.source, width: cardWidth(L), lines: 2 },
-      stack: { font: G(700), max: Math.round(t.headline * 0.5), min: Math.round(t.headline * 0.36), width: cardWidth(L) - 80, lines: 2 },
+      // 16:9 sets each earlier headline on one line, so the fan stays short above the main card.
+      stack: { font: G(700), max: Math.round(t.headline * 0.5), min: Math.round(t.headline * (wide ? 0.3 : 0.36)), width: cardWidth(L) - 80, lines: wide ? 1 : 2 },
     },
     quote: {
-      quote: { font: G(450), max: Math.round(t.body * (wide ? 1.6 : 1.3)), min: Math.round(t.body * 0.85), width: quoteWidth(L), lines: wide ? 5 : 8, lineHeight: 1.32 },
+      quote: { font: G(450), max: Math.round(t.body * (wide ? 1.6 : L.size === "9:16" ? 1.75 : 1.3)), min: Math.round(t.body * 0.85), width: quoteWidth(L), lines: wide ? 5 : 8, lineHeight: 1.32 },
       headline: { font: G(700), max: t.source + 12, min: t.source + 4, width: quoteWidth(L), lines: 2 },
       speaker: { font: SERIF(600), max: t.label, min: Math.round(t.label * 0.7), width: quoteWidth(L), lines: 1 },
     },
     stat: {
-      value: { font: G(800, -0.03), max: Math.round(t.stat * 1.4), min: Math.round(t.stat * 0.45), width: wide ? 960 : L.stage.w, lines: 1, lineHeight: 1 },
-      label: { font: SERIF(600), max: t.label + 6, min: Math.round(t.label * 0.7), width: wide ? 900 : L.stage.w, lines: 2 },
+      // 9:16 sets the figure largest: it is the frame's one element and fills the stage's width.
+      value: { font: G(800, -0.03), max: Math.round(t.stat * (L.size === "9:16" ? 1.75 : 1.4)), min: Math.round(t.stat * 0.45), width: wide ? 960 : L.stage.w, lines: 1, lineHeight: 1 },
+      label: { font: SERIF(600), max: t.label + (L.size === "9:16" ? 16 : 6), min: Math.round(t.label * 0.7), width: wide ? 900 : L.stage.w, lines: 2 },
       sub: { font: MONO, max: t.sub, min: t.sub - 4, width: wide ? 900 : L.stage.w, lines: 2 },
       ring: { font: MONO, max: t.sub, min: t.sub - 4, width: wide ? 380 : 300, lines: 3 },
     },
@@ -224,6 +237,12 @@ export function fitRules(L: PaperLayout) {
       mark: { font: G(800), max: t.value + 8, min: t.value - 4, width: wide ? 420 : 360, lines: 1 },
       markSub: { font: MONO, max: t.sub - 2, min: t.sub - 6, width: wide ? 420 : 360, lines: 2 },
       segment: { font: G(800), max: t.value + 10, min: t.value - 6, width: wide ? 420 : 300, lines: 1 },
+    },
+    timeline: {
+      title: { font: G(700), max: t.chartTitle, min: Math.round(t.chartTitle * 0.7), width: L.head.w, lines: 2, lineHeight: 1.1 },
+      date: { font: G(800, -0.01), max: Math.round(t.value * (L.size === "9:16" ? 1.9 : 1.45)), min: Math.round(t.value * 0.9), width: timelineColumn(L), lines: 1 },
+      label: { font: SERIF(600), max: t.label + (L.size === "9:16" ? 8 : 0), min: Math.round(t.label * 0.66), width: timelineColumn(L), lines: 2, lineHeight: 1.12 },
+      sub: { font: MONO, max: t.sub, min: t.sub - 4, width: timelineColumn(L), lines: 1 },
     },
     map: {
       title: { font: G(700), max: t.chartTitle, min: Math.round(t.chartTitle * 0.7), width: L.head.w, lines: 2, lineHeight: 1.1 },

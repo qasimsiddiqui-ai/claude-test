@@ -139,6 +139,8 @@ export function buildSchedule(spec: PaperSpec, timeline: Timeline, opts: Schedul
       return between(anchored, from, until, def).map((f, i) => (beats[`${prefix}:${i}`] = clamp(f)));
     };
     const later = (s: number) => start + sec(fps, s);
+    /** Latest start for an animation of `seconds` so it has landed, its final value shown, 0.4 s before the cut. */
+    const finishBy = (f: number, seconds: number) => Math.max(start, Math.min(f, end - sec(fps, seconds + 0.4)));
 
     switch (scene.type) {
       case "title": {
@@ -173,7 +175,7 @@ export function buildSchedule(spec: PaperSpec, timeline: Timeline, opts: Schedul
         beats.countEnd = clamp(beats.count + dur);
         beats.sub = clamp(beats.countEnd - sec(fps, 0.3));
         if (scene.ring) {
-          beats.ring = anchor("ring", scene.ring.at, Math.max(beats.countEnd + gap, spread(words, 2, start, lastWord, gap)[1]!));
+          beats.ring = finishBy(anchor("ring", scene.ring.at, Math.max(beats.countEnd + gap, spread(words, 2, start, lastWord, gap)[1]!)), 1.2);
           sfx.push({ kind: "shimmer", frame: beats.ring + sec(fps, 0.9), gain: 0.6 });
         }
         sfx.push({ kind: "thump", frame: beats.countEnd, gain: 0.7 });
@@ -184,6 +186,7 @@ export function buildSchedule(spec: PaperSpec, timeline: Timeline, opts: Schedul
         const draw = anchor("draw", scene.drawAt, start + sec(fps, 0.25));
         let drawEnd = anchor("drawEnd", scene.drawUntil, draw + Math.max(sec(fps, 1.2), Math.round((end - draw) * 0.6)));
         if (drawEnd <= draw) drawEnd = clamp(draw + sec(fps, 1.2));
+        drawEnd = Math.max(draw + 1, finishBy(drawEnd, 0));
         beats.draw = draw;
         beats.drawEnd = drawEnd;
         const marks = scene.marks ?? [];
@@ -206,10 +209,20 @@ export function buildSchedule(spec: PaperSpec, timeline: Timeline, opts: Schedul
         const from = start + sec(fps, 0.2);
         const until = Math.min(end, Math.max(from + sec(fps, 0.6 * Math.max(1, n)), Math.round(start + (lastWord - start) * 0.8)));
         const def = spread(words, n, from, until, sec(fps, scene.type === "share" ? 0.6 : 0.3));
-        rows = between(r.rows.map((row, i) => (row.at ? anchor(`row:${i}`, row.at, def[i]!) : null)), from, until, def).map(clamp);
+        // Each bar or segment grows for 0.75 s: the last one has grown, its value shown, before the cut.
+        rows = between(r.rows.map((row, i) => (row.at ? anchor(`row:${i}`, row.at, def[i]!) : null)), from, until, def).map((f) => finishBy(clamp(f), 0.75));
         rows.forEach((f) => sfx.push({ kind: "tick", frame: f, gain: 0.55 }));
         if (scene.type === "bars" && scene.reference) beats.reference = anchor("reference", scene.reference.at, (rows[rows.length - 1] ?? from) + gap);
         if (n === 0) beats.rows = from;
+        break;
+      }
+      case "timeline": {
+        beats.title = start;
+        // The dot takes 0.6 s from one event to the next; the last one has landed before the cut.
+        many("event", scene.events, start + sec(fps, 0.3)).forEach((f, i) => {
+          beats[`event:${i}`] = finishBy(f, 0.6);
+          sfx.push({ kind: "tick", frame: beats[`event:${i}`]! + sec(fps, 0.5), gain: 0.6 });
+        });
         break;
       }
       case "world": {
@@ -231,6 +244,8 @@ export function buildSchedule(spec: PaperSpec, timeline: Timeline, opts: Schedul
         const fill = sec(fps, scene.countSeconds ?? 1.6);
         many("stack", scene.stacks, start + sec(fps, 0.15));
         scene.stacks.forEach((_, i) => {
+          // The figure counts with the stack: it has reached the reported value before the cut.
+          beats[`stack:${i}`] = finishBy(beats[`stack:${i}`]!, fill / fps);
           beats[`stackEnd:${i}`] = clamp(beats[`stack:${i}`]! + fill);
           sfx.push({ kind: "thump", frame: beats[`stackEnd:${i}`]!, gain: 0.6 });
         });

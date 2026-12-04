@@ -46,6 +46,8 @@ export const listStylesTool = defineTool({
 });
 
 const PARTS = ["guide", "blocks", "schema", "example", "assets", "library"] as const;
+/** What get_style returns without `parts`: everything but the JSON Schema, which is large (about 190 KB for Paper) and repeats the blocks' fields; validate_script checks against it. */
+const DEFAULT_PARTS = PARTS.filter((p) => p !== "schema");
 
 function blockMarkdown(b: Block) {
   const fields = b.fields.map((f) => `  - \`${f.name}\`${f.required ? "" : " (optional)"}: ${f.type}${f.description ? `. ${f.description}` : ""}`);
@@ -57,7 +59,7 @@ export const getStyleTool = defineTool({
   name: "get_style",
   title: "Get style",
   description:
-    "Everything needed to make a video in one style: the sizes it draws with their length ranges, its camera moves, its default voice and music and effect tags (and sound recipe), the style guide (markdown: look, pacing, script formula, every block), the blocks (scene types) with their fields, the JSON Schema of the script, a complete valid example, and for styles that draw objects the parts kit (kinds, palette roles, limits, the asset schema and an example object for upload_asset). Read the guide and the example before writing; the schema is the exact contract validate_script checks. Envelope fields (specVersion, format, meta.title, frame size) and scene/line ids are optional in what you send: the server fills them in.",
+    "Everything needed to make a video in one style: the sizes it draws with their length ranges, its camera moves, its default voice and music and effect tags (and sound recipe), the style guide (markdown: look, pacing, script formula, every block), the blocks (scene types) with their fields, a complete valid example, and for styles that draw objects the parts kit (kinds, palette roles, limits, the asset schema and an example object for upload_asset). Read the guide and the example before writing. The script's JSON Schema (the exact contract validate_script checks) is large: ask for it with parts: [\"schema\"]. Envelope fields (specVersion, format, meta.title, frame size) and scene/line ids are optional in what you send: the server fills them in.",
   input: z.object({
     style: z.string().describe('Style id, e.g. "news".'),
     version: z.number().int().positive().optional().describe("A specific version; default the latest. Use the video's styleVersion when working on an existing video."),
@@ -65,7 +67,7 @@ export const getStyleTool = defineTool({
       .array(z.enum(PARTS))
       .optional()
       .describe(
-        "Which long parts to return; default all. `assets` is what upload_asset takes (the kinds, the parts kit with palette roles, limits, the asset JSON Schema and an example object for styles that draw objects, and the sound recipe schema with the style's recipe). `library` is this workspace's Library slice for the style: its promoted assets and the sounds that match its music and effect tags. Sizes, camera moves and sound always come back.",
+        "Which long parts to return; default all but `schema` (the script's JSON Schema is large and repeats the blocks' fields: ask for it only when you need the exact contract). `assets` is what upload_asset takes (the kinds, the parts kit with palette roles, limits, the asset JSON Schema and an example object for styles that draw objects, and the sound recipe schema with the style's recipe). `library` is this workspace's Library slice for the style: its promoted assets and the sounds that match its music and effect tags. Sizes, camera moves and sound always come back.",
       ),
     workspace: workspaceArg,
   }),
@@ -73,7 +75,7 @@ export const getStyleTool = defineTool({
   async run(args, session) {
     const s = getStyle(args.style, args.version);
     if (!s) return fail(`Unknown style "${args.style}"${args.version ? ` version ${args.version}` : ""}. Call list_styles for the ids.`);
-    const parts = new Set(args.parts?.length ? args.parts : PARTS);
+    const parts = new Set<(typeof PARTS)[number]>(args.parts?.length ? args.parts : DEFAULT_PARTS);
     const out: string[] = [
       `# Style \`${s.id}\` v${s.version}: ${s.name}${s.status === "draft" ? " (draft)" : ""}${s.legacy ? " (legacy)" : ""}`,
       s.description,
@@ -111,6 +113,8 @@ export const getStyleTool = defineTool({
       const schema = styleJsonSchema(s.id, s.version);
       out.push(`\n## JSON Schema of the script\n\n\`\`\`json\n${JSON.stringify(schema)}\n\`\`\``);
       structured.schema = schema;
+    } else if (parts.has("blocks")) {
+      out.push('\nThe JSON Schema of the script is left out (it repeats the blocks\' fields above; validate_script checks against it). Call get_style with parts: ["schema"] for it.');
     }
     if (parts.has("assets")) {
       const kit = s.partsKit;
@@ -148,8 +152,8 @@ export const getStyleTool = defineTool({
     }
     if (parts.has("library")) {
       // The Library is per workspace: only when the caller is signed in to one.
-      const slice = await session
-        .ctx(args.workspace)
+      const slice = await Promise.resolve()
+        .then(() => session.ctx(args.workspace))
         .then((ctx) => styleLibrarySlice(ctx, s.id))
         .catch(() => null);
       if (slice) {

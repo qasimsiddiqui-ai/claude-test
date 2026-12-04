@@ -27,7 +27,7 @@ type Pin = { at3: Vec3; name?: string; sub?: string; beat: number; color: string
  * Tabs that would overlap an earlier one move up, with a leader line down to
  * their point, so labels of neighbouring places never cover each other.
  */
-const PinLabels: React.FC<{ rig: Rig; pins: Pin[] }> = ({ rig, pins }) => {
+const PinLabels: React.FC<{ rig: Rig; pins: Pin[]; titled?: boolean }> = ({ rig, pins, titled = false }) => {
   const c = useScene();
   const { L, R } = c;
   const nameSize = R.map.label.max;
@@ -42,20 +42,32 @@ const PinLabels: React.FC<{ rig: Rig; pins: Pin[] }> = ({ rig, pins }) => {
     const w = Math.max(pin.name ? pp.textWidth(pin.name, R.map.label.font, nameSize) : 0, pin.sub ? pp.textWidth(pin.sub.toUpperCase(), R.map.sub.font, subSize) : 0) + 44;
     const h = (pin.name ? nameSize * 1.12 : 0) + (pin.sub ? subSize * 1.45 : 0) + 18;
     const x = Math.max(L.safe.x + w / 2, Math.min(L.safe.x + L.safe.w - w / 2, p.x));
+    // Above the point, moving up past earlier labels; when that would run into the title, below the point instead.
+    const ceiling = (titled ? L.head.y + L.head.h + 30 : L.stage.y) + h;
+    const floor = L.stage.y + L.stage.h - 60;
+    const clash = (b: number) => placed.find((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 8 && b > q.y - q.h - 8 && b - h < q.y + 8);
     let bottom = p.y - (pin.lift ?? 34);
     for (let guard = 0; guard < 12; guard++) {
-      const hit = placed.find((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 8 && bottom > q.y - q.h - 8 && bottom - h < q.y + 8);
+      const hit = clash(bottom);
       if (!hit) break;
       bottom = hit.y - hit.h - 12;
     }
-    bottom = Math.max(L.stage.y + h, bottom);
+    if (bottom < ceiling) {
+      let below = p.y + 40 + h;
+      for (let guard = 0; guard < 12; guard++) {
+        const hit = clash(below);
+        if (!hit) break;
+        below = hit.y + h + 12;
+      }
+      bottom = below <= floor ? below : ceiling;
+    }
     placed.push({ x, y: bottom, w, h });
-    const moved = p.y - bottom > (pin.lift ?? 34) + 4;
+    const moved = p.y - bottom > (pin.lift ?? 34) + 4 || bottom > p.y;
     out.push(
       <React.Fragment key={i}>
         {moved ? (
           <svg width={L.width} height={L.height} style={{ position: "absolute", left: 0, top: 0, opacity: a, overflow: "visible" }}>
-            <line x1={p.x} y1={p.y} x2={x} y2={bottom} stroke={pin.color} strokeWidth={2.5} />
+            <line x1={p.x} y1={p.y} x2={x} y2={bottom > p.y ? bottom - h : bottom} stroke={pin.color} strokeWidth={2.5} />
             <circle cx={p.x} cy={p.y} r={6} fill={pin.color} />
           </svg>
         ) : null}
@@ -72,11 +84,11 @@ const PinLabels: React.FC<{ rig: Rig; pins: Pin[] }> = ({ rig, pins }) => {
 };
 
 /** Where a country's label and arrows attach: its middle, pulled into view for countries much wider than the view (Russia). */
-const anchorOf = (place: pp.Place, lon0: number, lat0: number, span: number): [number, number] => {
+const anchorOf = (place: pp.Place, lon0: number, lat0: number, span: number, latK = 0.3): [number, number] => {
   const [lonMin, latMin, lonMax, latMax] = place.bbox as [number, number, number, number];
   const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
   const lon = clamp(clamp(place.x, lon0 - span * 0.32, lon0 + span * 0.32), lonMin + (lonMax - lonMin) * 0.08, lonMax - (lonMax - lonMin) * 0.08);
-  const lat = clamp(clamp(place.y, lat0 - span * 0.3, lat0 + span * 0.3), latMin + (latMax - latMin) * 0.15, latMax - (latMax - latMin) * 0.15);
+  const lat = clamp(clamp(place.y, lat0 - span * latK, lat0 + span * latK), latMin + (latMax - latMin) * 0.15, latMax - (latMax - latMin) * 0.15);
   return lon === place.x && lat === place.y ? [place.x, place.y] : [lon, lat];
 };
 
@@ -111,6 +123,8 @@ export const WorldBlock: React.FC<{ scene: Of<"world"> }> = ({ scene }) => {
   const { L, sched, fps } = c;
   const [lon0, lat0] = scene.view.center;
   const span = scene.view.span ?? 80;
+  // A tall frame sees far less latitude near its top (the map is tilted away): big countries' labels attach nearer the middle.
+  const latK = L.height > L.width ? 0.16 : 0.3;
   const scale = 0.1;
   const geom = useMemo(() => makeWorldGeom(lon0, lat0, scale), [lon0, lat0]);
   const countries = (scene.countries ?? []).map((x, i) => ({ ...x, place: pp.findCountry(x.country), beat: sched.beats[`country:${i}`] }));
@@ -132,7 +146,7 @@ export const WorldBlock: React.FC<{ scene: Of<"world"> }> = ({ scene }) => {
     if (f.lon !== undefined && f.lat !== undefined) return geom.toWorld(f.lon, f.lat, 0);
     const p = f.place ? pp.findCountry(f.place) : null;
     if (!p) return null;
-    const [lon, lat] = anchorOf(p, lon0, lat0, span);
+    const [lon, lat] = anchorOf(p, lon0, lat0, span, latK);
     return geom.toWorld(lon, lat, 0);
   };
   const base = geom.toWorld(lon0, lat0, 0);
@@ -174,8 +188,8 @@ export const WorldBlock: React.FC<{ scene: Of<"world"> }> = ({ scene }) => {
           if (!f.a || !f.b) return null;
           const p = progress(c.frame, f.beat, f.beat + fps * 0.9);
           if (p <= 0) return null;
-          const [ax, ay] = anchorOf(f.a, lon0, lat0, span);
-          const [bx, by] = anchorOf(f.b, lon0, lat0, span);
+          const [ax, ay] = anchorOf(f.a, lon0, lat0, span, latK);
+          const [bx, by] = anchorOf(f.b, lon0, lat0, span, latK);
           const A = geom.toWorld(ax, ay, maxH * 0.6);
           const B = geom.toWorld(bx, by, maxH * 0.6);
           const lift = Math.hypot(B[0] - A[0], B[2] - A[2]) * 0.35;
@@ -208,17 +222,18 @@ export const WorldBlock: React.FC<{ scene: Of<"world"> }> = ({ scene }) => {
       </Stage>
       <PinLabels
         rig={rig}
+        titled={Boolean(scene.title)}
         pins={[
           ...countries.flatMap((x) => {
             if (!x.place) return [];
             const k = riseOf(c, x.beat);
-            const [lon, lat] = anchorOf(x.place, lon0, lat0, span);
+            const [lon, lat] = anchorOf(x.place, lon0, lat0, span, latK);
             return [{ at3: geom.toWorld(lon, lat, 0.03 + (x.raise ?? 0.5) * maxH * k), name: x.label, sub: x.sub, beat: x.beat ?? sched.start, color: toneOf(c, x.tone) }];
           }),
           ...flows.flatMap((f) => {
             if (!f.label || !f.a || !f.b) return [];
-            const [ax, ay] = anchorOf(f.a, lon0, lat0, span);
-            const [bx, by] = anchorOf(f.b, lon0, lat0, span);
+            const [ax, ay] = anchorOf(f.a, lon0, lat0, span, latK);
+            const [bx, by] = anchorOf(f.b, lon0, lat0, span, latK);
             return [{ at3: lerp3(geom.toWorld(ax, ay, maxH), geom.toWorld(bx, by, maxH), 0.5), name: f.label, beat: f.beat, color: toneOf(c, f.tone, "accent"), lift: 50 }];
           }),
         ]}
@@ -257,12 +272,26 @@ export const UsMapBlock: React.FC<{ scene: Of<"usmap"> }> = ({ scene }) => {
     const p = f?.place ? pp.findState(f.place) : null;
     return p ? US_GEOM.toWorld(p.x, p.y, 0) : null;
   };
-  const base: Vec3 = [0, 0, 0.3];
+  // Tall frames would show the whole country as a thin strip: frame the named states instead (the map bleeds off the sides).
+  const aspect = L.width / L.height;
+  let base: Vec3 = [0, 0, 0.3];
+  let fitW = 9.75;
+  const named = states.flatMap((x) => (x.place ? [US_GEOM.toWorld(x.place.x, x.place.y, 0)] : []));
+  if (aspect < 0.8 && named.length) {
+    const xs = named.map((p) => p[0]);
+    const zs = named.map((p) => p[2]);
+    fitW = Math.min(7.2, Math.max(5.2, Math.max(...xs) - Math.min(...xs) + 2.4));
+    const cx = (Math.max(...xs) + Math.min(...xs)) / 2;
+    const half = 9.75 / 2 - fitW / 2 + 0.4;
+    base = [Math.max(-half, Math.min(half, cx)), 0, lerp(0.3, (Math.max(...zs) + Math.min(...zs)) / 2, 0.5)];
+  }
   const to = placeTarget(pose.place) ?? base;
   const from = pose.from ? (placeTarget(pose.from) ?? base) : base;
   const target = sched.camera.move === "pan" || sched.camera.move === "rack" ? lerp3(from, to, pose.blend) : base;
-  const dist = fitDistance(9.75, 6.1, FOV, L.width / L.height, TILT, 0.94) / pose.zoom;
-  const rig = orbitRig(target, dist, TILT, pose.yaw, FOV);
+  // Tall frames look down more steeply, so the country takes more of the frame's height.
+  const tilt = aspect < 0.8 ? 64 : TILT;
+  const dist = fitDistance(fitW, fitW * 0.63, FOV, aspect, tilt, 0.94) / pose.zoom;
+  const rig = orbitRig(target, dist, tilt, pose.yaw, FOV);
   const dark = c.mode === "dark";
   const baseFill = dark ? BASE_FILL : BASE_FILL_LIGHT;
   const maxH = 0.9;
@@ -286,6 +315,7 @@ export const UsMapBlock: React.FC<{ scene: Of<"usmap"> }> = ({ scene }) => {
       </Stage>
       <PinLabels
         rig={rig}
+        titled={Boolean(scene.title)}
         pins={states.flatMap((x) => {
           if (!x.place) return [];
           const k = riseOf(c, x.beat);

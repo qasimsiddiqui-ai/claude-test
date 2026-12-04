@@ -23,22 +23,24 @@ export const StatBlock: React.FC<{ scene: Of<"stat"> }> = ({ scene }) => {
   const k = progress(c.frame, sched.beats.count!, sched.beats.countEnd!, outQuart);
   const v = (scene.from ?? 0) + (scene.value - (scene.from ?? 0)) * k;
   const final = pp.formatValue(scene.value, scene.format, dec);
-  const vf = pp.fit(final, R.stat.value);
+  // The ring sits beside the figure in 16:9 and 1:1 (under it in 9:16, where the figure gives up some size so both fit).
+  const { r: ringR, thick, beside: ringBeside } = pp.statRing(L);
+  const beside = Boolean(scene.ring) && ringBeside;
+  const colW = pp.statColumn(L, Boolean(scene.ring));
+  const vf = pp.fit(final, scene.ring && !beside ? { ...R.stat.value, max: Math.min(R.stat.value.max, Math.round(L.type.stat * 1.2)) } : { ...R.stat.value, width: Math.min(R.stat.value.width, colW) });
   const accent = accentInk(c);
   const la = appear(c, sched.beats.label!, 0.5);
   const sa = appear(c, sched.beats.sub!, 0.5);
   const lf = scene.label ? pp.fit(scene.label, R.stat.label) : null;
   const ring = scene.ring;
-  const ringR = wide ? 190 : L.size === "1:1" ? 120 : 170;
-  const thick = wide ? 42 : 36;
   const ringAt = sched.beats.ring;
-  const colW = wide ? 900 : L.stage.w;
-  const groupH = (lf ? lf.height + 20 : 0) + vf.size * 1.05 + (scene.sub ? L.type.sub * 2.4 : 0) + (ring && !wide ? ringR * 2 + thick + 120 : 0);
-  const top = L.stage.y + Math.max(0, (L.stage.h - groupH - 60) * (wide ? 0.5 : 0.45));
+  const groupH = (lf ? lf.height + 20 : 0) + vf.size * 1.05 + (scene.sub ? L.type.sub * 2.4 : 0) + (ring && !beside ? ringR * 2 + thick + 120 : 0);
+  // Centred in the stage (the source line sits at its foot), so a tall frame has no empty half.
+  const top = L.stage.y + Math.max(0, (L.stage.h - groupH - 60) * 0.5);
   const underline = progress(c.frame, sched.beats.countEnd! - fps * 0.2, sched.beats.countEnd! + fps * 0.5);
   const ringEl = ring && ringAt !== undefined ? <Ring share={ring.share} label={ring.label} r={ringR} thick={thick} at={ringAt} /> : null;
-  // 16:9 puts the figure left of its ring; without a ring it stands centred.
-  const center = !wide || !ring;
+  // 16:9 and 1:1 put the figure left of its ring; without a ring it stands centred.
+  const center = !beside;
   return (
     <>
       <div style={{ position: "absolute", left: wide ? (center ? (L.width - colW) / 2 : 160) : L.stage.x, width: colW, top, textAlign: center ? "center" : "left" }}>
@@ -55,10 +57,12 @@ export const StatBlock: React.FC<{ scene: Of<"stat"> }> = ({ scene }) => {
         {scene.sub ? (
           <div style={{ fontFamily: F.mono, fontWeight: 500, fontSize: R.stat.sub.max, letterSpacing: 3, color: c.ink.grey, marginTop: 26, opacity: sa }}>{scene.sub.toUpperCase()}</div>
         ) : null}
-        {ringEl && !wide ? <div style={{ position: "relative", height: ringR * 2 + thick + 110, marginTop: 50, display: "flex", justifyContent: "center" }}>{ringEl}</div> : null}
+        {ringEl && !beside ? <div style={{ position: "relative", height: ringR * 2 + thick + 110, marginTop: 50, display: "flex", justifyContent: "center" }}>{ringEl}</div> : null}
       </div>
-      {ringEl && wide ? <div style={{ position: "absolute", left: 1180, width: 560, top: L.stage.y + L.stage.h / 2 - ringR - thick - 30, display: "flex", justifyContent: "center" }}>{ringEl}</div> : null}
-      <SourceLine text={scene.source} at={sched.beats.countEnd!} style={{ position: "absolute", left: center ? L.stage.x : 160, top: L.stage.y + L.stage.h - 50, textAlign: center ? "center" : "left" }} width={center ? L.stage.w : undefined} />
+      {ringEl && beside ? (
+        <div style={{ position: "absolute", left: wide ? 1180 : L.stage.x + L.stage.w - 2 * (ringR + thick), width: wide ? 560 : 2 * (ringR + thick), top: L.stage.y + L.stage.h / 2 - ringR - thick - 30, display: "flex", justifyContent: "center" }}>{ringEl}</div>
+      ) : null}
+      <SourceLine text={scene.source} at={sched.beats.countEnd!} style={{ position: "absolute", left: center || !wide ? L.stage.x : 160, top: L.stage.y + L.stage.h - 50, textAlign: center ? "center" : "left" }} width={center || !wide ? L.stage.w : undefined} />
     </>
   );
 };
@@ -251,7 +255,7 @@ export const LineBlock: React.FC<{ scene: Of<"line"> }> = ({ scene }) => {
           const a = appear(c, beat, 0.45);
           if (!p || a <= 0) return null;
           const prev = marks.slice(0, i).map((q) => pointOf(q.label, (q.series ?? 1) - 1, q.value)).filter((q): q is NonNullable<typeof q> => q !== null);
-          const crowded = prev.some((q) => Math.abs(q.x - p.x) < 260 && q.y <= p.y + 40);
+          const crowded = prev.some((q) => Math.abs(q.x - p.x) < (L.size === "16:9" ? 420 : 280) && q.y <= p.y + 40);
           const above = p.y > 140 && !crowded;
           const alignRight = p.x > P.w * 0.7;
           return (
@@ -406,7 +410,7 @@ export const BarsBlock: React.FC<{ scene: Of<"bars"> }> = ({ scene }) => {
             const cx = i * slot + slot / 2;
             return (
               <React.Fragment key={row.label}>
-                <div style={{ position: "absolute", left: cx, top: P.h + 14, transform: "translateX(-50%)", fontFamily: F.grotesk, fontWeight: 700, fontSize: L.type.axis, color: c.ink.head, opacity: la, whiteSpace: "nowrap" }}>{shortLabel(row.label)}</div>
+                <div style={{ position: "absolute", left: cx, top: P.h + 14, width: slot - 8, transform: "translateX(-50%)", textAlign: "center", lineHeight: 1.1, fontFamily: F.grotesk, fontWeight: 700, fontSize: L.type.axis, color: c.ink.head, opacity: la }}>{shortLabel(row.label)}</div>
                 {series.map((_, si) => {
                   const v = row.values[si];
                   if (v === null || v === undefined) return null;
@@ -504,6 +508,62 @@ export const ShareBlock: React.FC<{ scene: Of<"share"> }> = ({ scene }) => {
   const grow = (beat: number) => progress(c.frame, beat, beat + fps * 0.75);
   const shape = scene.shape ?? "stacked";
   const wide = L.size === "16:9";
+
+  if (shape === "stacked" && L.size === "9:16") {
+    // Tall frames: one tall column filling the stage, segments stacking up from its foot, each labelled beside its middle.
+    const P = plotBox(c, { left: 0, bottom: 30, top: 70 });
+    const colW = 330;
+    const colX = P.x + 40;
+    const colTop = P.y + 30;
+    const colH = P.h - 30;
+    const labelX = colX + colW + 50;
+    let acc = 0;
+    const segs = rows.map((row, i) => {
+      const h = (row.v / total) * colH;
+      const y0 = colTop + colH - (acc / total) * colH - h;
+      acc += row.v;
+      return { row, i, h, y0, color: colorOf(row, i), k: grow(row.beat), cy: y0 + h / 2 };
+    });
+    // Labels of thin neighbouring segments keep apart (segments stack upwards, so each label stays above the last).
+    for (let j = 1; j < segs.length; j++) segs[j]!.cy = Math.min(segs[j]!.cy, segs[j - 1]!.cy - 170);
+    return (
+      <>
+        <ChartHead scene={scene} />
+        <svg width={L.width} height={L.height} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+          {segs.map((g) => (g.row.estimate ? <HatchDefs key={g.i} color={g.color} gap={18} width={5} /> : null))}
+          <rect x={colX} y={colTop + colH * (1 - appear(c, sched.start, 0.6))} width={colW} height={colH * appear(c, sched.start, 0.6)} fill="none" stroke={c.ink.grid} strokeWidth={3} />
+          {segs.map((g) =>
+            g.k > 0 ? <rect key={g.i} x={colX} y={g.y0 + g.h * (1 - g.k)} width={colW} height={g.h * g.k} fill={g.row.estimate ? `url(#${hatchId(g.color)})` : g.color} stroke={g.row.estimate ? g.color : c.ink.paper} strokeWidth={g.row.estimate ? 5 : 4} /> : null,
+          )}
+          {segs.map((g) => {
+            const la = appear(c, g.row.beat + fps * 0.35, 0.4);
+            return la > 0 ? <polyline key={`l${g.i}`} points={`${colX + colW + 8},${g.y0 + g.h / 2} ${colX + colW + 8 + 20 * la},${g.y0 + g.h / 2} ${colX + colW + 8 + 34 * la},${g.cy}`} fill="none" stroke={c.ink.rule} strokeWidth={3} /> : null;
+          })}
+        </svg>
+        {segs.map((g) => {
+          const la = appear(c, g.row.beat + fps * 0.35, 0.4);
+          if (la <= 0) return null;
+          return (
+            <div key={g.i} style={{ position: "absolute", left: labelX, top: g.cy, width: P.x + P.w - labelX, transform: `translateY(-50%) translateX(${(1 - la) * 16}px)`, opacity: la }}>
+              <div style={{ fontFamily: F.grotesk, fontWeight: 800, fontSize: Math.round(c.R.chart.segment.max * 1.5), lineHeight: 1.02, color: g.row.estimate ? g.color : c.ink.head, letterSpacing: -1 }}>{g.row.note ?? fmt(g.row.v)}</div>
+              <div style={{ fontFamily: F.mono, fontWeight: 500, fontSize: L.type.sub, letterSpacing: 2, color: c.ink.grey, marginTop: 8 }}>{g.row.label.toUpperCase()}</div>
+              {g.row.estimate ? (
+                <div style={{ display: "flex", marginTop: 12 }}>
+                  <Tag text="ESTIMATE" at={g.row.beat + fps * 0.5} />
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+        {scene.total ? (
+          <div style={{ position: "absolute", left: colX, width: colW, top: colTop - 16, transform: "translateY(-100%)", textAlign: "center", fontFamily: F.grotesk, fontWeight: 700, fontSize: L.type.value, color: c.ink.body, opacity: appear(c, (rows[rows.length - 1]?.beat ?? sched.start) + fps * 0.7, 0.4) }}>
+            Total {scene.total}
+          </div>
+        ) : null}
+        <ChartSource scene={scene} at={sched.start} />
+      </>
+    );
+  }
 
   if (shape === "stacked") {
     const P = plotBox(c, { left: 0, bottom: 40, top: 80 });

@@ -65,15 +65,24 @@ export async function queueJob(ctx: Ctx, videoId: string, type: JobType, params:
       }
     }
 
-    // Latest request wins: drop queued duplicates.
+    // Latest request wins: drop queued duplicates. A queued voice job's lines are kept (merged into the new
+    // one), so asking for one more line never drops the lines already waiting for a clip.
+    const replaced: string[] = [];
     for (const j of await ctx.repo.jobs.activeForVideo(video.id, type)) {
-      if (j.status === "queued") await ctx.repo.jobs.cancel(j.id);
+      if (j.status !== "queued") continue;
+      if (type === "tts") {
+        const old = (j.params ?? {}) as QueueParams;
+        params = { ...params, lineIds: [...new Set([...(params.lineIds ?? []), ...(old.lineIds ?? [])])], force: Boolean(params.force || old.force) || undefined };
+      }
+      await ctx.repo.jobs.cancel(j.id);
+      replaced.push(j.id);
     }
     const job = await ctx.repo.jobs.create({ videoId: video.id, type, params, createdBy: ctx.userId });
 
     const workers = await ctx.repo.workers.list();
     const online = workers.filter(isOnline);
     let message = online.length ? "Queued." : "Queued. Waiting for a worker to come online.";
+    if (replaced.length) message += ` It replaces the queued ${type} job ${replaced.map((id) => `\`${id}\``).join(", ")}${type === "tts" ? " and includes its lines" : ""}.`;
     if (online.length && type !== "tts") {
       const caps = online.map((w) => w.capabilities as WorkerCapabilities | null);
       const supported = caps.some((c) => c?.renderers.some((rr) => rr.styles?.some((f) => f.id === video.styleId && f.versions.includes(video.styleVersion))));

@@ -175,6 +175,22 @@ describe("the eight steps", () => {
     expect(events.find((e) => e.event.type === "voice.changed")?.event.data).toMatchObject({ clipsOutOfDate: s.lines.length });
   });
 
+  it("a second voice request keeps the lines of the one still queued", async () => {
+    const news = getStyle("news")!;
+    const v = await createVideo(ctx, { title: "N", styleId: "news" });
+    await saveScript(ctx, v.id, news.example);
+    const all = await queueJob(ctx, v.id, "tts", {});
+    const lines = (all.job!.params as { lineIds: string[] }).lineIds;
+    expect(lines.length).toBeGreaterThan(2);
+    // Force one line again while the first job waits: the new job covers both, the old one is cancelled.
+    const one = await queueJob(ctx, v.id, "tts", { lineIds: [lines[0]!], force: true });
+    expect(one.message).toContain(all.job!.id);
+    expect(new Set((one.job!.params as { lineIds: string[] }).lineIds)).toEqual(new Set(lines));
+    expect((one.job!.params as { force?: boolean }).force).toBe(true);
+    const active = await ctx.repo.jobs.activeForVideo(v.id, "tts");
+    expect(active.filter((j) => j.status === "queued").map((j) => j.id)).toEqual([one.job!.id]);
+  });
+
   it("checks a recommended voice against the voices the workers report", async () => {
     const news = getStyle("news")!;
     const v = await createVideo(ctx, { title: "N", styleId: "news" });

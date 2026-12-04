@@ -12,17 +12,25 @@ type Of<T extends pp.PaperScene["type"]> = pp.PaperSceneOf<T>;
 
 const SHAPES = /<(path|line|polyline|polygon|rect|circle|ellipse)\b/g;
 
-/** The restyled SVG with every shape measured as length 1, so a CSS variable draws it on. */
-export function lineArtMarkup(svg: string, mode: pp.PaperMode, accent: pp.AccentName) {
-  const r = pp.restyleSvg(svg, { mode, accent, renderWidth: 0 });
+/** Width over height of an SVG, from its viewBox (or width and height). */
+export function svgAspect(svg: string) {
+  const root = /<svg\b[^>]*>/.exec(svg)?.[0] ?? "";
+  const vb = /viewBox="([^"]+)"/.exec(root)?.[1]?.trim().split(/[\s,]+/).map(Number);
+  if (vb && vb.length === 4 && vb[2]! > 0 && vb[3]! > 0) return vb[2]! / vb[3]!;
+  const w = Number(/\bwidth="([\d.]+)/.exec(root)?.[1]);
+  const h = Number(/\bheight="([\d.]+)/.exec(root)?.[1]);
+  return w > 0 && h > 0 ? w / h : 1;
+}
+
+/**
+ * The restyled SVG with every shape measured as length 1, so a CSS variable draws it on.
+ * `renderWidth` is the width it is drawn at: strokes are set in its pixels and scale with
+ * the drawing, so the pathLength draw-on completes at any size.
+ */
+export function lineArtMarkup(svg: string, mode: pp.PaperMode, accent: pp.AccentName, renderWidth: number) {
+  const r = pp.restyleSvg(svg, { mode, accent, renderWidth, nonScalingStroke: false });
   const withLength = r.svg.replace(SHAPES, (m) => `${m} pathLength="1"`);
-  const aspect = (() => {
-    const vb = /viewBox="([^"]+)"/.exec(withLength)?.[1]?.trim().split(/[\s,]+/).map(Number);
-    if (vb && vb.length === 4 && vb[2]! > 0 && vb[3]! > 0) return vb[2]! / vb[3]!;
-    const w = Number(/\bwidth="([\d.]+)/.exec(withLength)?.[1]);
-    const h = Number(/\bheight="([\d.]+)/.exec(withLength)?.[1]);
-    return w > 0 && h > 0 ? w / h : 1;
-  })();
+  const aspect = svgAspect(svg);
   // Size the root to its box and let the style variables draw it on.
   const sized = withLength.replace(/<svg\b([^>]*)>/, (m, attrs: string) => {
     const a = attrs.replace(/\s(width|height|preserveAspectRatio)="[^"]*"/g, "");
@@ -34,8 +42,8 @@ export function lineArtMarkup(svg: string, mode: pp.PaperMode, accent: pp.Accent
 /** Where the drawing sits: as big as its box allows at its own proportions. */
 const drawingBox = (L: pp.PaperLayout, aspect: number, hasCaption: boolean, lensRoom: number) => {
   const b0 = L.size === "16:9" ? { x: 200, y: L.body.y - 20, w: 1520, h: L.body.h + 10 } : hasCaption ? L.body : L.stage;
-  // In tall frames a magnifier gets the room under the drawing.
-  const b = !lensRoom ? b0 : L.size === "9:16" ? { ...b0, h: b0.h - lensRoom } : { ...b0, w: b0.w - lensRoom };
+  // In tall frames a magnifier sits on the drawing's lower edge (half over it), so the drawing keeps most of the stage.
+  const b = !lensRoom ? b0 : L.size === "9:16" ? { ...b0, h: b0.h - lensRoom * 0.55 } : { ...b0, w: b0.w - lensRoom };
   const w = Math.min(b.w, b.h * aspect);
   const h = w / aspect;
   return { x: b.x + (b.w - w) / 2, y: b.y + (b.h - h) / 2, w, h };
@@ -45,10 +53,10 @@ export const IllustrationBlock: React.FC<{ scene: Of<"illustration"> }> = ({ sce
   const c = useScene();
   const { L, R, sched, fps } = c;
   const svg = c.loaded.svgs[scene.svg];
-  const art = useMemo(() => (svg ? lineArtMarkup(svg, c.mode, c.accent) : null), [svg, c.mode, c.accent]);
+  const lensR = L.size === "16:9" ? 220 : L.size === "1:1" ? 140 : 190;
+  const B = drawingBox(L, svg ? svgAspect(svg) : 1, Boolean(scene.caption), scene.magnify ? lensR * 2 + 70 : 0);
+  const art = useMemo(() => (svg ? lineArtMarkup(svg, c.mode, c.accent, B.w) : null), [svg, c.mode, c.accent, B.w]);
   if (!art) return null;
-  const lensR = L.size === "16:9" ? 170 : L.size === "1:1" ? 140 : 150;
-  const B = drawingBox(L, art.aspect, Boolean(scene.caption), scene.magnify ? lensR * 2 + 70 : 0);
   const p = progress(c.frame, sched.beats.draw!, sched.beats.drawEnd!, inOut);
   const fill = progress(c.frame, sched.beats.draw! + (sched.beats.drawEnd! - sched.beats.draw!) * 0.55, sched.beats.drawEnd! + fps * 0.3);
   const ca = appear(c, sched.beats.caption!, 0.5);
@@ -104,7 +112,10 @@ export const IllustrationBlock: React.FC<{ scene: Of<"illustration"> }> = ({ sce
                 fontSize: lf.size,
                 color: c.ink.head,
                 whiteSpace: "nowrap",
-                textShadow: c.mode === "dark" ? "0 2px 10px rgba(0,0,0,0.5)" : undefined,
+                // A tab behind the name, so it reads over the drawing's white plates too.
+                background: c.mode === "dark" ? "rgba(26,26,26,0.88)" : "rgba(255,255,255,0.94)",
+                padding: "4px 14px 8px",
+                boxShadow: "0 8px 24px rgba(0,0,0,0.3)",
               }}
             >
               {l.text}
@@ -121,12 +132,14 @@ export const IllustrationBlock: React.FC<{ scene: Of<"illustration"> }> = ({ sce
             const zoom = mag.zoom ?? 2.5;
             // The lens sits up and to the side of the detail it enlarges.
             // The lens sits below the drawing when there is room (tall frames), else beside the detail.
-            const below = B.y + B.h + lensR * 2 + 40 <= L.stage.y + L.stage.h;
+            // Tall frames: on the drawing's lower edge, on the side away from the detail. Otherwise beside the drawing, else beside the detail.
+            const below = L.size === "9:16" && B.y + B.h + lensR * 1.05 <= L.stage.y + L.stage.h;
             const roomRight = L.safe.x + L.safe.w - (B.x + B.w);
             const roomLeft = B.x - L.safe.x;
             const beside = roomRight >= lensR * 2 + 60 ? B.x + B.w + lensR + 50 : roomLeft >= lensR * 2 + 60 ? B.x - lensR - 50 : null;
-            const lx = below ? Math.min(L.safe.x + L.safe.w - lensR - 10, Math.max(L.safe.x + lensR + 10, px)) : (beside ?? Math.min(L.safe.x + L.safe.w - lensR - 10, Math.max(L.safe.x + lensR + 10, px + (mag.x < 0.5 ? lensR * 1.25 : -lensR * 1.25))));
-            const ly = below ? B.y + B.h + lensR + 30 : beside !== null ? Math.max(L.stage.y + lensR, Math.min(L.stage.y + L.stage.h - lensR - 60, py)) : Math.max(L.stage.y + lensR, py - lensR * 0.9);
+            const side = mag.x < 0.5 ? B.x + B.w * 0.8 : B.x + B.w * 0.2;
+            const lx = below ? Math.min(L.safe.x + L.safe.w - lensR - 10, Math.max(L.safe.x + lensR + 10, side)) : (beside ?? Math.min(L.safe.x + L.safe.w - lensR - 10, Math.max(L.safe.x + lensR + 10, px + (mag.x < 0.5 ? lensR * 1.25 : -lensR * 1.25))));
+            const ly = below ? B.y + B.h : beside !== null ? Math.max(L.stage.y + lensR, Math.min(L.stage.y + L.stage.h - lensR - 60, py)) : Math.max(L.stage.y + lensR, py - lensR * 0.9);
             return (
               <>
                 <svg width={L.width} height={L.height} style={{ position: "absolute", left: 0, top: 0, overflow: "visible", opacity: a }}>

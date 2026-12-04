@@ -95,6 +95,7 @@ export const DEFAULT_CAMERA: Record<string, { move: CameraMoveId; amount: number
   line: { move: "drift", amount: 0.025 },
   bars: { move: "drift", amount: 0.025 },
   share: { move: "drift", amount: 0.03 },
+  timeline: { move: "drift", amount: 0.03 },
   world: { move: "push", amount: 0.18 },
   usmap: { move: "push", amount: 0.12 },
   objects: { move: "orbit", amount: 0.08, degrees: 16 },

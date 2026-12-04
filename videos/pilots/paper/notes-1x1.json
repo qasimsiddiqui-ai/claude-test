@@ -1,0 +1,240 @@
+{
+ "notes": [
+  {
+   "id": "snt_aa1hbp1mrufd",
+   "step": "research",
+   "author": "Owner",
+   "actorKind": "claude",
+   "viaClaude": true,
+   "client": "Claude Code (pilot agent, MCP over HTTP)",
+   "model": "claude-opus-5-5",
+   "summary": "One research pass for the three Paper pilots (#21 9:16, #22 16:9, #23 1:1): the brief from videos/gold-rush/RESEARCH.md (2 Dec 2026), every moving or dated number re-checked on 4 Dec 2026 with web search against WGC, SAFE, the World Bank Pink Sheet, ECB, the Fed, CNBC and Reuters syndications. Chart tables (gold price monthly, CB purchases by year, PBoC monthly reserves, Q3 2026 buyers/sellers, ECB reserve shares, Q3 reported vs unreported) are in the brief and become data assets.",
+   "sources": [
+    {
+     "title": "The price of gold today, Dec. 4, 2026",
+     "url": "https://www.cnbc.com/select/the-price-of-gold-today-dec-4-2026/",
+     "note": "Gold spot was $3,707.23 an ounce at 9:00 a.m. ET on Dec 4, 2026 (about $3,700; 'down a third' from the peak)."
+    },
+    {
+     "title": "Gold nears $5,600 as safe-haven rush intensifies",
+     "url": "https://www.kitco.com/news/off-the-wire/2026-01-29/gold-nears-5600-safe-haven-rush-intensifies-silver-blazes-past-120",
+     "note": "Gold touched an all-time high of $5,594.82 an ounce on Jan 29, 2026."
+    },
+    {
+     "title": "Poland central bank chief leaves door open to more gold buying after hitting 700-ton target",
+     "url": "https://www.kitco.com/news/off-the-wire/2026-11-05/poland-central-bank-chief-leaves-door-open-more-gold-buying-after",
+     "note": "Spot gold fell 7% in October 2026."
+    },
+    {
+     "title": "Gold's bullish outlook remains bright, but rebound likely to be slow",
+     "url": "https://www.thestandard.com.hk/finance/article/349992/Golds-bullish-outlook-remains-bright-but-rebound-likely-to-be-slow",
+     "note": "Bullion has fallen more than 34 percent since its January record (Reuters headline card: Gold's bullish outlook remains bright, but rebound likely to be slow)."
+    },
+    {
+     "title": "Commodity Price Data (Pink Sheet), updated Dec 2, 2026",
+     "url": "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx",
+     "note": "Monthly average gold price Jan 2022 to Nov 2026 (line chart)."
+    },
+    {
+     "title": "China gold market update: Robust demand in October",
+     "url": "https://www.gold.org/goldhub/gold-focus/2026/11/china-gold-market-update-robust-demand-october",
+     "note": "The PBoC held 2,435 t (78.30M oz) at end-October 2026 after 24 consecutive months of buying; it added about 26 t in October, its biggest monthly purchase in three years; gold is 8.1% of its FX reserves."
+    },
+    {
+     "title": "Official reserve assets (monthly spreadsheets)",
+     "url": "https://www.safe.gov.cn/safe/whcb/index.html",
+     "note": "PBoC monthly gold reserves Oct 2022 to Oct 2026: 18-month streak to Apr 2024, six-month pause at 2,264 t, buying again from Nov 2024."
+    },
+    {
+     "title": "China ramps up gold purchases, posting the biggest increase in 3 years",
+     "url": "https://www.chinadailyhk.com/article/642391",
+     "note": "China ramps up gold purchases, posting the biggest increase in 3 years."
+    },
+    {
+     "title": "Russia's central bank says gold demand driven by G7 attempt to get Moscow's assets",
+     "url": "https://www.kitco.com/news/off-the-wire/2025-11-27/russias-central-bank-says-gold-demand-driven-g7-attempt-get-moscows",
+     "note": "Western sanctions froze some $300 billion of Russian assets in 2022."
+    },
+    {
+     "title": "Gold Demand Trends FY2023, central banks",
+     "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2023/central-banks",
+     "note": "Central banks bought 1,081.9 t in 2022 (2010-21 average 473 t)."
+    },
+    {
+     "title": "Gold Demand Trends FY2024, central banks",
+     "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2024/central-banks",
+     "note": "Central banks bought 1,050.8 t in 2023."
+    },
+    {
+     "title": "Gold Demand Trends FY2025, central banks",
+     "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2025/central-banks",
+     "note": "Central banks bought 1,092.4 t in 2024 and 863.3 t in 2025 (57% unreported)."
+    },
+    {
+     "title": "Gold Demand Trends Q3 2026, central banks",
+     "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2026/central-banks",
+     "note": "Q3 2026 central-bank buying 321 t, Jan-Sep 675 t; 120 t reported, about 63% unreported; China +63, Poland +40, Kazakhstan +14, Uzbekistan +14, Czech Rep. +5, Russia -19 t."
+    },
+    {
+     "title": "Central bank gold buying marches on in October",
+     "url": "https://www.gold.org/goldhub/gold-focus/2026/12/central-bank-gold-buying-marches-october",
+     "note": "Central banks bought a net 40 t in October 2026, a seventh straight month; Poland 140 t this year, ahead of China 129 t; Russia, Kazakhstan and Turkey sold."
+    },
+    {
+     "title": "Poland central bank chief leaves door open to more gold buying after hitting 700-ton target",
+     "url": "https://www.kitco.com/news/off-the-wire/2026-11-05/poland-central-bank-chief-leaves-door-open-more-gold-buying-after",
+     "note": "Poland's central bank reached its 700 t target; governor Glapinski: 'I see no reason why we should stop buying gold'."
+    },
+    {
+     "title": "Tysiac ton zlota. Prezes NBP wskazal cel",
+     "url": "https://www.rmf24.pl/fakty/ekonomia/news-tysiac-ton-zlota-prezes-nbp-wskazal-cel,nIdn,1028871",
+     "note": "Glapinski says the NBP should hold 1,000 t by end-2027 (aim, board decision pending)."
+    },
+    {
+     "title": "Goldman Sachs note hints China's real gold accumulation may be much more than double official numbers",
+     "url": "https://investinglive.com/commodities/goldman-sachs-note-hints-china-s-real-gold-accumulation-may-be-much-more-than-double-official-numbers/",
+     "note": "Goldman Sachs estimated China bought more than 48 t in May 2026 via London, about 4.8 times the 10 t reported (an estimate, not data)."
+    },
+    {
+     "title": "The international role of the euro, June 2026",
+     "url": "https://www.ecb.europa.eu/press/other-publications/ire/html/ecb.ire202606.en.html",
+     "note": "At market prices gold was 27% of world official reserves at end-2025, above US Treasuries (22%) and the euro (15%)."
+    },
+    {
+     "title": "Why Gold Didn't Actually Overtake Treasury Securities as the World's \"Favorite\" Reserve Asset",
+     "url": "https://www.federalreserve.gov/econres/notes/feds-notes/why-gold-didnt-actually-overtake-treasury-securities-as-the-worlds-favorite-reserve-asset-20260903.html",
+     "note": "A Fed note calls gold overtaking Treasuries 'a misleading comparison': much of the rise is price, not new buying ($5.1tn vs $3.9tn)."
+    }
+   ],
+   "decisions": [
+    "Price on screen: $3,707 (CNBC, 9:00 a.m. ET Dec 4), said 'about three thousand seven hundred'; fall from the $5,594.82 peak is 33.7%, said 'down a third' (was 34.5% on Dec 2).",
+    "PBoC October buy said as 'biggest in three years' (SAFE shows Sep 2023 was slightly bigger than Oct 2023, so not 'since October 2023').",
+    "Poland's October buying is 17 t (WGC data), not Reuters' inferred 27 t; the 1,000 t goal is said as an aim only (PAP report, board decision pending).",
+    "Goldman's May figure stays labelled as an estimate, never as data.",
+    "Price line uses the World Bank monthly average (LBMA PM to May 2025, spot average after); peak and latest are marked as spot points with their own source.",
+    "This one pass serves all three videos (9:16, 16:9, 1:1); the same note is saved on each."
+   ],
+   "leftOut": [
+    "PBoC November 2026 reserves: not published until ~7 Dec.",
+    "Turkey's halt of domestic-ore purchases: only seen in Kitco's account, not a CBRT text.",
+    "Dec 3 bitcoin/quantum jump and the Fed hike pricing: real but off the story's arc; 16:9 may mention the hike bets only.",
+    "Chinese retail/ETF demand and mine supply (dossier sections 2.4-2.5): not re-checked, not used."
+   ],
+   "nextStep": "Script from the brief only. Every figure on screen needs its source line and must be listed in the ending. Use display for spoken numbers. Data tables: upload the CSVs from the brief's Chart data section.",
+   "createdAt": "2026-12-04T18:14:01.000Z"
+  },
+  {
+   "id": "snt_wjxe9yjhgpm0",
+   "step": "script",
+   "author": "Owner",
+   "actorKind": "claude",
+   "viaClaude": true,
+   "client": "Claude Code (pilot agent, MCP over HTTP)",
+   "model": "claude-opus-5-5",
+   "summary": "Paper pilot script, 1:1, about 65 s at reading pace: the compact square cut: stat, hook, freeze map, vault, yearly bars, price line, 2,435 t with the 8% ring, reported vs unreported, buyers map, ending. No timeline, Goldman stack or quote cards: kept to one beat per idea. Every beat is anchored on its spoken word (counts, bars, events, countries, highlights, camera racks); spoken numbers carry `display` figures for the captions.",
+   "sources": [
+    {
+     "title": "Research brief (one pass for #21-#23)",
+     "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2026/central-banks",
+     "note": "All figures from the Research step's brief and sources; data tables uploaded as data assets from its Chart data section."
+    }
+   ],
+   "decisions": [
+    "Voice kokoro/am_michael: The style's narrator: a calm, close-mic'd American male read (speed 1.1) that suits an investigative explainer; the style's pacing of 2.8 words a second is tuned to it.",
+    "Music [ambient, pulsing, electronic, documentary, minimal] The style's generated ambient bed (D minor, 92 bpm), ducked under the voice and swelling at the title.: Nothing in the Library fits (its three sounds are upbeat synthwave and chiptune test loops); a low pulsing bed is the reference's underscore and keeps the numbers serious.",
+    "Effect [whoosh]: Soft whoosh on the title swoosh and the map's flow arrow: the reference's only transition sound.",
+    "Effect [tick]: Subtle tick as bars grow, timeline events land and the highlighter wipes, so each beat on a spoken word is felt.",
+    "Effect [thump]: Low thump when a figure lands (the -7%, the bar stacks, countries rising): weight for the numbers.",
+    "Effect [shimmer]: A shimmer when the 8% ring sweeps on and at the ending; sparing, as in the reference.",
+    "Each size is its own cut, not a reframe: 9:16 ~95 s, 16:9 ~188 s with chapters and extra evidence, 1:1 ~65 s.",
+    "Price chart: World Bank monthly averages for the curve; the record ($5,595, 29 Jan intraday) and today's spot ($3,707, 4 Dec 9:00 ET) as marks with their own sources; the -34% bracket is between those two spot points.",
+    "China's buying streak uses the new `timeline` block (start Nov 2022, pause May 2024, restart Nov 2024, 24th month Oct 2026): a dated replay reads better than a 49-point line in a Short.",
+    "Goldman's figure is drawn as a ghost stack with the ESTIMATE tag and said as 'an estimate, not a disclosure'.",
+    "Unreported buying is a stacked share with the unreported part hatched as an estimate (WGC's own estimate).",
+    "Poland's October figure (17 t vs Reuters' 27 t) is not shown; the 700 t target and the quote are.",
+    "Voice, music and effects: the style's defaults (reasons in the sound recommendation); the Library has nothing that fits."
+   ],
+   "leftOut": [
+    "The Fed hike bets and the Dec 3 bitcoin jump (16:9 shows them only as a stacked CNBC/Reuters headline).",
+    "Poland's 1,000 t aim except in 16:9, where it is said as an aim.",
+    "Missing in the style for this story: nothing essential; an acronym build (PBoC) was considered and not needed."
+   ],
+   "nextStep": "Assets are uploaded (6 data tables, the vault SVG; 16:9 also 3 public-domain photos). Check the stills: 9:16 fill of the stage, map labels, the timeline, counts landing before cuts. Then voice with kokoro/am_michael and check the word timings.",
+   "createdAt": "2026-12-04T18:26:06.000Z"
+  },
+  {
+   "id": "snt_ntcjb97s6dgh",
+   "step": "assets",
+   "author": "Owner",
+   "actorKind": "claude",
+   "viaClaude": true,
+   "client": "Claude Code (pilot agent, MCP over HTTP)",
+   "model": "claude-opus-5-5",
+   "summary": "Six data tables (CSV, from the research brief's Chart data: gold price monthly Jan 2022-Nov 2026, central-bank buying by year, PBoC monthly reserves, Q3 2026 buyers and sellers, ECB reserve shares end-2025, Q3 2026 reported vs unreported) and one SVG (a vault door drawn as line art, the locking bars in pure red so they take the accent). Each checked with preview_asset: the price table as a chart, the PBoC table as a chart, the vault as line art in 9:16 and 16:9.",
+   "sources": [],
+   "decisions": [
+    "Every chart reads a data asset, not inline rows, so the numbers are inspectable and reusable.",
+    "The vault is a front view with no text inside (labels come from the scene); 55 elements.",
+    "The first vault preview in 9:16 showed every circle stopping short of closing: a renderer bug (draw-on of non-scaling strokes on a drawing scaled up), fixed in the style; the 16:9 preview was complete."
+   ],
+   "leftOut": [
+    "No photos in this cut: none needed (the 16:9 cut uses public-domain 1941 archive photos)."
+   ],
+   "nextStep": "Voice with kokoro/am_michael; check clip lengths, loudness, transcripts and word timings in get_video.",
+   "createdAt": "2026-12-04T18:44:04.000Z"
+  },
+  {
+   "id": "snt_cgkb9uyeqa6m",
+   "step": "voice",
+   "author": "Owner",
+   "actorKind": "claude",
+   "viaClaude": true,
+   "client": "Claude Code (pilot agent, MCP over HTTP)",
+   "model": "claude-opus-5-5",
+   "summary": "Voiced with kokoro/am_michael (speed 1.1) on the local worker (Kokoro-82M on CPU, about half real time). Every clip passed the transcription check after two fixes; word timings are on every clip in get_video and the anchors resolve to them.",
+   "sources": [],
+   "decisions": [
+    "The transcription check flagged s10l1 ('two thousand four hundred and thirty-five tonnes') at 82%: the recogniser writes 'tons' and drops the 'and' of '435'. Not a voice fault: the worker's scoring now folds tonnes/tons and that 'and' (apps/worker/src/similarity.ts), and the line was re-voiced with the new scorer (100%).",
+    "Homophones the scorer still counts (e.g. 'too' heard as 'two') stay above the 85% threshold; listened through the draft instead.",
+    "Edited lines after the Script approval (one shorter line per cut, plus s13l2 in 9:16) were re-voiced alone; the rest kept their clips."
+   ],
+   "leftOut": [],
+   "nextStep": "Preview: stills at the end of each scene and the draft; check the cuts land on their words and the counts finish before each cut.",
+   "createdAt": "2026-12-04T19:17:39.000Z"
+  },
+  {
+   "id": "snt_wqzysv73amxm",
+   "step": "preview",
+   "author": "Owner",
+   "actorKind": "claude",
+   "viaClaude": true,
+   "client": "Claude Code (pilot agent, MCP over HTTP)",
+   "model": "claude-opus-5-5",
+   "summary": "Stills (85% of each scene and one per scene) and the 71 s draft checked frame by frame against gold-rush.mp4 and the 9:16 pilot: every scene fills the square, the 8% ring now sits beside the figure (it overflowed into the captions when stacked under it), the stacked share reads left to right, counts land before the cuts. Draft loudness -16.1 LUFS integrated.",
+   "sources": [],
+   "decisions": [
+    "Changed after the Script approval: s6l1 lost 'of gold' (shorter; same fact). The owner sees it at this stop."
+   ],
+   "leftOut": [],
+   "nextStep": "After approval: the final render; caption and hashtags are written.",
+   "createdAt": "2026-12-04T19:53:10.000Z"
+  },
+  {
+   "id": "snt_b0fw7kut8tm9",
+   "step": "render",
+   "author": "Owner",
+   "actorKind": "claude",
+   "viaClaude": true,
+   "client": "Claude Code (pilot agent, MCP over HTTP)",
+   "model": "claude-opus-5-5",
+   "summary": "Final render on the local CPU worker (about 7 minutes): 71 s, 1080x1080, 15.6 MB, -16 LUFS integrated. Voice at -16 LUFS over the style's ambient bed (ducked under the voice), generated whoosh/tick/thump/shimmer on the schedule's cues. Caption and hashtags written with update_final.",
+   "sources": [],
+   "decisions": [
+    "No Library music: the style's generated bed (see the Script note)."
+   ],
+   "leftOut": [],
+   "nextStep": "Final: the owner watches the pilot and decides whether to publish the Paper style.",
+   "createdAt": "2026-12-04T20:16:54.000Z"
+  }
+ ]
+}

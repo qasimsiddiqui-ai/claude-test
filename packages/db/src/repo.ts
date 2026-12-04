@@ -51,6 +51,19 @@ type LibraryAssetInsert = typeof libraryAssets.$inferInsert;
 
 const ACTIVE_JOB = ["queued", "running"] as const;
 
+/** Most bound variables D1 takes in one statement. */
+export const D1_MAX_VARIABLES = 100;
+/** Columns a sources insert binds (every column: ids, the fact, url, title, publisher, date, author, time). */
+const SOURCE_COLUMNS = 10;
+
+/** Rows split so that no insert binds more than D1_MAX_VARIABLES variables. */
+export function chunkRows<T>(rows: T[], columns: number): T[][] {
+  const per = Math.max(1, Math.floor(D1_MAX_VARIABLES / columns));
+  const out: T[][] = [];
+  for (let i = 0; i < rows.length; i += per) out.push(rows.slice(i, i + per));
+  return out;
+}
+
 export function workspaceRepo(db: Database, workspaceId: string) {
   const ws = workspaceId;
 
@@ -208,10 +221,11 @@ export function workspaceRepo(db: Database, workspaceId: string) {
       ) {
         await db.delete(sources).where(and(eq(sources.workspaceId, ws), eq(sources.videoId, videoId)));
         if (items.length === 0) return [];
-        return db
-          .insert(sources)
-          .values(items.map((s) => ({ ...s, id: newId("src"), workspaceId: ws, videoId, createdBy })))
-          .returning();
+        const rows = items.map((s) => ({ ...s, id: newId("src"), workspaceId: ws, videoId, createdBy }));
+        // D1 binds at most 100 variables per statement: insert a research brief's sources a few rows at a time.
+        const out: SourceRow[] = [];
+        for (const part of chunkRows(rows, SOURCE_COLUMNS)) out.push(...(await db.insert(sources).values(part).returning()));
+        return out;
       },
     },
 

@@ -20,7 +20,7 @@ export const TitleBlock: React.FC<{ scene: Of<"title"> }> = ({ scene }) => {
   const subAt = sched.beats.sub!;
   const accent = accentInk(c);
   const wide = L.size === "16:9";
-  const cy = L.stage.y + L.stage.h * (L.size === "9:16" ? 0.42 : 0.47);
+  const cy = L.stage.y + L.stage.h * (L.size === "9:16" ? 0.48 : 0.47);
 
   if (kind === "date") {
     const f = pp.fit(scene.title, R.title.date);
@@ -128,8 +128,6 @@ export const HeadlineBlock: React.FC<{ scene: Of<"headline"> }> = ({ scene }) =>
   const light = scene.variant === "light";
   const W = pp.cardWidth(L);
   const x = (L.width - W) / 2;
-  const hf = pp.fit(scene.headline, R.headline.headline);
-  const bf = scene.body ? pp.fit(`“${scene.body}”`, R.headline.body) : null;
   const metaSize = R.headline.meta.max;
   const cardAt = sched.beats.card!;
   const enter = appear(c, cardAt, 0.55);
@@ -139,20 +137,39 @@ export const HeadlineBlock: React.FC<{ scene: Of<"headline"> }> = ({ scene }) =>
   const head = light ? pp.PALETTE.headOnLight : pp.PALETTE.white;
   const grey = light ? "#6E6E6E" : pp.PALETTE.grey;
   const boxSize = Math.round(metaSize * 0.9);
-  const height = boxSize * 2.4 + 30 + hf.height + metaSize * 2.2 + (bf ? bf.height + 40 : 0);
-  const top = L.stage.y + Math.max(0, (L.stage.h - height) * 0.5);
   const stack = scene.stack ?? [];
   const sheetW = W * 0.9;
+  // Earlier headlines fan down from the top of the stage, one under the other so every headline stays
+  // readable; the main card lands under the fan (centred in the room left).
+  const sheets = stack.map((st) => {
+    const sf = pp.fit(st.headline, { ...R.headline.stack, width: sheetW - 64 });
+    return { sf, h: 26 + (L.type.sub - 6) * 1.2 + 10 + sf.lines.length * sf.size * 1.15 + 22 };
+  });
+  // Tilted sheets: leave each one's full height (plus the tilt) so no headline is covered.
+  const step = (h: number) => Math.round(h + 18);
+  const fanTop = L.stage.y - (L.size === "16:9" ? 20 : 0);
+  const fanBottom = sheets.length ? fanTop + sheets.slice(0, -1).reduce((a, x) => a + step(x.h), 0) + sheets[sheets.length - 1]!.h : L.stage.y;
+  const room = sheets.length ? { y: fanBottom + 56 + 24, h: L.stage.y + L.stage.h - (fanBottom + 80) } : { y: L.stage.y, h: L.stage.h };
+  // The card's type, at most a fifth smaller when the fan leaves it less room, so its foot stays clear of the captions.
+  const sizeCard = (k: number) => {
+    const hf = pp.fit(scene.headline, { ...R.headline.headline, max: Math.round(R.headline.headline.max * k) });
+    const bf = scene.body ? pp.fit(`“${scene.body}”`, { ...R.headline.body, max: Math.round(R.headline.body.max * k) }) : null;
+    return { hf, bf, height: boxSize * 2.4 + 30 + hf.height + metaSize * 2.2 + (bf ? bf.height + 40 : 0) };
+  };
+  let card = sizeCard(1);
+  for (let k = 0.96; sheets.length && card.height > room.h && k >= 0.8; k -= 0.04) card = sizeCard(k);
+  const { hf, bf, height } = card;
+  const top = room.y + Math.max(0, (room.h - height) * 0.5);
   return (
     <>
       {stack.map((s, i) => {
         const at = sched.beats[`stack:${i}`]!;
         const a = appear(c, at, 0.5);
         if (a <= 0) return null;
-        const sf = pp.fit(s.headline, { ...R.headline.stack, width: sheetW - 64 });
-        const rot = [-3.2, 2.4, -1.4][i % 3]!;
-        const dy = -110 + i * 46;
-        const dim = 1 - 0.35 * enter;
+        const sf = sheets[i]!.sf;
+        const rot = [-1.6, 1.2, -0.8][i % 3]!;
+        const y = fanTop + sheets.slice(0, i).reduce((acc, x) => acc + step(x.h), 0);
+        const dim = 1 - 0.3 * enter;
         return (
           <div
             key={i}
@@ -160,7 +177,7 @@ export const HeadlineBlock: React.FC<{ scene: Of<"headline"> }> = ({ scene }) =>
               position: "absolute",
               left: (L.width - sheetW) / 2 + [-18, 22, -6][i % 3]!,
               width: sheetW,
-              top: top + dy - (L.size === "9:16" ? 120 : 60),
+              top: y,
               transform: `translateY(${(1 - a) * 50}px) rotate(${rot}deg)`,
               opacity: a * dim,
               background: "#ECECEC",
@@ -268,8 +285,13 @@ export const EndingBlock: React.FC<{ scene: Of<"ending">; handle: string }> = ({
   const qa = appear(c, sched.beats.question!, 0.5);
   const sa = appear(c, sched.beats.sources!, 0.6);
   const srcSize = R.ending.source.max;
-  // The source list rolls up slowly when it is longer than the room left.
-  const roll = ((c.frame - sched.beats.sources!) / fps) * (L.size === "9:16" ? 10 : 7);
+  // The source list rolls up slowly, under its heading, only as far as it is longer than the room left.
+  const listTop = wide ? L.stage.y + 10 : L.stage.y + L.stage.h * (L.size === "9:16" ? 0.42 : 0.46);
+  const listH = wide ? L.stage.h - 120 : L.stage.h * (L.size === "9:16" ? 0.5 : 0.42);
+  const headH = L.type.sub + 18;
+  const textH = scene.sources.reduce((h, s) => h + pp.fit(s, R.ending.source).lines.length * srcSize * 1.35 + srcSize * 0.5, 0) + (scene.credits ? L.type.source * 3 : 0);
+  const over = Math.max(0, textH - (listH - headH));
+  const roll = Math.min(over, Math.max(0, ((c.frame - sched.beats.sources!) / fps) * (L.size === "9:16" ? 10 : 7) - 20));
   return (
     <>
       <div style={{ position: "absolute", left: x, width: w, top: L.stage.y + (L.size === "9:16" ? 40 : 0) }}>
@@ -282,15 +304,17 @@ export const EndingBlock: React.FC<{ scene: Of<"ending">; handle: string }> = ({
         </div>
         {scene.question ? <div style={{ fontFamily: F.serif, fontStyle: "italic", fontSize: L.type.label * 0.82, color: c.ink.body, marginTop: 30, opacity: qa }}>{scene.question}</div> : null}
       </div>
-      <div style={{ position: "absolute", left: wide ? 1060 : x, width: wide ? 700 : w, top: wide ? L.stage.y + 10 : L.stage.y + L.stage.h * (L.size === "9:16" ? 0.42 : 0.46), height: wide ? L.stage.h - 120 : L.stage.h * (L.size === "9:16" ? 0.5 : 0.42), overflow: "hidden", opacity: sa }}>
-        <div style={{ fontFamily: F.mono, fontWeight: 500, fontSize: L.type.sub, letterSpacing: 4, color: accent, marginBottom: 18 }}>SOURCES</div>
-        <div style={{ transform: `translateY(${-Math.max(0, roll - 20)}px)` }}>
+      <div style={{ position: "absolute", left: wide ? 1060 : x, width: wide ? 700 : w, top: listTop, height: listH, opacity: sa, display: "flex", flexDirection: "column" }}>
+        <div style={{ fontFamily: F.mono, fontWeight: 500, fontSize: L.type.sub, letterSpacing: 4, color: accent, height: headH, flexShrink: 0 }}>SOURCES</div>
+        <div style={{ flex: 1, overflow: "hidden" }}>
+        <div style={{ transform: `translateY(${-roll}px)` }}>
           {scene.sources.map((s, i) => (
             <div key={i} style={{ fontFamily: F.grotesk, fontWeight: 500, fontSize: srcSize, lineHeight: 1.35, color: c.ink.grey, marginBottom: srcSize * 0.5, opacity: appear(c, sched.beats.sources! + Math.round(i * 0.12 * fps), 0.4) }}>
               {s}
             </div>
           ))}
           {scene.credits ? <div style={{ fontFamily: F.mono, fontSize: L.type.source - 2, color: c.ink.dim, marginTop: 12 }}>{scene.credits}</div> : null}
+        </div>
         </div>
       </div>
       <div style={{ position: "absolute", left: 0, width: L.width, top: L.stage.y + L.stage.h - (wide ? 20 : 70), textAlign: "center", fontFamily: F.serif, fontStyle: "italic", fontWeight: 700, fontSize: L.type.label * 0.9, color: c.ink.head, opacity: appear(c, sched.beats.sources! + fps * 0.5, 0.6) }}>

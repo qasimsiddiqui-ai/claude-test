@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase, seedWorkspace } from "./test-utils";
-import { systemRepo, workspaceRepo, isEmailAllowedToSignIn, firstWorkspaceIdForUser } from "./repo";
+import { chunkRows, D1_MAX_VARIABLES, systemRepo, workspaceRepo, isEmailAllowedToSignIn, firstWorkspaceIdForUser } from "./repo";
 import type { Database } from "./client";
 
 let db: Database;
@@ -37,6 +37,27 @@ describe("workspaceRepo isolation", () => {
     expect(v2.position).toBeLessThan(v1.position);
     expect((await a.videos.find("#2"))?.id).toBe(v2.id);
     expect((await a.videos.find(1))?.id).toBe(v1.id);
+  });
+});
+
+describe("D1 statement limits", () => {
+  it("stores a long source list in statements of at most 100 bound variables", async () => {
+    expect(chunkRows([1, 2, 3, 4, 5], 40).map((c) => c.length)).toEqual([2, 2, 1]);
+    const a = workspaceRepo(db, "wsA");
+    const v = await a.videos.create(baseVideo);
+    // Count the variables of every statement SQLite prepares (D1 refuses more than 100; SQLite here would not).
+    const counts: number[] = [];
+    const prepare = sqlite.prepare.bind(sqlite);
+    sqlite.prepare = ((sql: string) => {
+      counts.push((sql.match(/\?/g) ?? []).length);
+      return prepare(sql);
+    }) as typeof sqlite.prepare;
+    const items = Array.from({ length: 27 }, (_, i) => ({ fact: `fact ${i}`, url: `https://example.com/${i}`, title: `t${i}`, publisher: "p", publishedAt: "2026-12-04" }));
+    const stored = await a.sources.replace(v.id, items, "alice");
+    sqlite.prepare = prepare;
+    expect(stored).toHaveLength(27);
+    expect((await a.sources.list(v.id)).map((x) => x.fact).sort()).toEqual(items.map((x) => x.fact).sort());
+    expect(Math.max(...counts)).toBeLessThanOrEqual(D1_MAX_VARIABLES);
   });
 });
 

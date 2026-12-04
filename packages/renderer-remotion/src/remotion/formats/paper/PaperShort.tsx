@@ -16,6 +16,7 @@ import { BarsBlock, LineBlock, ShareBlock, StatBlock } from "./blocks/charts";
 import { IllustrationBlock, PhotoBlock } from "./blocks/art";
 import { UsMapBlock, WorldBlock } from "./blocks/maps";
 import { ObjectsBlock } from "./blocks/objects";
+import { TimelineBlock } from "./blocks/timeline";
 
 /** Data tables and SVGs a spec draws, by reference. */
 export const assetRefsOf = (spec: pp.PaperSpec) => ({
@@ -91,6 +92,9 @@ const SceneView: React.FC<{ scene: pp.PaperScene; ctx: SceneCtx; handle: string;
       break;
     case "share":
       body = <ShareBlock scene={scene} />;
+      break;
+    case "timeline":
+      body = <TimelineBlock scene={scene} />;
       break;
     case "world":
       body = <WorldBlock scene={scene} />;

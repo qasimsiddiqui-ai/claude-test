@@ -1,0 +1,1022 @@
+{
+ "specVersion": 1,
+ "format": {
+  "id": "paper",
+  "version": 1
+ },
+ "meta": {
+  "title": "Gold crashed. China kept buying.",
+  "fps": 24,
+  "width": 1920,
+  "height": 1080,
+  "timing": {
+   "wordsPerSecond": 2.8,
+   "minLineSeconds": 1.2,
+   "linePauseSeconds": 0.25,
+   "endHoldSeconds": 2.2
+  },
+  "accent": "gold",
+  "handle": "@SHORTS.STUDIO"
+ },
+ "scenes": [
+  {
+   "id": "s1",
+   "type": "stat",
+   "value": 7,
+   "format": {
+    "prefix": "−",
+    "suffix": "%"
+   },
+   "label": "Gold in October",
+   "sub": "SPOT PRICE · OCT 2026",
+   "source": "Reuters via Kitco, Nov 5, 2026",
+   "countAt": {
+    "line": "s1l1",
+    "word": "fell"
+   },
+   "countSeconds": 0.9,
+   "lines": [
+    {
+     "id": "s1l1",
+     "text": "In October, gold fell seven percent.",
+     "display": "In October, gold fell 7%."
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "type": "objects",
+   "object": "gold-bar",
+   "per": 1,
+   "unit": "t",
+   "perLabel": "1 BAR = 1 TONNE",
+   "stacks": [
+    {
+     "value": 26,
+     "label": "People's Bank of China",
+     "text": "+26 t",
+     "sub": "OCT 2026 · MOST IN 3 YEARS",
+     "at": {
+      "line": "s2l1",
+      "word": "bought"
+     }
+    }
+   ],
+   "source": "World Gold Council, China market update, Nov 17, 2026",
+   "countSeconds": 1.4,
+   "lines": [
+    {
+     "id": "s2l1",
+     "text": "That month, China's central bank bought twenty-six tonnes: its most in three years.",
+     "display": "That month, China's central bank bought 26 tonnes: its most in three years."
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "type": "title",
+   "title": "Gold crashed. *China* kept buying.",
+   "kicker": "WHY?",
+   "sub": "Rewind to 2022",
+   "subAt": {
+    "line": "s3l1",
+    "word": "rewind"
+   },
+   "holdSeconds": 0.3,
+   "lines": [
+    {
+     "id": "s3l1",
+     "text": "Why would anyone keep buying gold while its price is falling? To answer that, rewind to twenty twenty-two.",
+     "display": "Why would anyone keep buying gold while its price is falling? To answer that, rewind to 2022."
+    }
+   ]
+  },
+  {
+   "id": "c1",
+   "type": "title",
+   "kind": "chapter",
+   "number": 1,
+   "title": "The freeze",
+   "holdSeconds": 0.4,
+   "lines": [
+    {
+     "id": "c1l1",
+     "text": "Part one: the freeze."
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "type": "world",
+   "title": "Russian reserves held abroad",
+   "source": "Reuters via Kitco, Nov 27, 2025",
+   "view": {
+    "center": [
+     28,
+     52
+    ],
+    "span": 70
+   },
+   "countries": [
+    {
+     "country": "Russia",
+     "tone": "neutral",
+     "hatch": true,
+     "label": "Russia",
+     "sub": "~$300 BN FROZEN",
+     "raise": 0.35,
+     "at": {
+      "line": "s4l1",
+      "word": "Russia"
+     }
+    },
+    {
+     "country": "Ukraine",
+     "tone": "muted",
+     "raise": 0.12,
+     "at": {
+      "line": "s4l1",
+      "word": "Ukraine"
+     }
+    },
+    {
+     "country": "Germany",
+     "tone": "a",
+     "raise": 0.25,
+     "at": {
+      "line": "s4l1",
+      "word": "West"
+     }
+    },
+    {
+     "country": "France",
+     "tone": "a",
+     "raise": 0.25,
+     "at": {
+      "line": "s4l1",
+      "word": "West"
+     }
+    },
+    {
+     "country": "United Kingdom",
+     "tone": "a",
+     "label": "The West",
+     "raise": 0.25,
+     "at": {
+      "line": "s4l1",
+      "word": "froze"
+     }
+    }
+   ],
+   "flows": [
+    {
+     "from": "Russia",
+     "to": "Germany",
+     "tone": "accent",
+     "at": {
+      "line": "s4l1",
+      "word": "froze"
+     }
+    }
+   ],
+   "camera": {
+    "move": "rack",
+    "focus": [
+     {
+      "place": "Russia",
+      "zoom": 1.1,
+      "at": {
+       "line": "s4l2",
+       "word": "Moscow"
+      }
+     }
+    ]
+   },
+   "lines": [
+    {
+     "id": "s4l1",
+     "text": "When Russia invaded Ukraine, the West froze about three hundred billion dollars of Russian assets.",
+     "display": "When Russia invaded Ukraine, the West froze about $300 billion of Russian assets."
+    },
+    {
+     "id": "s4l2",
+     "text": "Reserves that Moscow had kept abroad were suddenly out of reach."
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "type": "illustration",
+   "svg": "asset:ast_2xdvfdgmn7b9",
+   "caption": "Gold in your own vault",
+   "sub": "CANNOT BE FROZEN",
+   "drawAt": {
+    "line": "s5l1",
+    "word": "Money"
+   },
+   "drawSeconds": 1.4,
+   "labels": [
+    {
+     "text": "locking bars",
+     "x": 0.3,
+     "y": 0.3,
+     "side": "left",
+     "at": {
+      "line": "s5l2",
+      "word": "vault"
+     }
+    }
+   ],
+   "magnify": {
+    "x": 0.5,
+    "y": 0.5,
+    "zoom": 2.2,
+    "label": "locked from inside",
+    "at": {
+     "line": "s5l2",
+     "word": "can't"
+    }
+   },
+   "lines": [
+    {
+     "id": "s5l1",
+     "text": "Every central bank took note: money held abroad can be frozen."
+    },
+    {
+     "id": "s5l2",
+     "text": "Gold in your own vault can't."
+    }
+   ]
+  },
+  {
+   "id": "s5b",
+   "type": "photo",
+   "photos": [
+    {
+     "src": "asset:ast_gmvpkhmir6er",
+     "credit": "Photo: U.S. Post Office Department, 1941 · Wikimedia Commons, public domain",
+     "label": "Gold bound for Fort Knox",
+     "sub": "ARCHIVE · 1941",
+     "at": {
+      "line": "s5bl1",
+      "word": "old"
+     }
+    },
+    {
+     "src": "asset:ast_cds07a4atxj4",
+     "credit": "Photo: U.S. Post Office Department, 1941 · public domain",
+     "at": {
+      "line": "s5bl2",
+      "word": "train"
+     }
+    },
+    {
+     "src": "asset:ast_79mssg6d7d6f",
+     "credit": "Photo: U.S. Post Office Department, 1941 · public domain",
+     "at": {
+      "line": "s5bl2",
+      "word": "vault"
+     }
+    }
+   ],
+   "lines": [
+    {
+     "id": "s5bl1",
+     "text": "It's an old idea."
+    },
+    {
+     "id": "s5bl2",
+     "text": "In nineteen forty-one, America moved its gold by train and truck to its own vault at Fort Knox.",
+     "display": "In 1941, America moved its gold by train and truck to its own vault at Fort Knox."
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "type": "bars",
+   "title": "Central banks' net gold buying",
+   "unit": "TONNES PER YEAR",
+   "source": "World Gold Council, Gold Demand Trends",
+   "data": {
+    "table": "asset:ast_zbk0bf79qz24",
+    "label": "period",
+    "columns": [
+     "net_purchases_tonnes"
+    ],
+    "from": "2022",
+    "rowStyle": [
+     {
+      "label": "2022",
+      "tone": "accent",
+      "at": {
+       "line": "s6l1",
+       "word": "thousand"
+      }
+     },
+     {
+      "label": "2023",
+      "tone": "accent",
+      "at": {
+       "line": "s6l1",
+       "word": "twenty-two"
+      }
+     },
+     {
+      "label": "2024",
+      "tone": "accent",
+      "at": {
+       "line": "s6l1",
+       "word": "twenty-four"
+      }
+     },
+     {
+      "label": "2025",
+      "tone": "neutral",
+      "at": {
+       "line": "s6l3",
+       "word": "slowed"
+      }
+     },
+     {
+      "label": "2026 Jan-Sep",
+      "tone": "neutral",
+      "note": "675 · JAN-SEP",
+      "at": {
+       "line": "s6l3",
+       "word": "year"
+      }
+     }
+    ]
+   },
+   "format": {
+    "decimals": 0
+   },
+   "reference": {
+    "value": 473,
+    "label": "2010-21 AVERAGE · 473",
+    "at": {
+     "line": "s6l2",
+     "word": "double"
+    }
+   },
+   "lines": [
+    {
+     "id": "s6l1",
+     "text": "So central banks bought over a thousand tonnes a year, from twenty twenty-two to twenty twenty-four.",
+     "display": "So central banks bought over 1,000 tonnes a year, from 2022 to 2024."
+    },
+    {
+     "id": "s6l2",
+     "text": "That's more than double their old pace."
+    },
+    {
+     "id": "s6l3",
+     "text": "Buying slowed in twenty twenty-five, but this year it's still far above the old average.",
+     "display": "Buying slowed in 2025, but this year it's still far above the old average."
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "type": "title",
+   "kind": "chapter",
+   "number": 2,
+   "title": "The crash",
+   "holdSeconds": 0.4,
+   "lines": [
+    {
+     "id": "c2l1",
+     "text": "Part two: the crash."
+    }
+   ]
+  },
+  {
+   "id": "s7",
+   "type": "line",
+   "title": "The gold price",
+   "unit": "US$ PER OUNCE · MONTHLY AVERAGE",
+   "source": "World Bank Pink Sheet (monthly average); Reuters (record); CNBC (Dec 4 spot)",
+   "data": {
+    "table": "asset:ast_9aeuy4iybghs",
+    "label": "month",
+    "columns": [
+     "avg_usd_oz"
+    ]
+   },
+   "series": [
+    {
+     "name": "Gold",
+     "area": true
+    }
+   ],
+   "format": {
+    "prefix": "$",
+    "decimals": 0
+   },
+   "drawUntil": {
+    "line": "s7l1",
+    "word": "record"
+   },
+   "marks": [
+    {
+     "label": "2026-01",
+     "value": 5594.82,
+     "text": "$5,595",
+     "sub": "29 JAN 2026 · RECORD",
+     "at": {
+      "line": "s7l1",
+      "word": "record"
+     }
+    },
+    {
+     "label": "2022-02",
+     "text": "$1,856",
+     "sub": "FEB 2022 · INVASION",
+     "at": {
+      "line": "s7l1",
+      "word": "Investors"
+     }
+    },
+    {
+     "label": "2026-11",
+     "value": 3707.23,
+     "text": "$3,707",
+     "sub": "4 DEC 2026 · SPOT",
+     "at": {
+      "line": "s7l3",
+      "word": "morning"
+     }
+    }
+   ],
+   "change": {
+    "from": "2026-01",
+    "to": "2026-11",
+    "text": "−34%",
+    "at": {
+     "line": "s7l3",
+     "word": "third"
+    }
+   },
+   "yMin": 0,
+   "swoosh": {
+    "line": "s7l2",
+    "word": "slid"
+   },
+   "lines": [
+    {
+     "id": "s7l1",
+     "text": "Investors piled in behind them, and in January gold hit a record near five thousand six hundred dollars an ounce.",
+     "display": "Investors piled in behind them, and in January gold hit a record near $5,600 an ounce."
+    },
+    {
+     "id": "s7l2",
+     "text": "Since then it has slid for months: seven percent in October, about six more in November.",
+     "display": "Since then it has slid for months: 7% in October, about 6% more in November."
+    },
+    {
+     "id": "s7l3",
+     "text": "This morning it traded near three thousand seven hundred dollars: down a third.",
+     "display": "This morning it traded near $3,700: down a third."
+    }
+   ]
+  },
+  {
+   "id": "s8",
+   "type": "headline",
+   "outlet": "Reuters",
+   "date": "Nov 30, 2026",
+   "headline": "Gold's bullish outlook remains bright, but rebound likely to be slow",
+   "highlight": "rebound likely to be slow",
+   "highlightAt": {
+    "line": "s8l2",
+    "word": "Analysts"
+   },
+   "body": "Bullion has fallen more than 34 percent since hitting a record high at US$5,594.82 in January.",
+   "bodyHighlight": "fallen more than 34 percent",
+   "bodyHighlightAt": {
+    "line": "s8l2",
+    "word": "slow"
+   },
+   "stack": [
+    {
+     "outlet": "Reuters via Kitco",
+     "date": "Nov 30, 2026",
+     "headline": "Gold price heads for third monthly drop on higher dollar and rate-hike bets",
+     "at": {
+      "line": "s8l1",
+      "word": "Three"
+     }
+    },
+    {
+     "outlet": "CNBC",
+     "date": "Dec 3, 2026",
+     "headline": "Gold jumps almost 3% as bitcoin slides on latest encryption panic",
+     "at": {
+      "line": "s8l1",
+      "word": "strong"
+     }
+    }
+   ],
+   "lines": [
+    {
+     "id": "s8l1",
+     "text": "Three monthly drops in a row, on a strong dollar and bets on higher U.S. rates."
+    },
+    {
+     "id": "s8l2",
+     "text": "Analysts still see a rebound, but a slow one."
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "type": "title",
+   "kind": "chapter",
+   "number": 3,
+   "title": "China",
+   "holdSeconds": 0.4,
+   "lines": [
+    {
+     "id": "c3l1",
+     "text": "Part three: China."
+    }
+   ]
+  },
+  {
+   "id": "s9",
+   "type": "timeline",
+   "title": "China's central bank and its gold",
+   "source": "SAFE: official reserve assets; World Gold Council",
+   "events": [
+    {
+     "date": "Nov 2022",
+     "label": "Starts buying",
+     "at": {
+      "line": "s9l2",
+      "word": "bought"
+     }
+    },
+    {
+     "date": "May 2024",
+     "label": "Pauses at 2,264 t",
+     "tone": "neutral",
+     "at": {
+      "line": "s9l2",
+      "word": "paused"
+     }
+    },
+    {
+     "date": "Nov 2024",
+     "label": "Buys again",
+     "at": {
+      "line": "s9l2",
+      "word": "again"
+     }
+    },
+    {
+     "date": "Oct 2026",
+     "label": "24 months in a row",
+     "sub": "+26 T IN OCTOBER",
+     "at": {
+      "line": "s9l3",
+      "word": "twenty-four"
+     }
+    }
+   ],
+   "lines": [
+    {
+     "id": "s9l1",
+     "text": "While the price fell, China's central bank never really stopped."
+    },
+    {
+     "id": "s9l2",
+     "text": "It bought for eighteen months, paused for six, then started buying again.",
+     "display": "It bought for 18 months, paused for 6, then started buying again."
+    },
+    {
+     "id": "s9l3",
+     "text": "October was its twenty-fourth month in a row, and its biggest in three years.",
+     "display": "October was its 24th month in a row, and its biggest in three years."
+    }
+   ]
+  },
+  {
+   "id": "s10",
+   "type": "stat",
+   "value": 2435,
+   "from": 2264,
+   "format": {
+    "suffix": " t"
+   },
+   "label": "People's Bank of China",
+   "sub": "OFFICIAL GOLD · END-OCT 2026",
+   "source": "World Gold Council, Nov 17, 2026; SAFE",
+   "countAt": {
+    "line": "s10l1",
+    "word": "holds"
+   },
+   "countSeconds": 1.3,
+   "ring": {
+    "share": 8.1,
+    "label": "OF CHINA'S FX RESERVES",
+    "at": {
+     "line": "s10l2",
+     "word": "eight"
+    }
+   },
+   "lines": [
+    {
+     "id": "s10l1",
+     "text": "Officially, it now holds two thousand four hundred and thirty-five tonnes.",
+     "display": "Officially, it now holds 2,435 tonnes."
+    },
+    {
+     "id": "s10l2",
+     "text": "That's still only about eight percent of China's foreign reserves.",
+     "display": "That's still only about 8% of China's foreign reserves."
+    }
+   ]
+  },
+  {
+   "id": "s11",
+   "type": "share",
+   "shape": "stacked",
+   "title": "Central-bank gold buying, Q3 2026",
+   "unit": "TONNES",
+   "source": "World Gold Council, Gold Demand Trends Q3 2026",
+   "total": "321 t",
+   "data": {
+    "table": "asset:ast_5gvqqkx9cpyv",
+    "label": "part",
+    "columns": [
+     "tonnes"
+    ],
+    "rowStyle": [
+     {
+      "label": "Reported",
+      "tone": "accent",
+      "at": {
+       "line": "s11l1",
+       "word": "buying"
+      }
+     },
+     {
+      "label": "Unreported",
+      "tone": "neutral",
+      "estimate": true,
+      "note": "~201 t (63%)",
+      "at": {
+       "line": "s11l3",
+       "word": "Almost"
+      }
+     }
+    ]
+   },
+   "format": {
+    "suffix": " t",
+    "decimals": 0
+   },
+   "camera": {
+    "move": "drift"
+   },
+   "swoosh": {
+    "line": "s11l2",
+    "word": "match"
+   },
+   "lines": [
+    {
+     "id": "s11l1",
+     "text": "But much of the world's central-bank gold buying is never reported."
+    },
+    {
+     "id": "s11l2",
+     "text": "In the third quarter, the World Gold Council could match only a third of it to reported purchases."
+    },
+    {
+     "id": "s11l3",
+     "text": "Almost two thirds went unreported."
+    }
+   ]
+  },
+  {
+   "id": "s12",
+   "type": "objects",
+   "object": "gold-bar",
+   "per": 1,
+   "unit": "t",
+   "perLabel": "1 BAR = 1 TONNE · MAY 2026",
+   "stacks": [
+    {
+     "value": 10,
+     "label": "Reported",
+     "text": "10 t",
+     "sub": "PBOC, MAY",
+     "at": {
+      "line": "s12l1",
+      "word": "gap"
+     }
+    },
+    {
+     "value": 48,
+     "label": "Goldman estimate",
+     "text": ">48 t",
+     "sub": "LONDON TRADE",
+     "estimate": true,
+     "at": {
+      "line": "s12l2",
+      "word": "five"
+     }
+    }
+   ],
+   "source": "Goldman Sachs via InvestingLive, Jul 19, 2026; SAFE",
+   "countSeconds": 1.6,
+   "lines": [
+    {
+     "id": "s12l1",
+     "text": "Analysts try to fill the gap from trade data."
+    },
+    {
+     "id": "s12l2",
+     "text": "Goldman Sachs estimated China really bought nearly five times its official figure in May."
+    },
+    {
+     "id": "s12l3",
+     "text": "An estimate, not a disclosure."
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "type": "title",
+   "kind": "chapter",
+   "number": 4,
+   "title": "Everyone else",
+   "holdSeconds": 0.4,
+   "lines": [
+    {
+     "id": "c4l1",
+     "text": "Part four: everyone else."
+    }
+   ]
+  },
+  {
+   "id": "s13",
+   "type": "world",
+   "title": "Central-bank gold, Q3 2026",
+   "source": "World Gold Council, Gold Demand Trends Q3 2026; Reuters",
+   "view": {
+    "center": [
+     58,
+     47
+    ],
+    "span": 95
+   },
+   "countries": [
+    {
+     "country": "China",
+     "label": "China",
+     "sub": "+63 T",
+     "raise": 0.7,
+     "at": {
+      "line": "s13l2",
+      "word": "sixty-three"
+     }
+    },
+    {
+     "country": "Poland",
+     "label": "Poland",
+     "sub": "+40 T · 700 T HELD",
+     "raise": 0.55,
+     "at": {
+      "line": "s13l1",
+      "word": "Poland"
+     }
+    },
+    {
+     "country": "Kazakhstan",
+     "label": "Kazakhstan",
+     "sub": "+14 T",
+     "raise": 0.3,
+     "at": {
+      "line": "s13l2",
+      "word": "Kazakhstan"
+     }
+    },
+    {
+     "country": "Uzbekistan",
+     "raise": 0.3,
+     "at": {
+      "line": "s13l2",
+      "word": "Uzbekistan"
+     }
+    },
+    {
+     "country": "Czech Republic",
+     "raise": 0.2,
+     "at": {
+      "line": "s13l2",
+      "word": "Czech"
+     }
+    },
+    {
+     "country": "Russia",
+     "tone": "neutral",
+     "hatch": true,
+     "label": "Russia",
+     "sub": "−19 T",
+     "raise": 0.2,
+     "at": {
+      "line": "s13l3",
+      "word": "Russia"
+     }
+    }
+   ],
+   "camera": {
+    "move": "rack",
+    "focus": [
+     {
+      "place": "Poland",
+      "zoom": 1.5,
+      "at": {
+       "line": "s13l1",
+       "word": "Poland"
+      }
+     },
+     {
+      "place": "Kazakhstan",
+      "zoom": 1.3,
+      "at": {
+       "line": "s13l2",
+       "word": "Kazakhstan"
+      }
+     },
+     {
+      "place": "China",
+      "zoom": 1.2,
+      "at": {
+       "line": "s13l2",
+       "word": "sixty-three"
+      }
+     }
+    ]
+   },
+   "lines": [
+    {
+     "id": "s13l1",
+     "text": "China isn't alone: Poland just reached its target of seven hundred tonnes.",
+     "display": "China isn't alone: Poland just reached its target of 700 tonnes."
+    },
+    {
+     "id": "s13l2",
+     "text": "In the third quarter, Kazakhstan, Uzbekistan and the Czech Republic bought too, while China added sixty-three tonnes.",
+     "display": "In the third quarter, Kazakhstan, Uzbekistan and the Czech Republic bought too, while China added 63 tonnes."
+    },
+    {
+     "id": "s13l3",
+     "text": "Russia, meanwhile, sold."
+    }
+   ]
+  },
+  {
+   "id": "s13b",
+   "type": "quote",
+   "quote": "I see no reason why we should stop buying gold.",
+   "highlight": "no reason why we should stop buying gold",
+   "highlightAt": {
+    "line": "s13bl1",
+    "word": "reason"
+   },
+   "speaker": "Adam Glapiński, Polish central bank governor",
+   "outlet": "Reuters via Kitco",
+   "date": "Nov 5, 2026",
+   "headline": "Poland central bank chief leaves door open to more gold buying after hitting 700-ton target",
+   "swoosh": {
+    "line": "s13bl2",
+    "word": "thousand"
+   },
+   "lines": [
+    {
+     "id": "s13bl1",
+     "text": "Its governor says he sees no reason to stop."
+    },
+    {
+     "id": "s13bl2",
+     "text": "This week he named a new aim: a thousand tonnes by the end of next year.",
+     "display": "This week he named a new aim: 1,000 tonnes by the end of next year."
+    }
+   ]
+  },
+  {
+   "id": "s13c",
+   "type": "share",
+   "shape": "donut",
+   "title": "Share of world official reserves, end-2025",
+   "unit": "AT MARKET PRICES",
+   "source": "ECB, The international role of the euro, June 2026",
+   "data": {
+    "table": "asset:ast_4e4aacbxd82x",
+    "label": "asset",
+    "columns": [
+     "share_pct"
+    ],
+    "rowStyle": [
+     {
+      "label": "Gold",
+      "tone": "accent",
+      "at": {
+       "line": "s13cl1",
+       "word": "gold"
+      }
+     },
+     {
+      "label": "US Treasuries",
+      "tone": "a",
+      "at": {
+       "line": "s13cl1",
+       "word": "Treasuries"
+      }
+     },
+     {
+      "label": "Euro",
+      "tone": "b",
+      "at": {
+       "line": "s13cl1",
+       "word": "euro"
+      }
+     }
+    ]
+   },
+   "format": {
+    "suffix": "%",
+    "decimals": 0
+   },
+   "swoosh": {
+    "line": "s13cl1",
+    "word": "European"
+   },
+   "lines": [
+    {
+     "id": "s13cl1",
+     "text": "By the end of twenty twenty-five, the European Central Bank found gold outweighed U.S. Treasuries and the euro in world reserves.",
+     "display": "By the end of 2025, the European Central Bank found gold outweighed U.S. Treasuries and the euro in world reserves."
+    }
+   ]
+  },
+  {
+   "id": "s14",
+   "type": "quote",
+   "quote": "…is a misleading comparison of the importance of gold and Treasury securities in international reserve portfolios.",
+   "highlight": "a misleading comparison",
+   "highlightAt": {
+    "line": "s14l1",
+    "word": "misleading"
+   },
+   "speaker": "Colin Weiss, Federal Reserve Board",
+   "outlet": "Federal Reserve · FEDS Notes",
+   "date": "Sep 3, 2026",
+   "headline": "Why Gold Didn't Actually Overtake Treasury Securities as the World's “Favorite” Reserve Asset",
+   "swoosh": {
+    "line": "s14l2",
+    "word": "price"
+   },
+   "lines": [
+    {
+     "id": "s14l1",
+     "text": "A Federal Reserve note calls that comparison misleading."
+    },
+    {
+     "id": "s14l2",
+     "text": "Much of gold's rise in reserves is price, not new buying."
+    }
+   ]
+  },
+  {
+   "id": "s99",
+   "type": "ending",
+   "title": "An asset nobody can *freeze*",
+   "question": "How much gold does China really hold?",
+   "sources": [
+    "World Gold Council: Gold Demand Trends FY2023-FY2025, Q3 2026; China market update, Nov 17, 2026; central-bank update, Dec 3, 2026",
+    "SAFE: official reserve assets, monthly, 2022-2026",
+    "World Bank Pink Sheet, Dec 2, 2026",
+    "Reuters via Kitco: Nov 5, 2026; Nov 27, 2025; Jan 29, 2026",
+    "Reuters via The Standard, Nov 30, 2026",
+    "CNBC: gold price, Dec 4, 2026",
+    "Goldman Sachs via InvestingLive, Jul 19, 2026",
+    "ECB: The international role of the euro, June 2026",
+    "Federal Reserve: FEDS Notes, Sep 3, 2026"
+   ],
+   "credits": "Archive photos: U.S. Post Office Department, 1941, public domain (Wikimedia Commons)",
+   "lines": [
+    {
+     "id": "s99l1",
+     "text": "What's clear: central banks want an asset nobody can freeze."
+    },
+    {
+     "id": "s99l2",
+     "text": "What isn't: how much gold China really holds."
+    }
+   ]
+  }
+ ]
+}

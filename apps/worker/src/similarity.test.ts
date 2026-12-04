@@ -39,6 +39,9 @@ describe("editDistance", () => {
 describe("transcriptScore", () => {
   it("is 1 for an exact match modulo case, punctuation and number style", () => {
     expect(transcriptScore("We sold 5 boats in 2023.", "we sold five boats in two thousand twenty three")).toBe(1);
+    // British "tonnes" is heard as "tons"; "hundred and thirty-five" is heard as 435.
+    expect(transcriptScore("Officially, it holds two thousand four hundred and thirty-five tonnes.", "Officially, it holds 2,435 tons.")).toBe(1);
+    expect(normaliseWords("bread and butter, a hundred and ten")).toEqual(["bread", "and", "butter", "a", "hundred", "ten"]);
   });
   it("drops with a missing word (the case it exists to catch)", () => {
     const s = transcriptScore("The quick brown fox jumps over the lazy dog", "The quick fox jumps over the lazy dog");

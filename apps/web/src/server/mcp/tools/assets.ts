@@ -20,6 +20,15 @@ const KIND_HELP = `Kinds:
 - "sound_recipe": JSON the worker generates music and effects from (the schema is in get_style, under assets): generator, tempo, key, chords, sections, instruments by role, effect cues, mix.
 Larger binary files: request_upload with the kind gives a signed link; the same checks run when the bytes arrive.`;
 
+/** How preview_asset draws each kind, for its answer. */
+const PREVIEW_AS: Record<string, string> = {
+  parts: "assembled and exploded",
+  model: "assembled and exploded",
+  svg: "as the style shows it",
+  data: "as a chart",
+  image: "in its frame with its credit",
+};
+
 export const uploadAssetTool = defineTool({
   name: "upload_asset",
   title: "Upload asset",
@@ -139,7 +148,7 @@ export const previewAssetTool = defineTool({
       });
     const q = await queueAssetPreview(ctx, video.id, asset.id);
     return ok(
-      `${q.message} Job \`${q.job.id}\` draws asset:${asset.id} alone in ${video.styleId} v${video.styleVersion} at ${video.size} (${asset.kind === "svg" ? "as the style shows it" : "assembled and exploded"}). Follow it with get_job, then call preview_asset again to see the stills.${pv.stills.length ? " (The stills from before are out of date.)" : ""}`,
+      `${q.message} Job \`${q.job.id}\` draws asset:${asset.id} alone in ${video.styleId} v${video.styleVersion} at ${video.size} (${PREVIEW_AS[asset.kind] ?? "as the style shows it"}). Follow it with get_job, then call preview_asset again to see the stills.${pv.stills.length ? " (The stills from before are out of date.)" : ""}`,
       { assetId: asset.id, fresh: false, queued: true, jobId: q.job.id, message: q.message },
     );
   },

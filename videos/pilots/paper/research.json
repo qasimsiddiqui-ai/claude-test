@@ -1,0 +1,255 @@
+{
+ "brief": "research.md",
+ "sources": [
+  {
+   "fact": "Gold spot was $3,707.23 an ounce at 9:00 a.m. ET on Dec 4, 2026 (about $3,700; 'down a third' from the peak).",
+   "url": "https://www.cnbc.com/select/the-price-of-gold-today-dec-4-2026/",
+   "title": "The price of gold today, Dec. 4, 2026",
+   "publisher": "CNBC",
+   "publishedAt": "2026-12-04"
+  },
+  {
+   "fact": "Gold touched an all-time high of $5,594.82 an ounce on Jan 29, 2026.",
+   "url": "https://www.kitco.com/news/off-the-wire/2026-01-29/gold-nears-5600-safe-haven-rush-intensifies-silver-blazes-past-120",
+   "title": "Gold nears $5,600 as safe-haven rush intensifies",
+   "publisher": "Reuters via Kitco",
+   "publishedAt": "2026-01-29"
+  },
+  {
+   "fact": "Spot gold fell 7% in October 2026.",
+   "url": "https://www.kitco.com/news/off-the-wire/2026-11-05/poland-central-bank-chief-leaves-door-open-more-gold-buying-after",
+   "title": "Poland central bank chief leaves door open to more gold buying after hitting 700-ton target",
+   "publisher": "Reuters via Kitco",
+   "publishedAt": "2026-11-05"
+  },
+  {
+   "fact": "Bullion has fallen more than 34 percent since its January record (Reuters headline card: Gold's bullish outlook remains bright, but rebound likely to be slow).",
+   "url": "https://www.thestandard.com.hk/finance/article/349992/Golds-bullish-outlook-remains-bright-but-rebound-likely-to-be-slow",
+   "title": "Gold's bullish outlook remains bright, but rebound likely to be slow",
+   "publisher": "Reuters via The Standard",
+   "publishedAt": "2026-11-30"
+  },
+  {
+   "fact": "Monthly average gold price Jan 2022 to Nov 2026 (line chart).",
+   "url": "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx",
+   "title": "Commodity Price Data (Pink Sheet), updated Dec 2, 2026",
+   "publisher": "World Bank",
+   "publishedAt": "2026-12-02"
+  },
+  {
+   "fact": "The PBoC held 2,435 t (78.30M oz) at end-October 2026 after 24 consecutive months of buying; it added about 26 t in October, its biggest monthly purchase in three years; gold is 8.1% of its FX reserves.",
+   "url": "https://www.gold.org/goldhub/gold-focus/2026/11/china-gold-market-update-robust-demand-october",
+   "title": "China gold market update: Robust demand in October",
+   "publisher": "World Gold Council",
+   "publishedAt": "2026-11-17"
+  },
+  {
+   "fact": "PBoC monthly gold reserves Oct 2022 to Oct 2026: 18-month streak to Apr 2024, six-month pause at 2,264 t, buying again from Nov 2024.",
+   "url": "https://www.safe.gov.cn/safe/whcb/index.html",
+   "title": "Official reserve assets (monthly spreadsheets)",
+   "publisher": "SAFE",
+   "publishedAt": "2026-11-07"
+  },
+  {
+   "fact": "China ramps up gold purchases, posting the biggest increase in 3 years.",
+   "url": "https://www.chinadailyhk.com/article/642391",
+   "title": "China ramps up gold purchases, posting the biggest increase in 3 years",
+   "publisher": "China Daily HK",
+   "publishedAt": "2026-11-08"
+  },
+  {
+   "fact": "Western sanctions froze some $300 billion of Russian assets in 2022.",
+   "url": "https://www.kitco.com/news/off-the-wire/2025-11-27/russias-central-bank-says-gold-demand-driven-g7-attempt-get-moscows",
+   "title": "Russia's central bank says gold demand driven by G7 attempt to get Moscow's assets",
+   "publisher": "Reuters via Kitco",
+   "publishedAt": "2025-11-27"
+  },
+  {
+   "fact": "Central banks bought 1,081.9 t in 2022 (2010-21 average 473 t).",
+   "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2023/central-banks",
+   "title": "Gold Demand Trends FY2023, central banks",
+   "publisher": "World Gold Council",
+   "publishedAt": "2024-01-31"
+  },
+  {
+   "fact": "Central banks bought 1,050.8 t in 2023.",
+   "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2024/central-banks",
+   "title": "Gold Demand Trends FY2024, central banks",
+   "publisher": "World Gold Council",
+   "publishedAt": "2025-02-05"
+  },
+  {
+   "fact": "Central banks bought 1,092.4 t in 2024 and 863.3 t in 2025 (57% unreported).",
+   "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2025/central-banks",
+   "title": "Gold Demand Trends FY2025, central banks",
+   "publisher": "World Gold Council",
+   "publishedAt": "2026-01-29"
+  },
+  {
+   "fact": "Q3 2026 central-bank buying 321 t, Jan-Sep 675 t; 120 t reported, about 63% unreported; China +63, Poland +40, Kazakhstan +14, Uzbekistan +14, Czech Rep. +5, Russia -19 t.",
+   "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2026/central-banks",
+   "title": "Gold Demand Trends Q3 2026, central banks",
+   "publisher": "World Gold Council",
+   "publishedAt": "2026-11-03"
+  },
+  {
+   "fact": "Central banks bought a net 40 t in October 2026, a seventh straight month; Poland 140 t this year, ahead of China 129 t; Russia, Kazakhstan and Turkey sold.",
+   "url": "https://www.gold.org/goldhub/gold-focus/2026/12/central-bank-gold-buying-marches-october",
+   "title": "Central bank gold buying marches on in October",
+   "publisher": "World Gold Council",
+   "publishedAt": "2026-12-03"
+  },
+  {
+   "fact": "Poland's central bank reached its 700 t target; governor Glapinski: 'I see no reason why we should stop buying gold'.",
+   "url": "https://www.kitco.com/news/off-the-wire/2026-11-05/poland-central-bank-chief-leaves-door-open-more-gold-buying-after",
+   "title": "Poland central bank chief leaves door open to more gold buying after hitting 700-ton target",
+   "publisher": "Reuters via Kitco",
+   "publishedAt": "2026-11-05"
+  },
+  {
+   "fact": "Glapinski says the NBP should hold 1,000 t by end-2027 (aim, board decision pending).",
+   "url": "https://www.rmf24.pl/fakty/ekonomia/news-tysiac-ton-zlota-prezes-nbp-wskazal-cel,nIdn,1028871",
+   "title": "Tysiac ton zlota. Prezes NBP wskazal cel",
+   "publisher": "RMF24 / PAP",
+   "publishedAt": "2026-12-03"
+  },
+  {
+   "fact": "Goldman Sachs estimated China bought more than 48 t in May 2026 via London, about 4.8 times the 10 t reported (an estimate, not data).",
+   "url": "https://investinglive.com/commodities/goldman-sachs-note-hints-china-s-real-gold-accumulation-may-be-much-more-than-double-official-numbers/",
+   "title": "Goldman Sachs note hints China's real gold accumulation may be much more than double official numbers",
+   "publisher": "InvestingLive",
+   "publishedAt": "2026-07-19"
+  },
+  {
+   "fact": "At market prices gold was 27% of world official reserves at end-2025, above US Treasuries (22%) and the euro (15%).",
+   "url": "https://www.ecb.europa.eu/press/other-publications/ire/html/ecb.ire202606.en.html",
+   "title": "The international role of the euro, June 2026",
+   "publisher": "European Central Bank",
+   "publishedAt": "2026-06-01"
+  },
+  {
+   "fact": "A Fed note calls gold overtaking Treasuries 'a misleading comparison': much of the rise is price, not new buying ($5.1tn vs $3.9tn).",
+   "url": "https://www.federalreserve.gov/econres/notes/feds-notes/why-gold-didnt-actually-overtake-treasury-securities-as-the-worlds-favorite-reserve-asset-20260903.html",
+   "title": "Why Gold Didn't Actually Overtake Treasury Securities as the World's \"Favorite\" Reserve Asset",
+   "publisher": "Federal Reserve, FEDS Notes",
+   "publishedAt": "2026-09-03"
+  }
+ ],
+ "note": {
+  "summary": "One research pass for the three Paper pilots (#21 9:16, #22 16:9, #23 1:1): the brief from videos/gold-rush/RESEARCH.md (2 Dec 2026), every moving or dated number re-checked on 4 Dec 2026 with web search against WGC, SAFE, the World Bank Pink Sheet, ECB, the Fed, CNBC and Reuters syndications. Chart tables (gold price monthly, CB purchases by year, PBoC monthly reserves, Q3 2026 buyers/sellers, ECB reserve shares, Q3 reported vs unreported) are in the brief and become data assets.",
+  "sources": [
+   {
+    "title": "The price of gold today, Dec. 4, 2026",
+    "url": "https://www.cnbc.com/select/the-price-of-gold-today-dec-4-2026/",
+    "note": "Gold spot was $3,707.23 an ounce at 9:00 a.m. ET on Dec 4, 2026 (about $3,700; 'down a third' from the peak)."
+   },
+   {
+    "title": "Gold nears $5,600 as safe-haven rush intensifies",
+    "url": "https://www.kitco.com/news/off-the-wire/2026-01-29/gold-nears-5600-safe-haven-rush-intensifies-silver-blazes-past-120",
+    "note": "Gold touched an all-time high of $5,594.82 an ounce on Jan 29, 2026."
+   },
+   {
+    "title": "Poland central bank chief leaves door open to more gold buying after hitting 700-ton target",
+    "url": "https://www.kitco.com/news/off-the-wire/2026-11-05/poland-central-bank-chief-leaves-door-open-more-gold-buying-after",
+    "note": "Spot gold fell 7% in October 2026."
+   },
+   {
+    "title": "Gold's bullish outlook remains bright, but rebound likely to be slow",
+    "url": "https://www.thestandard.com.hk/finance/article/349992/Golds-bullish-outlook-remains-bright-but-rebound-likely-to-be-slow",
+    "note": "Bullion has fallen more than 34 percent since its January record (Reuters headline card: Gold's bullish outlook remains bright, but rebound likely to be slow)."
+   },
+   {
+    "title": "Commodity Price Data (Pink Sheet), updated Dec 2, 2026",
+    "url": "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx",
+    "note": "Monthly average gold price Jan 2022 to Nov 2026 (line chart)."
+   },
+   {
+    "title": "China gold market update: Robust demand in October",
+    "url": "https://www.gold.org/goldhub/gold-focus/2026/11/china-gold-market-update-robust-demand-october",
+    "note": "The PBoC held 2,435 t (78.30M oz) at end-October 2026 after 24 consecutive months of buying; it added about 26 t in October, its biggest monthly purchase in three years; gold is 8.1% of its FX reserves."
+   },
+   {
+    "title": "Official reserve assets (monthly spreadsheets)",
+    "url": "https://www.safe.gov.cn/safe/whcb/index.html",
+    "note": "PBoC monthly gold reserves Oct 2022 to Oct 2026: 18-month streak to Apr 2024, six-month pause at 2,264 t, buying again from Nov 2024."
+   },
+   {
+    "title": "China ramps up gold purchases, posting the biggest increase in 3 years",
+    "url": "https://www.chinadailyhk.com/article/642391",
+    "note": "China ramps up gold purchases, posting the biggest increase in 3 years."
+   },
+   {
+    "title": "Russia's central bank says gold demand driven by G7 attempt to get Moscow's assets",
+    "url": "https://www.kitco.com/news/off-the-wire/2025-11-27/russias-central-bank-says-gold-demand-driven-g7-attempt-get-moscows",
+    "note": "Western sanctions froze some $300 billion of Russian assets in 2022."
+   },
+   {
+    "title": "Gold Demand Trends FY2023, central banks",
+    "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2023/central-banks",
+    "note": "Central banks bought 1,081.9 t in 2022 (2010-21 average 473 t)."
+   },
+   {
+    "title": "Gold Demand Trends FY2024, central banks",
+    "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2024/central-banks",
+    "note": "Central banks bought 1,050.8 t in 2023."
+   },
+   {
+    "title": "Gold Demand Trends FY2025, central banks",
+    "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2025/central-banks",
+    "note": "Central banks bought 1,092.4 t in 2024 and 863.3 t in 2025 (57% unreported)."
+   },
+   {
+    "title": "Gold Demand Trends Q3 2026, central banks",
+    "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2026/central-banks",
+    "note": "Q3 2026 central-bank buying 321 t, Jan-Sep 675 t; 120 t reported, about 63% unreported; China +63, Poland +40, Kazakhstan +14, Uzbekistan +14, Czech Rep. +5, Russia -19 t."
+   },
+   {
+    "title": "Central bank gold buying marches on in October",
+    "url": "https://www.gold.org/goldhub/gold-focus/2026/12/central-bank-gold-buying-marches-october",
+    "note": "Central banks bought a net 40 t in October 2026, a seventh straight month; Poland 140 t this year, ahead of China 129 t; Russia, Kazakhstan and Turkey sold."
+   },
+   {
+    "title": "Poland central bank chief leaves door open to more gold buying after hitting 700-ton target",
+    "url": "https://www.kitco.com/news/off-the-wire/2026-11-05/poland-central-bank-chief-leaves-door-open-more-gold-buying-after",
+    "note": "Poland's central bank reached its 700 t target; governor Glapinski: 'I see no reason why we should stop buying gold'."
+   },
+   {
+    "title": "Tysiac ton zlota. Prezes NBP wskazal cel",
+    "url": "https://www.rmf24.pl/fakty/ekonomia/news-tysiac-ton-zlota-prezes-nbp-wskazal-cel,nIdn,1028871",
+    "note": "Glapinski says the NBP should hold 1,000 t by end-2027 (aim, board decision pending)."
+   },
+   {
+    "title": "Goldman Sachs note hints China's real gold accumulation may be much more than double official numbers",
+    "url": "https://investinglive.com/commodities/goldman-sachs-note-hints-china-s-real-gold-accumulation-may-be-much-more-than-double-official-numbers/",
+    "note": "Goldman Sachs estimated China bought more than 48 t in May 2026 via London, about 4.8 times the 10 t reported (an estimate, not data)."
+   },
+   {
+    "title": "The international role of the euro, June 2026",
+    "url": "https://www.ecb.europa.eu/press/other-publications/ire/html/ecb.ire202606.en.html",
+    "note": "At market prices gold was 27% of world official reserves at end-2025, above US Treasuries (22%) and the euro (15%)."
+   },
+   {
+    "title": "Why Gold Didn't Actually Overtake Treasury Securities as the World's \"Favorite\" Reserve Asset",
+    "url": "https://www.federalreserve.gov/econres/notes/feds-notes/why-gold-didnt-actually-overtake-treasury-securities-as-the-worlds-favorite-reserve-asset-20260903.html",
+    "note": "A Fed note calls gold overtaking Treasuries 'a misleading comparison': much of the rise is price, not new buying ($5.1tn vs $3.9tn)."
+   }
+  ],
+  "decisions": [
+   "Price on screen: $3,707 (CNBC, 9:00 a.m. ET Dec 4), said 'about three thousand seven hundred'; fall from the $5,594.82 peak is 33.7%, said 'down a third' (was 34.5% on Dec 2).",
+   "PBoC October buy said as 'biggest in three years' (SAFE shows Sep 2023 was slightly bigger than Oct 2023, so not 'since October 2023').",
+   "Poland's October buying is 17 t (WGC data), not Reuters' inferred 27 t; the 1,000 t goal is said as an aim only (PAP report, board decision pending).",
+   "Goldman's May figure stays labelled as an estimate, never as data.",
+   "Price line uses the World Bank monthly average (LBMA PM to May 2025, spot average after); peak and latest are marked as spot points with their own source.",
+   "This one pass serves all three videos (9:16, 16:9, 1:1); the same note is saved on each."
+  ],
+  "leftOut": [
+   "PBoC November 2026 reserves: not published until ~7 Dec.",
+   "Turkey's halt of domestic-ore purchases: only seen in Kitco's account, not a CBRT text.",
+   "Dec 3 bitcoin/quantum jump and the Fed hike pricing: real but off the story's arc; 16:9 may mention the hike bets only.",
+   "Chinese retail/ETF demand and mine supply (dossier sections 2.4-2.5): not re-checked, not used."
+  ],
+  "nextStep": "Script from the brief only. Every figure on screen needs its source line and must be listed in the ending. Use display for spoken numbers. Data tables: upload the CSVs from the brief's Chart data section.",
+  "client": "Claude Code (pilot agent, MCP over HTTP)",
+  "model": "claude-opus-5-5"
+ }
+}

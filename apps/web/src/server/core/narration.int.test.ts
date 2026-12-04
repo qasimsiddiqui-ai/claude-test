@@ -142,7 +142,7 @@ describe("get_style", () => {
     expect(t).toMatch(/"generator":"ambient"/);
     const s = r.structuredContent as { assets: { kind: string; restyle: string | null }[]; blocks: { type: string }[]; sizes: { size: string }[] };
     expect(s.assets.map((a) => a.kind)).toEqual(["data", "svg", "image"]);
-    expect(s.blocks).toHaveLength(13);
+    expect(s.blocks).toHaveLength(14);
     expect(s.sizes.map((x) => x.size)).toEqual(["9:16", "16:9", "1:1"]);
   });
 });
