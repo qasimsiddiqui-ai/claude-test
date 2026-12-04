@@ -59,6 +59,22 @@ export const dialTexture = (ticks: number, label: string | undefined, face: stri
     }
   });
 
+/**
+ * The digits 0-9 around a counter wheel (from videos/rsa-engineered): u runs
+ * around the wheel (glyph rows), v along its axis (glyph columns); ink only,
+ * so the wheel's toon ramp shows through.
+ */
+export const wheelTexture = () =>
+  canvasTex(90, 7, (ctx) => {
+    ctx.clearRect(0, 0, 90, 7);
+    ctx.fillStyle = PAL.cardInk;
+    for (let k = 0; k < 10; k++) {
+      const g = pm.glyph5(String(k));
+      for (let r = 0; r < 7; r++)
+        for (let c = 0; c < 5; c++) if (g.rows[r]?.[c]) ctx.fillRect(k * 9 + 1 + (6 - r), 1 + c, 1, 1);
+    }
+  });
+
 /** A transparent decal with slab or 5×7 text; returns the texture and its aspect (w / h) and how tall the letters are within it. */
 export const textDecal = (text: string, o: { color: string; outline?: string; font: "slab" | "pixel" }) => {
   const t = text.toUpperCase();

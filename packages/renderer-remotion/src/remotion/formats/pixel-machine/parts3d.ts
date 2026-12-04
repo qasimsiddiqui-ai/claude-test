@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { pixelMachineStyle as pm } from "@studio/formats";
 import { roleMaterial, type Shared, type Uniform } from "./materials";
-import { dialTexture, lcdTexture, textDecal } from "./textures";
+import { dialTexture, lcdTexture, textDecal, wheelTexture } from "./textures";
 
 const PAL = pm.PALETTE;
 const D2R = Math.PI / 180;
@@ -19,6 +19,8 @@ export type PartNode = {
   /** Local axis the part spins about. */
   axis: "x" | "y" | "z";
   screen?: { set: (text: string, red?: boolean) => void; digits: number; text: string };
+  /** A drum counter: show `shown` wheels (fractional: the last one grows in) and turn wheel i by turns(i). */
+  counter?: { max: number; rest: number; set: (shown: number, turns: (i: number) => number) => void };
   materials: THREE.ShaderMaterial[];
 };
 
@@ -93,11 +95,12 @@ const defaultAxis = (p: pm.Part): "x" | "y" | "z" => {
   }
 };
 
-export function buildObject(obj: pm.PartsObject, shared: Shared, fades: { opacity: Uniform<number>; xray: Uniform<number> }): BuiltObject {
+/** Every material gets its own opacity uniform, so a fade motion can dither one part (and what hangs under it) out. */
+export function buildObject(obj: pm.PartsObject, shared: Shared, fades: { xray: Uniform<number> }): BuiltObject {
   const root = new THREE.Group();
   const nodes = new Map<string, PartNode>();
   const mat = (role: pm.Role, shell: boolean, o: { map?: THREE.Texture; side?: THREE.Side } = {}) =>
-    roleMaterial(shared, role, { opacity: fades.opacity, xray: shell ? fades.xray : undefined, ...o });
+    roleMaterial(shared, role, { opacity: { value: 1 }, xray: shell ? fades.xray : undefined, ...o });
 
   for (const p of obj.parts) {
     const node = new THREE.Group();
@@ -120,6 +123,7 @@ export function buildObject(obj: pm.PartsObject, shared: Shared, fades: { opacit
     };
     const axis = defaultAxis(p);
     let screen: PartNode["screen"];
+    let counter: PartNode["counter"];
 
     switch (p.kind) {
       case "box": {
@@ -206,7 +210,7 @@ export function buildObject(obj: pm.PartsObject, shared: Shared, fades: { opacit
           const teeth = 40;
           add(gearGeometry(teeth, (p.radius * 1.2 * 2) / teeth, 0.12, 0), mat("trim", shell));
         }
-        const m = roleMaterial(shared, "screen", { opacity: fades.opacity, xray: shell ? fades.xray : undefined, map: face.tex });
+        const m = roleMaterial(shared, "screen", { opacity: { value: 1 }, xray: shell ? fades.xray : undefined, map: face.tex });
         m.uniforms.uTint!.value = new THREE.Color("#FFFFFF");
         const f = add(new THREE.CircleGeometry(p.radius, 32), m);
         f.position.z = 0.065;
@@ -217,9 +221,49 @@ export function buildObject(obj: pm.PartsObject, shared: Shared, fades: { opacit
         const color = p.role === "dark" ? PAL.cardInk : look.ramp[3];
         const d = textDecal(p.text, { color, outline: p.outline ? PAL.ink : undefined, font: p.font ?? "slab" });
         const h = p.height / d.letterShare;
-        const m = roleMaterial(shared, "screen", { opacity: fades.opacity, xray: shell ? fades.xray : undefined, map: d.tex, side: THREE.DoubleSide });
+        const m = roleMaterial(shared, "screen", { opacity: { value: 1 }, xray: shell ? fades.xray : undefined, map: d.tex, side: THREE.DoubleSide });
         m.uniforms.uTint!.value = new THREE.Color("#FFFFFF");
         add(new THREE.PlaneGeometry(h * d.aspect, h), m);
+        break;
+      }
+      case "counter": {
+        const W = p.width;
+        const r = p.radius;
+        const max = p.wheels;
+        const rest = pm.counterRestWheels(p);
+        const wheelMat = mat(p.role ?? "cream", shell, { map: wheelTexture().tex });
+        const wheelGeo = new THREE.CylinderGeometry(r, r, W * 0.86, 24);
+        wheelGeo.rotateY(-0.044 * Math.PI * 2); // digit 0 faces the camera at rest
+        wheelGeo.rotateZ(Math.PI / 2); // axis along x
+        const wheels = Array.from({ length: max }, (_, i) => {
+          const w = add(wheelGeo, wheelMat);
+          w.position.set(-(i + 0.5) * W, 0, 0);
+          return w;
+        });
+        const housingGeo = new RoundedBoxGeometry(1, r * 3, r * 1.8, 2, Math.min(0.08, r * 0.16));
+        housingGeo.translate(-0.5, 0, 0);
+        const housing = add(housingGeo, mat("trim", shell));
+        housing.position.set(W * 0.16, 0, -r * 0.8);
+        const capGeo = new RoundedBoxGeometry(r * 0.32, r * 3.32, r * 2, 2, Math.min(0.06, r * 0.12));
+        const capMat = mat("body", shell);
+        const rightCap = add(capGeo, capMat);
+        rightCap.position.set(W * 0.16, 0, -r * 0.72);
+        const leftCap = add(capGeo, capMat);
+        const set = (shown: number, turns: (i: number) => number) => {
+          const n = Math.max(0, Math.min(max, shown));
+          const full = Math.floor(n);
+          wheels.forEach((w, i) => {
+            w.visible = i < Math.ceil(n);
+            const part = i === full ? n - full : 1;
+            w.scale.set(1, Math.max(0.05, part), Math.max(0.05, part));
+            w.rotation.x = -turns(i) * Math.PI * 2;
+          });
+          const len = n * W + W * 0.32;
+          housing.scale.x = Math.max(0.05, len);
+          leftCap.position.set(W * 0.16 - len, 0, -r * 0.72);
+        };
+        set(rest, () => 0);
+        counter = { max, rest, set };
         break;
       }
       case "group":
@@ -231,6 +275,7 @@ export function buildObject(obj: pm.PartsObject, shared: Shared, fades: { opacit
       rest: { position: node.position.clone(), quaternion: node.quaternion.clone(), scale: node.scale.clone() },
       axis,
       screen,
+      counter,
       materials,
     });
   }

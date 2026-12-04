@@ -50,7 +50,11 @@ export const PixelMachineV1: React.FC<{ spec: pm.PixelMachineSpec; timeline: Tim
   const uiRef = useRef<HTMLCanvasElement>(null);
   const gl = useRef<{ engine: Engine; world: World } | null>(null);
   const released = useRef(false);
-  const labelParts = useMemo(() => [...new Set(schedule.scenes.flatMap((s) => s.labels.map((l) => l.part)))], [schedule]);
+  // Parts the UI points at: label anchors, plaques and glints.
+  const labelParts = useMemo(
+    () => [...new Set(schedule.scenes.flatMap((s) => [...s.labels.map((l) => l.part), ...s.plaques.map((p) => p.part), ...s.motions.filter((m) => m.type === "glint").map((m) => m.part)]))],
+    [schedule],
+  );
 
   useLayoutEffect(() => {
     if (!obj || !glRef.current || !uiRef.current) return;
@@ -63,7 +67,7 @@ export const PixelMachineV1: React.FC<{ spec: pm.PixelMachineSpec; timeline: Tim
       const { world, engine } = gl.current;
       const state = world.update(frame, L);
       const projected = engine.draw(world, state, world.anchors(labelParts));
-      drawUI(uiRef.current.getContext("2d")!, L, schedule, frame, projected, state.workshop, spec.meta.handle);
+      drawUI(uiRef.current.getContext("2d")!, L, schedule, frame, projected, state.workshop, spec.meta.handle, engine.bounds(world.object.root));
       if (!released.current) {
         released.current = true;
         continueRender(handle);

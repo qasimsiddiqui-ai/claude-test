@@ -11,6 +11,7 @@ vi.mock("../../env", async () => (await import("../../core/test-kit")).envMock);
 
 const { createVideo, getVideoOrThrow } = await import("../../core/pipeline");
 const { uploadAssetTool, previewAssetTool } = await import("./assets");
+const { validateScriptTool } = await import("./script");
 type Session = import("../session").McpSession;
 
 let ctx: Ctx;
@@ -51,5 +52,19 @@ describe("upload_asset and preview_asset", () => {
     const shown = await previewAssetTool.run({ video: v.number, asset: ref }, session());
     expect(shown.content.filter((c) => c.type === "image")).toHaveLength(2);
     expect(shown.structuredContent).toMatchObject({ fresh: true });
+  });
+
+  it("validate_script counts an uploaded object as the script's asset, not as a missing image", async () => {
+    const v = await createVideo(ctx, { title: "RSA", styleId: "pixel-machine", size: "9:16" });
+    const spec = JSON.parse(JSON.stringify(pm.pixelMachineExample));
+    spec.meta.object = "asset:missing1";
+    const before = await validateScriptTool.run({ video: v.number, script: spec }, session());
+    expect(before.structuredContent).toMatchObject({ assetsNotUploaded: ["asset:missing1"] });
+    expect(text(before)).toMatch(/upload_asset/);
+    const up = await uploadAssetTool.run({ video: v.number, kind: "parts", name: "RSA padlock", content: pm.PADLOCK as unknown as Record<string, unknown> }, session());
+    spec.meta.object = (up.structuredContent as { ref: string }).ref;
+    const after = await validateScriptTool.run({ video: v.number, script: spec }, session());
+    expect(after.structuredContent).toMatchObject({ ok: true, assetsNotUploaded: [] });
+    expect(text(after)).not.toMatch(/not uploaded/);
   });
 });

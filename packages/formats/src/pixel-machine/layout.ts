@@ -24,9 +24,13 @@ export type Layout = {
     tagUnits: number;
     gaugeUnits: number;
   };
-  card: { top: number; maxWidth: number };
+  /** The card and its ribbons: centred, or left-aligned at `left` (16:9 keeps the middle for the object). */
+  card: { top: number; maxWidth: number; left?: number };
   ribbon: { gap: number; maxWidth: number };
-  labels: { margin: number; minY: number; maxY: number; maxWidth: number };
+  /** Label tags sit `gap` px beside the object's projected bounds, clamped `margin` px inside the frame. */
+  labels: { margin: number; gap: number; minY: number; maxY: number; maxWidth: number };
+  /** Widest plaque. */
+  plaqueMaxWidth: number;
   /** Lane of the ×2 sprite. */
   x2Y: number;
   /** Stamp centre when the object is out of view. */
@@ -39,8 +43,9 @@ export type Layout = {
 };
 
 export const LAYOUTS: Record<Size, Layout> = {
-  // Shorts / Reels: HUD in the top 15 %, card at 17-25 %, action between 25 % and 85 %,
-  // the bottom 12 % left to the platform's buttons and caption.
+  // Shorts / Reels: HUD in the top 12 %, card at 17-25 %, the object between
+  // 23 % and 90 % (it may rise behind the card, like the original), the
+  // platform's caption over the bottom 10 %.
   "9:16": {
     size: "9:16",
     width: 1080,
@@ -51,15 +56,17 @@ export const LAYOUTS: Record<Size, Layout> = {
     hud: { x: 28, y: 196, width: 1024, tagUnits: 84, gaugeUnits: 78 },
     card: { top: 318, maxWidth: 1000 },
     ribbon: { gap: 10, maxWidth: 1000 },
-    labels: { margin: 36, minY: 560, maxY: 1640, maxWidth: 486 },
-    x2Y: 1700,
+    labels: { margin: 28, gap: 40, minY: 540, maxY: 1700, maxWidth: 486 },
+    plaqueMaxWidth: 900,
+    x2Y: 1740,
     stampY: 1100,
     stampMaxWidth: 900,
-    safe: { top: 480, bottom: 1690, left: 36, right: 1044 },
+    safe: { top: 440, bottom: 1730, left: 28, right: 1052 },
     titleSize: 14,
   },
-  // YouTube: the HUD runs along the top left, the card is centred under it,
-  // labels use the wide side columns.
+  // YouTube: the HUD runs along the top left with the card and ribbons
+  // left-aligned under it; the object fills the height right of centre, and
+  // labels sit beside it rather than at the far frame edges.
   "16:9": {
     size: "16:9",
     width: 1920,
@@ -68,16 +75,18 @@ export const LAYOUTS: Record<Size, Layout> = {
     ui: 4,
     labelPx: 3,
     hud: { x: 48, y: 44, width: 1120, tagUnits: 92, gaugeUnits: 78 },
-    card: { top: 132, maxWidth: 1300 },
-    ribbon: { gap: 10, maxWidth: 1300 },
-    labels: { margin: 64, minY: 300, maxY: 960, maxWidth: 600 },
-    x2Y: 978,
+    card: { top: 132, maxWidth: 1000, left: 48 },
+    ribbon: { gap: 10, maxWidth: 1200 },
+    labels: { margin: 48, gap: 56, minY: 370, maxY: 1030, maxWidth: 600 },
+    plaqueMaxWidth: 1000,
+    x2Y: 990,
     stampY: 600,
-    stampMaxWidth: 1200,
-    safe: { top: 290, bottom: 1010, left: 64, right: 1856 },
+    stampMaxWidth: 1100,
+    safe: { top: 150, bottom: 1050, left: 640, right: 1880 },
     titleSize: 14,
   },
-  // Square: a compact HUD at the top, the card close under it.
+  // Square: a compact HUD at the top, the card close under it, the object
+  // below the ribbon down to the bottom edge.
   "1:1": {
     size: "1:1",
     width: 1080,
@@ -88,11 +97,12 @@ export const LAYOUTS: Record<Size, Layout> = {
     hud: { x: 28, y: 36, width: 1024, tagUnits: 84, gaugeUnits: 78 },
     card: { top: 124, maxWidth: 1000 },
     ribbon: { gap: 10, maxWidth: 1000 },
-    labels: { margin: 32, minY: 300, maxY: 990, maxWidth: 486 },
+    labels: { margin: 28, gap: 40, minY: 290, maxY: 1040, maxWidth: 486 },
+    plaqueMaxWidth: 900,
     x2Y: 1000,
-    stampY: 620,
+    stampY: 640,
     stampMaxWidth: 900,
-    safe: { top: 280, bottom: 1040, left: 32, right: 1048 },
+    safe: { top: 290, bottom: 1060, left: 28, right: 1052 },
     titleSize: 14,
   },
 };
@@ -134,6 +144,14 @@ export function ribbonBox(text: string, L: Layout) {
 export function labelBox(text: string, L: Layout) {
   const wU = measure5(text.toUpperCase()) + 9;
   return { wU, hU: 13, width: wU * L.labelPx, height: 13 * L.labelPx };
+}
+
+/** A plaque: gold head, mint value, dark sub line; as wide as its widest text in any step. Heights in UI pixels: head 12, value 13, sub 8. */
+export function plaqueBox(head: string, steps: { value: string; sub?: string }[], L: Layout) {
+  const S = L.ui;
+  const text = Math.max(measure5(head.toUpperCase()) * S, ...steps.map((st) => Math.max(measure5(st.value.toUpperCase()) * S, measure5((st.sub ?? "").toUpperCase()) * 3)));
+  const width = text + 10 * S;
+  return { width, height: 32 * S };
 }
 
 /** Room for text in the HUD's tag pill (UI px). */

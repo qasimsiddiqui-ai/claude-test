@@ -19,7 +19,7 @@ export * from "./font";
 export * from "./time";
 export { PALETTE, ROLES, ROLE_IDS, type Role, type RoleLook, type Ramp } from "./palette";
 export { checkPixelMachine, checkObjectRefs, PIXEL_MACHINE_LENGTHS, BAR_SECONDS } from "./checks";
-export { pixelMachineExample } from "./example";
+export { pixelMachineExample, rsaExample } from "./example";
 export { PADLOCK } from "./padlock";
 export { PIXEL_MACHINE_RECIPE, PIXEL_MACHINE_SOUND, type SoundRecipe } from "./sound";
 

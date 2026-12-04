@@ -6,7 +6,7 @@ import { STEP_LABELS, StepSchema, StepStatusSchema, isStop, type Step } from "@s
 import { SIZES } from "@studio/video-spec";
 import type { VideoRow } from "@studio/db";
 import type { Ctx } from "../../context";
-import { addComment, createVideo, moveVideo, updateIdea } from "../../core/pipeline";
+import { addComment, createVideo, moveVideo, updateFinal, updateIdea } from "../../core/pipeline";
 import { availableStyles, loadVideoState, stepIndex } from "../../core/state";
 import { checkStepExit, nextStep } from "../../core/steps";
 import { commentViews, videoDetailView, type VideoDetailView } from "../../core/views";
@@ -164,7 +164,8 @@ function detailMarkdown(d: VideoDetailView, session: McpSession, includeScript: 
   if (d.sound?.confirmedBy) out.push(`Confirmed at the Script stop on ${d.sound.confirmedBy.at}.`);
 
   out.push("\n## Assets");
-  if (d.images.length === 0 && d.missingImages.length === 0) out.push("None.");
+  if (d.images.length === 0 && d.objects.length === 0 && d.missingImages.length === 0) out.push("None.");
+  for (const o of d.objects) out.push(`- \`${o.ref}\`${o.label ? ` "${o.label}"` : ""} · ${o.kind} object (restyled at render) · ${o.used ? "used" : "not used"}`);
   for (const a of d.images) {
     out.push(
       `- \`${a.ref}\`${a.label ? ` "${a.label}"` : ""} · ${a.used ? "used" : "not used"} · licence: ${a.license ?? "MISSING"} · author: ${a.author ?? "MISSING"}${a.sourceUrl ? ` · source: ${a.sourceUrl}` : ""}${a.width ? ` · ${a.width}×${a.height}` : ""}`,
@@ -184,6 +185,9 @@ function detailMarkdown(d: VideoDetailView, session: McpSession, includeScript: 
   out.push(
     `Stills: ${d.stills.length ? `${d.stills.length} (${d.stillsFresh ? "up to date" : "out of date"})` : "none"} · Draft: ${d.draft ? (d.draft.fresh ? "up to date" : "out of date") : "none"} · Final: ${d.final ? (d.final.fresh ? "up to date" : "out of date") : "none"}`,
   );
+  // Links (valid 6 hours) so a client that can fetch files can watch the draft and download the final MP4.
+  if (d.draft) out.push(`Draft MP4 (low resolution): ${d.draft.url}`);
+  if (d.final) out.push(`Final MP4: ${d.final.downloadUrl}`);
   if (v.step === "final") out.push(`Caption: ${v.caption ?? "(none)"} · Hashtags: ${v.hashtags ?? "(none)"}`);
 
   out.push("\n## Steps (what must be true to leave each one)");
@@ -237,7 +241,7 @@ export const getVideo = defineTool({
   name: "get_video",
   title: "Get video",
   description:
-    "Everything about one video, enough to continue where another session stopped: idea, style, size and language; research brief with sources; the script (spec JSON) with its validation issues; voice, music and effects with their reasons; assets with licence and author; voice clip, stills and render state; every step's check (what is missing to move on), the approval at each stop (requested, approved or changes requested, by whom, with notes); the latest step note per step; recent jobs and comments. Read this first, every time you pick up a video.",
+    "Everything about one video, enough to continue where another session stopped: idea, style, size and language; research brief with sources; the script (spec JSON) with its validation issues; voice, music and effects with their reasons; assets with licence and author, and the style objects (parts-kit) uploaded for it; voice clip, stills and render state, with 6-hour links to the draft and the final MP4 (download them with any HTTP client); every step's check (what is missing to move on), the approval at each stop (requested, approved or changes requested, by whom, with notes); the latest step note per step; recent jobs and comments. Read this first, every time you pick up a video.",
   input: z.object({
     workspace: workspaceArg,
     video: videoArg,
@@ -258,8 +262,9 @@ export const getVideo = defineTool({
       missingAssets: d.missingImages.map((id) => `asset:${id}`),
       voiceClips: { complete: d.audioComplete, lines: d.lines.map((l) => ({ lineId: l.lineId, fresh: l.fresh, transcriptScore: l.transcriptScore })) },
       stills: { count: d.stills.length, fresh: d.stillsFresh },
-      draft: d.draft ? { id: d.draft.id, fresh: d.draft.fresh } : null,
-      final: d.final ? { id: d.final.id, fresh: d.final.fresh } : null,
+      objects: d.objects.map((o) => ({ ref: o.ref, kind: o.kind, label: o.label, used: o.used })),
+      draft: d.draft ? { id: d.draft.id, fresh: d.draft.fresh, url: d.draft.url } : null,
+      final: d.final ? { id: d.final.id, fresh: d.final.fresh, url: d.final.url, downloadUrl: d.final.downloadUrl } : null,
       steps: d.steps.map((s) => ({
         step: s.step,
         stop: s.stop,
@@ -337,6 +342,26 @@ export const updateIdeaTool = defineTool({
   },
 });
 
+export const updateFinalTool = defineTool({
+  name: "update_final",
+  title: "Update caption and hashtags",
+  description:
+    "Write the caption and hashtags shown with the final MP4 (the Final step: MP4, caption, hashtags, ready to download). Write them from the script and the research, in the video's language; leave out a field to keep it, null clears it. Works at any step; people see and edit them on the Final tab.",
+  input: z.object({
+    workspace: workspaceArg,
+    video: videoArg,
+    caption: z.string().max(5000).nullable().optional().describe("The post caption: one or two sentences, no hashtags."),
+    hashtags: z.string().max(2000).nullable().optional().describe('Space-separated hashtags, e.g. "#rsa #cryptography #pixelart".'),
+  }),
+  annotations: WRITE_IDEMPOTENT,
+  async run(args, session) {
+    const { ctx, video } = await session.video(args.workspace, args.video);
+    if (args.caption === undefined && args.hashtags === undefined) return fail("Nothing to change: pass caption or hashtags.");
+    const { video: v } = await updateFinal(ctx, video.id, { caption: args.caption, hashtags: args.hashtags });
+    return ok(`Updated #${v.number}: caption: ${v.caption ?? "(none)"} · hashtags: ${v.hashtags ?? "(none)"}`, { number: v.number, caption: v.caption, hashtags: v.hashtags });
+  },
+});
+
 export const moveVideoTool = defineTool({
   name: "move_video",
   title: "Move video",
@@ -410,4 +435,4 @@ export const listCommentsTool = defineTool({
   },
 });
 
-export const videoTools = [listWorkspaces, listVideos, getVideo, createVideoTool, updateIdeaTool, moveVideoTool, addCommentTool, listCommentsTool];
+export const videoTools = [listWorkspaces, listVideos, getVideo, createVideoTool, updateIdeaTool, updateFinalTool, moveVideoTool, addCommentTool, listCommentsTool];

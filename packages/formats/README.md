@@ -35,17 +35,17 @@ The first new style, built from `videos/rsa-engineered`. Its files show how a st
 
 | File | What |
 |---|---|
-| `schema.ts` | The spec: `meta.object` (the parts-kit asset), `meta.handle`, `meta.hud`; blocks `hook`, `machine`, `chapter`, `stat`, `follow`, sharing the machine fields (camera, explode, xray, workshop, labels, motions, show/hide, HUD steps) |
-| `parts.ts` | The parts kit: `PartsObjectSchema` (16 kinds, each part a palette role, groups as pivots, an explode description), `checkPartsObject` (ids, parents, explode, complexity, thin parts, glyphs), `summarizeParts`, `restPose` (bounds) |
+| `schema.ts` | The spec: `meta.object` (the parts-kit asset), `meta.handle`, `meta.hud`; blocks `hook`, `machine`, `chapter`, `stat`, `follow`, sharing the machine fields (camera, explode, xray, workshop, `ribbonAt`, labels, plaques, motions, show/hide, HUD steps). Motions: spin (rate or exact `travel`), move (offset, rotate, scale), screen, count, shake, flash, fade, glint, digits |
+| `parts.ts` | The parts kit: `PartsObjectSchema` (17 kinds, including the `counter` drum odometer, each part a palette role, groups as pivots, an explode description), `checkPartsObject` (ids, parents, explode, complexity, thin parts, glyphs), `summarizeParts`, `restPose` (bounds) |
 | `palette.ts` | Colours and the palette roles parts pick (`ROLES`: ramp, specular, rim, emissive, glass) |
 | `camera.ts` | Camera moves (`hold`, `push`, `pull`, `dive`, `orbit`, `truck`, `return`) as data; `cameraSegments` (the path), `poseAt`, `blendPose` |
 | `time.ts` | Beats (`"line2+0.4"`, `"end-1"`), easings, transitions |
-| `schedule.ts` | `buildSchedule(spec, timeline)`: one pure function giving every block's beats (cards, ribbons, wipes, labels, explode/x-ray/workshop changes, motions, stamp, the loop), the HUD states and flashes, the camera path and the sound cues. The renderer and the sound generator both read it |
-| `layout.ts` | Boxes per size (HUD, card, ribbons, labels, safe area) and the text measures; the renderer draws in them and `checks.ts` measures against them |
+| `schedule.ts` | `buildSchedule(spec, timeline)`: one pure function giving every block's beats (cards, ribbons, wipes, labels, plaques, explode/x-ray/workshop changes, motions, stamp, the loop), the HUD states and flashes, the camera path and the sound cues. The renderer and the sound generator both read it. `sceneTimings` moves lines by `ribbonAt`; `spinTurns` and `digitsAt` are the motion curves the renderer samples |
+| `layout.ts` | Boxes per size (HUD, card and its alignment, ribbons, labels beside the object, plaques, safe area) and the text measures; the renderer draws in them and `checks.ts` measures against them |
 | `font.ts`, `slab-font.ts` | The 5×7 and 3×5 bitmap faces and the pixel slab title face (DejaVu Serif Bold baked to 1-bit by `scripts/gen-slab-font.ts`) |
 | `checks.ts` | Lengths per size, structure, text fit per size, glyphs, beats, the loop; `checkObjectRefs(spec, object)` (parts the scenes name exist) |
 | `sound.ts` | Default sound (no narration, chiptune tags) and the sound recipe |
-| `padlock.ts`, `example.ts`, `guide.ts` | The RSA padlock as one parts-kit object, the example (a short RSA video), the style guide |
+| `padlock.ts`, `example.ts`, `guide.ts` | The RSA padlock as one parts-kit object (lock and gears groups, the drum counter), the example (the 9:16 RSA pilot's script), the style guide |
 
 ## Adding a style
 

@@ -39,9 +39,11 @@ export const FLASH_SECONDS = 0.33;
 export const WIPE_SECONDS = 0.5;
 export const X2_SECONDS = 0.7;
 export const STAMP_SECONDS = 1.0;
+export const GLINT_SECONDS = 0.45;
 
 export type Card = { at: number; until: number; title: string; number: number | null };
 export type Ribbon = { at: number; until: number; text: string; red: boolean };
+export type PlaqueCue = { at: number; until: number; part: string; head: string; dy: number; /** Each step from its frame on; `sub` already carried over. */ steps: { frame: number; value: string; sub: string }[] };
 export type LabelCue = { at: number; until: number; text: string; part: string; side?: "left" | "right"; dy: number };
 export type Change = { from: number; to: number; at: number; frames: number; easing: Easing };
 /** An explode change: `parts` null means every part of the object's explode description. */
@@ -60,6 +62,7 @@ export type SceneSchedule = {
   ribbons: Ribbon[];
   wipe: number | null;
   labels: LabelCue[];
+  plaques: PlaqueCue[];
   explode: ExplodeChange | null;
   xray: Change;
   workshop: Change;
@@ -94,6 +97,31 @@ function followCamera(scene: Extract<PixelMachineScene, { type: "follow" }>): Ca
   return moves as CameraInput;
 }
 
+/**
+ * The timeline's scenes with each scene's lines moved by its `ribbonAt`: one
+ * beat drops the first ribbon there and the others keep their reading-pace
+ * spacing; a list gives each line its own beat (lines without one keep the
+ * spacing from the line before). "lineN" beats then follow the ribbons. Lines
+ * stay in order and inside the scene.
+ */
+export function sceneTimings(spec: PixelMachineSpec, timeline: Timeline): SceneTiming[] {
+  return timeline.scenes.map((t, i) => {
+    const scene = spec.scenes[i];
+    if (!scene || scene.ribbonAt === undefined || t.lines.length === 0) return t;
+    const beats = Array.isArray(scene.ribbonAt) ? scene.ribbonAt : [scene.ribbonAt];
+    let shift = 0;
+    let prev = t.startFrame - 1;
+    const lines = t.lines.map((l, k) => {
+      const b = beats[k];
+      if (b !== undefined) shift = beatFrame(b, t, timeline.fps) - l.startFrame;
+      const start = Math.min(t.endFrame - 1, Math.max(prev + 1, l.startFrame + shift));
+      prev = start;
+      return { ...l, startFrame: start, endFrame: Math.min(t.endFrame, Math.max(start + 1, start + (l.endFrame - l.startFrame))) };
+    });
+    return { ...t, lines };
+  });
+}
+
 /** The schedule of a valid spec, given its timeline (from @studio/video-spec's buildTimeline). */
 export function buildSchedule(spec: PixelMachineSpec, timeline: Timeline): VideoSchedule {
   const fps = timeline.fps;
@@ -104,12 +132,13 @@ export function buildSchedule(spec: PixelMachineSpec, timeline: Timeline): Video
   const quiet: [number, number][] = [];
   const hudStates: HudState[] = [{ frame: 0, tag: spec.meta.hud.tag, counter: spec.meta.hud.counter, gauge: spec.meta.hud.gauge }];
   const chapterFlash = spec.meta.hud.flash ?? DEFAULT_FLASH;
+  const timings = sceneTimings(spec, timeline);
 
   let xray = 0;
   let workshop = 1;
 
   const scenes: SceneSchedule[] = spec.scenes.map((scene, index) => {
-    const t: SceneTiming = timeline.scenes[index]!;
+    const t: SceneTiming = timings[index]!;
     const start = t.startFrame;
     const end = t.endFrame;
     const at = (b: Beat | undefined, fallback: Beat = "start") => beatFrame(b, t, fps, fallback);
@@ -148,6 +177,20 @@ export function buildSchedule(spec: PixelMachineSpec, timeline: Timeline): Video
       dy: l.dy ?? 0,
     }));
     for (const l of labels) sfx.push({ frame: l.at, kind: "label" });
+
+    // Plaques pop in, then step.
+    const plaques: PlaqueCue[] = (scene.plaques ?? []).map((pq) => {
+      const a = pq.at !== undefined ? at(pq.at) : Math.min(end - 1, (card?.at ?? start) + sec(0.6, fps));
+      const every = Math.max(1, sec(pq.every ?? 0.6, fps));
+      let sub = "";
+      const steps = pq.steps.map((st, k) => {
+        sub = st.sub ?? sub;
+        return { frame: Math.min(end - 1, a + k * every), value: st.value, sub };
+      });
+      sfx.push({ frame: a, kind: "label" });
+      steps.slice(1).forEach((st) => sfx.push({ frame: st.frame, kind: "blip" }));
+      return { at: a, until: end, part: pq.part, head: pq.head, dy: pq.dy ?? 0, steps };
+    });
 
     // State that carries from scene to scene.
     const changeOf = (v: boolean | { to: boolean; at?: Beat; seconds?: number } | undefined, current: number, defSeconds: number): Change => {
@@ -227,6 +270,24 @@ export function buildSchedule(spec: PixelMachineSpec, timeline: Timeline): Video
           e = s0 + sec(m.seconds ?? 0.3, fps);
           if (m.sound) sfx.push({ frame: s0, kind: m.sound });
           break;
+        case "fade":
+          e = s0 + sec(m.seconds ?? 0.6, fps);
+          backAt = m.back !== undefined ? at(m.back) : null;
+          if (m.sound) sfx.push({ frame: s0, kind: m.sound });
+          break;
+        case "glint": {
+          e = m.every ? end : s0 + sec(GLINT_SECONDS, fps);
+          const step = m.every ? Math.max(1, sec(m.every, fps)) : Infinity;
+          if (m.sound) for (let f = s0; f < e; f += step) sfx.push({ frame: f, kind: m.sound });
+          break;
+        }
+        case "digits": {
+          const every = Math.max(1, sec(m.every ?? 0.6, fps));
+          e = end;
+          m.values.forEach((_, k) => k > 0 && sfx.push({ frame: Math.min(end - 1, s0 + k * every), kind: "tick", value: k }));
+          sfx.push({ frame: s0, kind: m.sound ?? "whirr", seconds: (end - s0) / fps });
+          break;
+        }
       }
       return { ...m, start: s0, end: Math.max(s0 + 1, e), backAt };
     });
@@ -245,6 +306,7 @@ export function buildSchedule(spec: PixelMachineSpec, timeline: Timeline): Video
       ribbons,
       wipe,
       labels,
+      plaques,
       explode: ex,
       xray: xr,
       workshop: ws,
@@ -257,7 +319,7 @@ export function buildSchedule(spec: PixelMachineSpec, timeline: Timeline): Video
 
   const hook = spec.scenes[0]?.type === "hook" ? spec.scenes[0] : undefined;
   const camera = cameraSegments(
-    spec.scenes.map((s, i) => ({ camera: s.type === "follow" ? followCamera(s) : s.camera, timing: timeline.scenes[i]! })),
+    spec.scenes.map((s, i) => ({ camera: s.type === "follow" ? followCamera(s) : s.camera, timing: timings[i]! })),
     fps,
     total,
     hook?.opening,
@@ -316,3 +378,33 @@ export function explodeStateAt(s: VideoSchedule, frame: number, part: string): {
 
 /** The scene schedule a frame falls in. */
 export const sceneAt = (s: VideoSchedule, frame: number): SceneSchedule => s.scenes.find((x) => frame >= x.start && frame < x.end) ?? s.scenes[s.scenes.length - 1]!;
+
+/** Live digits of a `digits` motion at a frame: the step in effect, easing from the previous one over 0.45 s. */
+export function digitsAt(m: Extract<MotionCue, { type: "digits" }>, frame: number, fps: number): { now: number; prev: number; grow: number } {
+  const every = Math.max(1, Math.round((m.every ?? 0.6) * fps));
+  const k = Math.max(0, Math.min(m.values.length - 1, Math.floor((frame - m.start) / every)));
+  const now = m.values[k]!;
+  const prev = k > 0 ? m.values[k - 1]! : now;
+  const since = frame - (m.start + k * every);
+  const u = Math.min(1, Math.max(0, since / Math.max(1, Math.round(0.45 * fps))));
+  return { now, prev, grow: 1 - Math.pow(1 - u, 3) };
+}
+
+/** Turns a spin motion has made by a frame: a linear ramp up and down (0.3 s) around a steady middle; with `travel`, exactly that far by `until`. */
+export function spinTurns(m: Extract<MotionCue, { type: "spin" }>, frame: number, fps: number, teeth: number): number {
+  const len = m.end - m.start;
+  const ramp = Math.min(Math.round(0.3 * fps), Math.floor(len / 2));
+  const t = Math.min(Math.max(frame, m.start), m.end) - m.start;
+  let travelled = t;
+  if (ramp > 0) {
+    if (t < ramp) travelled = (t * t) / (2 * ramp);
+    else if (t > len - ramp) travelled = len - ramp - (len - t) ** 2 / (2 * ramp);
+    else travelled = t - ramp / 2;
+  }
+  const per = m.unit === "teeth" ? teeth : 1;
+  if (m.travel !== undefined) {
+    const full = Math.max(1, len - ramp);
+    return (m.travel * (travelled / full)) / per;
+  }
+  return ((m.rate ?? 0) * (travelled / fps)) / per;
+}

@@ -19,7 +19,11 @@ Copy rules: ALL CAPS (the renderer prints capitals anyway), numbers as digits, q
 
 ${lengths}
 
-Every size is laid out on its own (HUD, card, labels, safe zones), and the camera poses are relative to the object, so the same script works in any size. Pick the size at Idea; meta.width and meta.height must match it (1080×1920, 1920×1080 or 1080×1080).
+Every size is laid out on its own (HUD, card, labels, safe zones), and the camera poses are relative to the object, so the same script works in any size; tune zooms and shifts per size. Pick the size at Idea; meta.width and meta.height must match it (1080×1920, 1920×1080 or 1080×1080).
+
+- **9:16**: HUD and centred card at the top; the object fills the frame below the card down to the platform's caption (about 90 % of the height) and may rise behind the card.
+- **16:9**: the card and its ribbons sit left-aligned under the HUD; zoom 1 frames the object to the full height right of centre (shift x about -0.3 centres it, e.g. for a wide counter). Labels sit beside the object, not at the frame edges.
+- **1:1**: compact HUD, centred card, the object below the ribbon to the bottom edge.
 
 Make the length a whole number of 2 s bars (the music is 120 BPM): the check tells you how many seconds to add to the last scene's \`holdSeconds\`.
 
@@ -35,7 +39,7 @@ A chain of questions a curious viewer would actually ask, in the order energy or
 6. **Stat** (\`stat\`): the HUD runs back up with ×2 flashes, an arcade stamp slams in ("REAL / SPEED"), one memorable stat on the card.
 7. **Follow + loop** (\`follow\`): the camera trucks onto the FOLLOW sign (it carries \`meta.handle\`), then glides back to the opening pose while the hook card pops back: the video replays invisibly.
 
-Rhythm: a new beat about every 2 s; chapters of 3-7 s; the HUD changes on ~1 s pulses.
+Rhythm: a new beat about every 2 s; chapters of 3-7 s; the HUD changes on ~1 s pulses. Let the answer land with the action: \`ribbonAt\` holds a chapter's ribbons until the LCD, gears or counter show them (e.g. "61 × 53 = 3233" drops when the count reaches 3233), and \`holdSeconds\` sets each scene's length.
 
 ${specShapeSection(PIXEL_MACHINE_ID, PIXEL_MACHINE_VERSION)}
 
@@ -48,7 +52,7 @@ ${specShapeSection(PIXEL_MACHINE_ID, PIXEL_MACHINE_VERSION)}
 
 ## Lines are the answer ribbons
 
-There is no narration (the Voice step is skipped). Every line of a scene is a ribbon under the card: red in hook, stat and follow, cream with a red outline in chapters and machine scenes. The latest line's ribbon shows; the first drops in half a second after the card. A line's length sets how long it stays (reading pace), so the lines set the rhythm. \`*word*\` colours one word. 1-6 words per line, capitals, digits; \`^\` before digits makes a superscript ("65^17 MOD 3233"). Each ribbon must fit the frame width (checked per size).
+There is no narration (the Voice step is skipped). Every line of a scene is a ribbon under the card: red in hook, stat and follow, cream with a red outline in chapters and machine scenes. The latest line's ribbon shows; the first drops in half a second after the card, unless \`ribbonAt\` says when (one beat for the first ribbon, or one per line). A line's length sets how long it stays at reading pace (numbers of 4 digits count as two words), so the lines and \`holdSeconds\` set the rhythm; the check warns when a ribbon shows for under a second. \`*word*\` colours one word. 1-6 words per line, capitals, digits; \`^\` before digits makes a superscript ("65^17 MOD 3233"). Each ribbon must fit the frame width (checked per size).
 
 ## Beats
 
@@ -77,13 +81,19 @@ Always last. Optional \`title\`, \`loop\` (default true), plus the machine field
 - \`explode\`: 0 (assembled) to 1 (exploded): a number, or \`{ "to": 1, "at": "line1", "seconds": 0.8, "parts": ["gear-p"] }\` to move only some parts. Parts slide along the offsets in the object's explode description, in its order. Carries over to later scenes.
 - \`xray\`: true or false (or \`{ "to": true, "at": … }\`): the shell turns into a pale outline with sparse dither and internal parts show. Carries over.
 - \`workshop\`: true or false: the warm stepped rings, the gold riveted rail and the FOLLOW sign, or the navy void. On in the hook; switch it off as you dive in and on again for the reassembly. Carries over.
-- \`labels\`: up to 4 \`{ "text": "SUN GEAR", "part": "sun", "side": "left", "at": "line1", "dy": -40 }\`: a cream tag at the frame edge with a leader line to the part, typed on ~0.3 s apart. They track the part every frame.
+- \`ribbonAt\`: when the ribbons drop: \`"start+3.2"\` (the first; the rest keep their spacing) or \`["start+3.2", "start+4.5"]\` (one per line). "lineN" beats move with them.
+- \`labels\`: up to 4 \`{ "text": "SUN GEAR", "part": "sun", "side": "left", "at": "line1", "dy": -40 }\`: a cream tag beside the object on that side (clamped inside the frame) with a leader line to the part, typed on ~0.3 s apart. They track the part every frame; use \`dy\` to keep two tags on one side apart.
+- \`plaques\`: up to 2 \`{ "part": "factor-counter", "head": "FACTOR", "steps": [{ "value": "2^8 TRIES", "sub": "BRUTE FORCE" }, { "value": "2^16 TRIES" }], "at": "start+0.8", "every": 0.55, "dy": 20 }\`: a gold head, a mint value and a small line hanging under a part (dy px below its anchor), stepping like the HUD: the score of a comparison (MULTIPLY: 1 STEP vs FACTOR: 2^1024 TRIES).
 - \`motions\`: what parts do:
   - \`spin\` \`{ part, rate, unit: "turns"|"teeth", axis?, at?, until?, sound? }\`: meshed gears spin with the same teeth rate and opposite signs.
   - \`move\` \`{ part, offset?, rotate?, at?, seconds?, easing?, back?, sound? }\`: relative to rest, in the parent's space; moves on one part add up (slide a key in, then turn it). Groups are pivots: turn a group to swing everything in it.
   - \`screen\` \`{ part, values, every?, blink?, sound? }\`: step a screen through values (ticks, then a ding; \`blink\` ends red with a buzz).
   - \`count\` \`{ part, from, to, seconds? }\`: count a screen up (whirr, then ding).
   - \`shake\` \`{ part, seconds?, amount? }\` (rattle), \`flash\` \`{ part, seconds? }\` (the part flashes white).
+  - \`fade\` \`{ part, from?, to, at?, seconds?, back? }\`: dither a part or group out (to 0.1: a faint ghost) or back in (from 0.1 to 1): the lock steps aside so the gears and a counter take the stage.
+  - \`glint\` \`{ part, at?, every? }\`: a pixel star on the part's anchor: marked teeth meeting, a shackle catching the light (every 2 s in the hook).
+  - \`digits\` \`{ part, values, at?, every?, spin? }\` on a \`counter\` part: the drum odometer grows to each step's number of digits (a wheel per digit, running off its left end) and its live wheels spin like a brute-force search. Step it with the HUD (same \`every\`).
+  - \`spin\` also takes \`travel\` instead of \`rate\`: exactly how far it turns between \`at\` and \`until\` (in teeth with unit "teeth"): meshed 61- and 53-tooth gears with travel 3233 bring their marked teeth back together on the last frame. \`move\` also takes \`scale\` (0.7 shrinks a group to make room).
   - Sounds: ${["clunk", "unclunk", "ratchet", "keyin", "drop", "slide", "whirr", "ding", "buzz", "zap", "rattle", "tick", "blip", "slam"].join(", ")}.
 - \`show\` / \`hide\`: part ids to draw or not in this scene (hidden and internal parts are not drawn unless shown).
 - \`hud\`: \`{ "steps": [{ "tag": "512X SLOW", "counter": 30, "gauge": 3, "flash": "×2 FASTER!" }], "at": "start", "every": 0.3 }\`: the HUD steps in this scene; the counter rolls like an odometer; a step with \`flash\` flashes red with the ×2 sprite and a power-up.
@@ -105,6 +115,9 @@ The machine is a parts-kit object: JSON \`{ "kit": "pixel-machine", "name": "…
 - Groups are pivots: put a group where something hinges (a shackle's leg, a lid's hinge) and its parts inside.
 - \`explode.parts\`: per part an \`offset\` (and optional \`rotate\`) and an \`order\`; \`seconds\` and \`stagger\` set the timing.
 - Build it 2-6 units across (the padlock body is 2.4 wide), chunky and slightly toy-proportioned: oversized dials, fat screws, big screens. Thin parts vanish at this pixel size.
+- Group what a scene moves together: the padlock keeps its shell, LCD, dial and shackle in a \`lock\` group (one fade dithers it out) and its gears in a \`gears\` group (one explode entry, one scale). Empty groups make good anchors (\`gear-mesh\`, where the marked teeth meet) for labels, glints and plaques.
+- A \`counter\` part (a drum odometer, origin at its right end, wheels running left) is for "how many tries" scenes; keep it \`hidden\` below the machine and slide it up with a move in the scene that shows it.
+- zoom 1 frames the object at rest (hidden parts do not count) as seen from the default three-quarter view; parts that slide out or arrive later may need a lower zoom.
 - Limits: ${PARTS_LIMITS.maxParts} parts, about ${PARTS_LIMITS.maxTriangles.toLocaleString("en-US")} triangles (warning from ${PARTS_LIMITS.warnTriangles.toLocaleString("en-US")}), ${PARTS_LIMITS.maxBytes / 1024} KB of JSON.
 
 The style restyles every part at render: its role becomes a four-band toon ramp with Bayer dither between bands, hard blocky specular strips on metal, a rim light, dark outlines from a depth and normal edge pass, and a crisp dithered glow around screens. So any object comes out on-style; what restyling cannot fix (a part thinner than a pixel, text the pixel face lacks, too many triangles) is reported by upload_asset.

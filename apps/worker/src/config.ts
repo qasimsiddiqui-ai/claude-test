@@ -95,7 +95,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
   const jobTypes: JobType[] = [];
   for (const t of (env.WORKER_JOB_TYPES ?? "tts,stills,render,asset_still").split(",").map((s) => s.trim()).filter(Boolean)) {
     const r = JobTypeSchema.safeParse(t);
-    if (!r.success) throw new ConfigError(`WORKER_JOB_TYPES: unknown job type "${t}" (allowed: tts, stills, render)`);
+    if (!r.success) throw new ConfigError(`WORKER_JOB_TYPES: unknown job type "${t}" (allowed: ${JobTypeSchema.options.join(", ")})`);
     if (!jobTypes.includes(r.data)) jobTypes.push(r.data);
   }
   if (jobTypes.length === 0) throw new ConfigError("WORKER_JOB_TYPES is empty");

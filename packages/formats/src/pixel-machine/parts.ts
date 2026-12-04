@@ -31,6 +31,13 @@ const Vec3 = z.tuple([n(-20, 20), n(-20, 20), n(-20, 20)]);
 const Size = (max = 20) => n(0.005, max);
 export const AxisSchema = z.enum(["x", "y", "z"]).describe("The axis the part runs along or turns about");
 
+/** Most wheels a counter part draws. */
+export const COUNTER_MAX_WHEELS = 40;
+/** Wheels a counter shows at rest unless it says otherwise. */
+export const COUNTER_REST_WHEELS = 8;
+/** Wheels a counter shows at rest. */
+export const counterRestWheels = (p: { wheels: number; rest?: number }) => Math.min(p.wheels, p.rest ?? COUNTER_REST_WHEELS);
+
 export const PART_ID = /^[a-z][a-z0-9-]{0,31}$/;
 const PartIdSchema = z.string().regex(PART_ID, "Part ids are lower-case words with dashes, e.g. \"left-gear\"").describe('Unique id, lower-case with dashes, e.g. "left-gear". Scenes refer to parts by it (labels, motions, show/hide)');
 
@@ -170,6 +177,19 @@ const kinds = {
       outline: z.boolean().optional().describe("Dark ink outline around the letters (default false)"),
     })
     .describe("Printed or stamped text on a surface, facing +z: a brand plate, a number, a warning"),
+  counter: z
+    .strictObject({
+      ...common,
+      kind: z.literal("counter"),
+      role: role.optional().describe("Colour role of the digit wheels (default cream); the housing is trim and the end caps body"),
+      wheels: z.number().int().min(1).max(COUNTER_MAX_WHEELS).describe(`Most wheels it can show (at most ${COUNTER_MAX_WHEELS}); a number with more digits runs off the left end`),
+      rest: z.number().int().min(1).max(COUNTER_MAX_WHEELS).optional().describe("Wheels shown at rest, all reading 0 (default 8, at most `wheels`)"),
+      radius: Size(2).describe("Radius of a wheel"),
+      width: Size(2).describe("Width of one wheel along x (the bank grows by this per digit)"),
+    })
+    .describe(
+      'Drum counter (odometer): a bank of digit wheels in a gunmetal housing, its origin at the right end cap, the wheels running to the left along -x. A `digits` motion grows it a wheel per digit and spins the live wheels like an odometer running through tries; the bank can run off the frame',
+    ),
   group: z
     .strictObject({ ...common, kind: z.literal("group") })
     .describe("An empty part that holds others (parts name it as `parent`): moving, turning or exploding the group moves them all, and its origin is their pivot"),
@@ -191,6 +211,7 @@ export const PartSchema = z.discriminatedUnion("kind", [
   kinds.screen,
   kinds.dial,
   kinds.label,
+  kinds.counter,
   kinds.group,
 ]);
 export type Part = z.infer<typeof PartSchema>;
@@ -263,6 +284,8 @@ export function estimateTriangles(p: Part): number {
       return 2;
     case "dial":
       return 32 * 2 + (p.knurl === false ? 0 : 40 * 16);
+    case "counter":
+      return p.wheels * 24 * 4 + 400;
     case "group":
       return 0;
   }
@@ -306,13 +329,16 @@ function halfExtents(p: Part): [number, number, number] {
       return [p.radius * 1.15, p.radius * 1.15, 0.06];
     case "label":
       return [(p.height * p.text.length) / 2, p.height / 2, 0.01];
+    case "counter":
+      return [(counterRestWheels(p) * p.width) / 2 + p.width * 0.25, p.radius * 1.15, p.radius * 1.1];
     case "group":
       return [0, 0, 0];
   }
 }
 
-/** Centre of a part's own shape relative to its origin (only the shackle's origin is not its centre). */
-const shapeCenter = (p: Part): [number, number, number] => (p.kind === "shackle" ? [p.width / 2, (p.legLength + p.width / 2 + p.thickness / 2) / 2, 0] : [0, 0, 0]);
+/** Centre of a part's own shape relative to its origin (only the shackle's and the counter's origins are not their centres). */
+const shapeCenter = (p: Part): [number, number, number] =>
+  p.kind === "shackle" ? [p.width / 2, (p.legLength + p.width / 2 + p.thickness / 2) / 2, 0] : p.kind === "counter" ? [(-counterRestWheels(p) * p.width) / 2, 0, 0] : [0, 0, 0];
 
 type M3 = [number, number, number, number, number, number, number, number, number];
 const mul = (a: M3, b: M3): M3 => [
@@ -434,6 +460,8 @@ export function checkPartsObject(obj: PartsObject): PartsIssue[] {
       const bad = [...p.text.toUpperCase()].filter((c) => !set.has(c));
       if (bad.length) warn("parts.label_chars", `"${p.id}": the ${p.font ?? "slab"} face has no ${[...new Set(bad)].map((c) => `"${c}"`).join(", ")}; they show as blanks.`, ["parts", i, "text"]);
     }
+    if (p.kind === "counter" && p.rest !== undefined && p.rest > p.wheels)
+      warn("parts.counter_rest", `"${p.id}": rest (${p.rest}) is more than its ${p.wheels} wheels; it shows ${p.wheels}.`, ["parts", i, "rest"]);
     if (p.kind === "gear" && p.hole && p.hole >= (p.module * p.teeth) / 2 - p.module * 1.2)
       err("parts.gear_hole", `"${p.id}": the hole (${p.hole}) is wider than the gear's body.`, ["parts", i, "hole"]);
   });

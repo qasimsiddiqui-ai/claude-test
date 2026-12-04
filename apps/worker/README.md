@@ -180,6 +180,7 @@ Remotion is free for individuals and for companies of up to three people; larger
 | `renderer failed to load` | Remotion is missing or broken. Run `npm install` at the root. The worker keeps doing `tts` only. |
 | Render fails with `error while loading shared libraries` | Chrome's system libraries are missing. Install them (see above) or set `CHROMIUM_LIB_PATH`. |
 | `explainer3d` render fails with `Error creating WebGL context` | WebGL did not start in headless Chrome. On a PC without a GPU set `CHROMIUM_GL=swangle`; with a GPU try `angle-egl` or `egl` (see above). |
+| Renders still look like the old style code | The renderer bundles the compositions once per worker process (the first render or still). After changing style or renderer code, restart the worker; make sure the old process is gone (`pgrep -af src/main.ts`), or it keeps claiming jobs with the old bundle. |
 | `spawn ffmpeg ENOENT` | Install ffmpeg or set `FFMPEG_PATH` / `FFPROBE_PATH`. |
 | Disk filling up | Downloads accumulate in `CACHE_DIR/files`. Deleting that folder is safe while the worker is stopped. |
 | Need more detail | Set `LOG_LEVEL=debug`. |

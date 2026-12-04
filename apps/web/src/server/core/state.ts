@@ -11,6 +11,10 @@ import { hashJson, isSize, lineInputHash, scriptLines, type Issue, type Size, ty
 import type { Ctx } from "../context";
 import { parseSound, resolveVoice } from "./sound";
 
+/** Asset kinds a script can name as `asset:<id>`: images, and description assets such as parts-kit objects (ADR-0002). */
+export const SCRIPT_ASSET_KINDS = ["image", "parts"] as const;
+export const isScriptAsset = (kind: string) => (SCRIPT_ASSET_KINDS as readonly string[]).includes(kind);
+
 export const MIN_TRANSCRIPT_SCORE = 0.85;
 export const RENDERER_ID = "remotion";
 
@@ -129,7 +133,7 @@ export async function loadVideoState(ctx: Ctx, video: VideoRow) {
   // Assets the script uses: images, and description assets such as parts-kit objects.
   const usedImageIds = spec ? imageRefs(spec) : [];
   const imageById = new Map(ready.filter((a) => a.kind === "image").map((a) => [a.id, a]));
-  const usable = new Set(ready.filter((a) => a.kind === "image" || a.kind === "parts").map((a) => a.id));
+  const usable = new Set(ready.filter((a) => isScriptAsset(a.kind)).map((a) => a.id));
   const missingImages = usedImageIds.filter((id) => !usable.has(id));
   const imagesWithoutCredit = usedImageIds.filter((id) => {
     const a = imageById.get(id);

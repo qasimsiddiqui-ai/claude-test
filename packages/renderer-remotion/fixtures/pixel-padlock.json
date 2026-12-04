@@ -3,7 +3,13 @@
  "name": "RSA padlock",
  "parts": [
   {
+   "id": "lock",
+   "name": "The lock",
+   "kind": "group"
+  },
+  {
    "id": "body",
+   "parent": "lock",
    "name": "Yellow housing",
    "kind": "box",
    "role": "body",
@@ -17,6 +23,7 @@
   },
   {
    "id": "bumper",
+   "parent": "lock",
    "name": "Gunmetal bumper",
    "kind": "box",
    "role": "trim",
@@ -49,6 +56,7 @@
   },
   {
    "id": "cap",
+   "parent": "lock",
    "name": "Top cap",
    "kind": "box",
    "role": "trim",
@@ -67,6 +75,7 @@
   },
   {
    "id": "slot",
+   "parent": "lock",
    "name": "Message slot",
    "kind": "box",
    "role": "dark",
@@ -83,6 +92,7 @@
   },
   {
    "id": "collar-left",
+   "parent": "lock",
    "kind": "cylinder",
    "role": "metal",
    "radius": 0.21,
@@ -96,6 +106,7 @@
   },
   {
    "id": "collar-right",
+   "parent": "lock",
    "kind": "cylinder",
    "role": "metal",
    "radius": 0.21,
@@ -109,6 +120,7 @@
   },
   {
    "id": "accent-left",
+   "parent": "lock",
    "kind": "box",
    "role": "accent",
    "size": [
@@ -126,6 +138,7 @@
   },
   {
    "id": "accent-right",
+   "parent": "lock",
    "kind": "box",
    "role": "accent",
    "size": [
@@ -143,6 +156,7 @@
   },
   {
    "id": "bolt-left",
+   "parent": "lock",
    "name": "Latch bolt",
    "kind": "box",
    "role": "metal",
@@ -161,6 +175,7 @@
   },
   {
    "id": "bolt-right",
+   "parent": "lock",
    "name": "Latch bolt",
    "kind": "box",
    "role": "metal",
@@ -179,6 +194,7 @@
   },
   {
    "id": "latch-spring",
+   "parent": "lock",
    "name": "Latch spring",
    "kind": "spring",
    "role": "spring",
@@ -195,6 +211,7 @@
   },
   {
    "id": "back-plate",
+   "parent": "lock",
    "kind": "box",
    "role": "copper",
    "size": [
@@ -212,6 +229,7 @@
   },
   {
    "id": "axle-p",
+   "parent": "lock",
    "kind": "shaft",
    "role": "metal",
    "radius": 0.05,
@@ -226,6 +244,7 @@
   },
   {
    "id": "axle-q",
+   "parent": "lock",
    "kind": "shaft",
    "role": "metal",
    "radius": 0.05,
@@ -239,7 +258,19 @@
    "internal": true
   },
   {
+   "id": "gears",
+   "name": "Prime gears",
+   "kind": "group",
+   "internal": true,
+   "anchor": [
+    0.071,
+    -0.32,
+    0
+   ]
+  },
+  {
    "id": "gear-p",
+   "parent": "gears",
    "name": "Prime gear P = 61",
    "kind": "gear",
    "role": "accent",
@@ -252,7 +283,6 @@
     -0.32,
     0
    ],
-   "internal": true,
    "anchor": [
     -0.47,
     0.403,
@@ -302,6 +332,7 @@
   },
   {
    "id": "gear-q",
+   "parent": "gears",
    "name": "Prime gear Q = 53",
    "kind": "gear",
    "role": "accent2",
@@ -314,7 +345,6 @@
     -0.32,
     0
    ],
-   "internal": true,
    "anchor": [
     0.408,
     -0.291,
@@ -368,7 +398,19 @@
    ]
   },
   {
+   "id": "gear-mesh",
+   "name": "Where the marked teeth meet",
+   "kind": "group",
+   "parent": "gears",
+   "position": [
+    0.071,
+    -0.32,
+    0.09
+   ]
+  },
+  {
    "id": "lcd",
+   "parent": "lock",
    "kind": "group",
    "position": [
     0,
@@ -407,6 +449,7 @@
   },
   {
    "id": "dial",
+   "parent": "lock",
    "name": "Combination dial",
    "kind": "dial",
    "radius": 0.4,
@@ -420,6 +463,7 @@
   },
   {
    "id": "pointer",
+   "parent": "lock",
    "kind": "cone",
    "role": "accent",
    "radius": 0.07,
@@ -439,6 +483,7 @@
   },
   {
    "id": "keyhole",
+   "parent": "lock",
    "kind": "group",
    "position": [
     0.68,
@@ -490,6 +535,7 @@
   },
   {
    "id": "shackle-pivot",
+   "parent": "lock",
    "kind": "group",
    "position": [
     -0.7,
@@ -570,6 +616,26 @@
     0.29,
     0.14,
     0.04
+   ]
+  },
+  {
+   "id": "factor-counter",
+   "name": "Brute-force counter",
+   "kind": "counter",
+   "wheels": 40,
+   "rest": 8,
+   "radius": 0.5,
+   "width": 0.4,
+   "position": [
+    1.45,
+    -7.5,
+    1.25
+   ],
+   "hidden": true,
+   "anchor": [
+    -1.6,
+    -0.95,
+    0.5
    ]
   },
   {
@@ -809,16 +875,7 @@
     "order": 0
    },
    {
-    "part": "gear-p",
-    "offset": [
-     0,
-     0,
-     1.25
-    ],
-    "order": 0
-   },
-   {
-    "part": "gear-q",
+    "part": "gears",
     "offset": [
      0,
      0,

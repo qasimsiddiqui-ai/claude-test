@@ -10,6 +10,7 @@ import {
   hudTagWidth,
   labelBox,
   LAYOUTS,
+  plaqueBox,
   ribbonBox,
   SIGN_HANDLE_ROOM,
   signHandleWidth,
@@ -18,7 +19,7 @@ import {
   watermarkWidth,
 } from "./layout";
 import type { PartsObject } from "./parts";
-import { DEFAULT_FLASH } from "./schedule";
+import { DEFAULT_FLASH, sceneTimings } from "./schedule";
 import type { PixelMachineScene, PixelMachineSpec } from "./schema";
 import { SLAB_GLYPHS } from "./slab-font";
 import { beatMissingLine, type Beat } from "./time";
@@ -119,6 +120,19 @@ export function checkPixelMachine(spec: PixelMachineSpec, opts?: TimelineOptions
       const w = labelBox(l.text, L).width;
       if (w > L.labels.maxWidth) push("error", "pixel.label_too_wide", `Label "${l.text}" draws ${w} px wide; at most ${L.labels.maxWidth} px in ${size}.`, at("labels", k, "text"));
     });
+    (s.plaques ?? []).forEach((pq, k) => {
+      fitsPixel(pq.head, at("plaques", k, "head"), "the plaque");
+      pq.steps.forEach((st, j) => {
+        fitsPixel(st.value, at("plaques", k, "steps", j, "value"), "the plaque");
+        if (st.sub) fitsPixel(st.sub, at("plaques", k, "steps", j, "sub"), "the plaque");
+      });
+      const w = plaqueBox(pq.head, pq.steps, L).width;
+      if (w > L.plaqueMaxWidth) push("error", "pixel.plaque_too_wide", `The plaque "${pq.head}" draws ${w} px wide; at most ${L.plaqueMaxWidth} px in ${size}. Shorten its value or sub line.`, at("plaques", k));
+    });
+    (s.motions ?? []).forEach((m, k) => {
+      if (m.type === "spin" && m.rate === undefined && m.travel === undefined)
+        push("error", "pixel.spin_rate", "A spin needs a rate (per second) or a travel (how far in all).", at("motions", k));
+    });
     s.hud?.steps.forEach((st, k) => {
       for (const t of [st.tag, st.flash])
         if (t && hudTagWidth(t, L) > hudTagRoom(L)) push("error", "pixel.hud_tag_too_wide", `HUD text "${t}" is too wide for the tag pill (${hudTagWidth(t, L)} of ${hudTagRoom(L)} px). Shorten it (e.g. "128X SLOW").`, at("hud", "steps", k));
@@ -127,9 +141,10 @@ export function checkPixelMachine(spec: PixelMachineSpec, opts?: TimelineOptions
     // Beats that name lines the scene does not have.
     const beats: [Beat | undefined, (string | number)[]][] = [];
     for (const [k, l] of (s.labels ?? []).entries()) beats.push([l.at, ["labels", k, "at"]]);
+    for (const [k, pq] of (s.plaques ?? []).entries()) beats.push([pq.at, ["plaques", k, "at"]]);
     for (const [k, m] of (s.motions ?? []).entries()) {
       beats.push([m.at, ["motions", k, "at"]]);
-      if (m.type === "move") beats.push([m.back, ["motions", k, "back"]]);
+      if (m.type === "move" || m.type === "fade") beats.push([m.back, ["motions", k, "back"]]);
       if (m.type === "spin") beats.push([m.until, ["motions", k, "until"]]);
     }
     if (s.hud) beats.push([s.hud.at, ["hud", "at"]]);
@@ -139,6 +154,8 @@ export function checkPixelMachine(spec: PixelMachineSpec, opts?: TimelineOptions
     }
     if (s.camera) (Array.isArray(s.camera) ? s.camera : [s.camera]).forEach((m, k) => beats.push([m.at, ["camera", ...(Array.isArray(s.camera) ? [k] : []), "at"]]));
     if (s.type === "stat") beats.push([s.stampAt, ["stampAt"]]);
+    if (s.ribbonAt !== undefined && (Array.isArray(s.ribbonAt) ? s.ribbonAt : [s.ribbonAt]).some((b) => typeof b === "string" && b.startsWith("line")))
+      push("warning", "pixel.ribbon_at_line", 'ribbonAt is measured before the lines move: use "start+…" or seconds, not a line beat.', at("ribbonAt"));
     for (const [b, p] of beats) {
       const missing = beatMissingLine(b, s.lines.length);
       if (missing) push("warning", "pixel.beat_line", `Beat "${b}" names line ${missing}, but this scene has ${s.lines.length} line(s); it lands on the last one.`, at(...p));
@@ -152,8 +169,24 @@ export function checkPixelMachine(spec: PixelMachineSpec, opts?: TimelineOptions
   if (signHandleWidth(spec.meta.handle) > SIGN_HANDLE_ROOM) push("error", "pixel.handle_too_wide", `The handle "${spec.meta.handle}" is too long for the FOLLOW sign.`, { path: ["meta", "handle"] });
   if (watermarkWidth(spec.meta.handle) > L.hud.width / 3) push("warning", "pixel.handle_long", "The handle is long for the HUD watermark.", { path: ["meta", "handle"] });
 
-  // The loop: a whole number of bars loops the music too.
+  // Ribbons moved with ribbonAt must still get time on screen.
   const t = buildTimeline(spec, opts);
+  const shifted = sceneTimings(spec, t);
+  spec.scenes.forEach((s, i) => {
+    if (s.ribbonAt === undefined) return;
+    const st = shifted[i]!;
+    st.lines.forEach((l, k) => {
+      const shown = ((st.lines[k + 1]?.startFrame ?? st.endFrame) - l.startFrame) / t.fps;
+      if (shown < 1)
+        push("warning", "pixel.ribbon_short", `With ribbonAt, ribbon ${k + 1} of this scene shows for only ${shown.toFixed(1)} s. Give it at least a second: add holdSeconds or move the beats.`, {
+          path: ["scenes", i, "ribbonAt"],
+          sceneId: s.id,
+          lineId: l.lineId,
+        });
+    });
+  });
+
+  // The loop: a whole number of bars loops the music too.
   const seconds = t.totalFrames / t.fps;
   const extra = (BAR_SECONDS - (seconds % BAR_SECONDS)) % BAR_SECONDS;
   if (extra > 0.05 && extra < BAR_SECONDS - 0.05)
@@ -172,6 +205,7 @@ export function checkObjectRefs(spec: PixelMachineSpec, object: PartsObject): Is
   spec.scenes.forEach((s, i) => {
     const refs: [string, (string | number)[]][] = [];
     (s.labels ?? []).forEach((l, k) => refs.push([l.part, ["labels", k, "part"]]));
+    (s.plaques ?? []).forEach((pq, k) => refs.push([pq.part, ["plaques", k, "part"]]));
     (s.motions ?? []).forEach((m, k) => refs.push([m.part, ["motions", k, "part"]]));
     (s.show ?? []).forEach((p, k) => refs.push([p, ["show", k]]));
     (s.hide ?? []).forEach((p, k) => refs.push([p, ["hide", k]]));
@@ -188,6 +222,8 @@ export function checkObjectRefs(spec: PixelMachineSpec, object: PartsObject): Is
       if (!part) return;
       if ((m.type === "screen" || m.type === "count") && part.kind !== "screen")
         issues.push({ severity: "error", code: "pixel.not_a_screen", message: `A ${m.type} motion needs a screen part; "${m.part}" is a ${part.kind}.`, path: ["scenes", i, "motions", k, "part"], sceneId: s.id });
+      if (m.type === "digits" && part.kind !== "counter")
+        issues.push({ severity: "error", code: "pixel.not_a_counter", message: `A digits motion needs a counter part; "${m.part}" is a ${part.kind}.`, path: ["scenes", i, "motions", k, "part"], sceneId: s.id });
       if (m.type === "spin" && m.unit === "teeth" && part.kind !== "gear")
         issues.push({ severity: "error", code: "pixel.not_a_gear", message: `Spinning in teeth needs a gear; "${m.part}" is a ${part.kind}.`, path: ["scenes", i, "motions", k, "unit"], sceneId: s.id });
     });

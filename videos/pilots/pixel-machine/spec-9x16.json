@@ -1,0 +1,1089 @@
+{
+ "specVersion": 1,
+ "format": {
+  "id": "pixel-machine",
+  "version": 1
+ },
+ "meta": {
+  "title": "How does RSA encryption work?",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "timing": {
+   "wordsPerSecond": 2.2,
+   "minLineSeconds": 1.7,
+   "linePauseSeconds": 0.2,
+   "endHoldSeconds": 1
+  },
+  "object": "asset:ast_dg6i4qz7w0bu",
+  "handle": "@SHORTS.STUDIO",
+  "hud": {
+   "tag": "2048-BIT",
+   "plate": "N DIGITS",
+   "counter": 617,
+   "gauge": 12,
+   "icon": "key",
+   "flash": "\u00d72 ZOOM!"
+  }
+ },
+ "scenes": [
+  {
+   "id": "hook",
+   "holdSeconds": 0,
+   "type": "hook",
+   "lines": [
+    {
+     "id": "hook-1",
+     "text": "2048-BIT KEY: *617* DIGITS"
+    }
+   ],
+   "title": "HOW DOES\n*RSA* WORK?",
+   "opening": {
+    "yaw": -22,
+    "pitch": 12,
+    "zoom": 0.86,
+    "shift": [
+     -0.12,
+     0
+    ]
+   },
+   "camera": {
+    "move": "push",
+    "to": {
+     "zoom": 0.9460000000000001
+    }
+   },
+   "motions": [
+    {
+     "type": "screen",
+     "part": "lcd-screen",
+     "values": [
+      "75418",
+      "54189",
+      "41897",
+      "18972",
+      "89726",
+      "97263",
+      "72630",
+      "26304",
+      "63041",
+      "30415",
+      "04159",
+      "41592",
+      "15928",
+      "59288",
+      "92883",
+      "28837"
+     ],
+     "every": 0.12
+    },
+    {
+     "type": "glint",
+     "part": "shackle",
+     "at": "start+0.9"
+    }
+   ]
+  },
+  {
+   "id": "dive",
+   "holdSeconds": 0.07,
+   "type": "machine",
+   "lines": [
+    {
+     "id": "dive-1",
+     "text": "SHRINK TO *12* BITS"
+    }
+   ],
+   "title": "TOO BIG TO SEE",
+   "camera": {
+    "move": "dive",
+    "to": {
+     "target": "lcd-screen",
+     "zoom": 2.3,
+     "shift": [
+      0,
+      -0.05
+     ]
+    },
+    "seconds": 2
+   },
+   "xray": {
+    "to": true,
+    "at": "start+1.2"
+   },
+   "workshop": {
+    "to": false,
+    "at": "start+1.0",
+    "seconds": 0.6
+   },
+   "hud": {
+    "steps": [
+     {
+      "tag": "1024-BIT",
+      "counter": 309,
+      "gauge": 11
+     },
+     {
+      "tag": "512-BIT",
+      "counter": 155,
+      "gauge": 10
+     },
+     {
+      "tag": "256-BIT",
+      "counter": 78,
+      "gauge": 9
+     },
+     {
+      "tag": "128-BIT",
+      "counter": 39,
+      "gauge": 8
+     },
+     {
+      "tag": "64-BIT",
+      "counter": 20,
+      "gauge": 7
+     },
+     {
+      "tag": "32-BIT",
+      "counter": 10,
+      "gauge": 6
+     },
+     {
+      "tag": "16-BIT",
+      "counter": 5,
+      "gauge": 5
+     },
+     {
+      "tag": "TOY 12-BIT",
+      "counter": 4,
+      "gauge": 4
+     }
+    ],
+    "every": 0.27
+   }
+  },
+  {
+   "id": "primes",
+   "holdSeconds": 0.7,
+   "type": "chapter",
+   "lines": [
+    {
+     "id": "primes-1",
+     "text": "61 \u00d7 53 = *3233*"
+    },
+    {
+     "id": "primes-2",
+     "text": "SHARE 3233, HIDE 61 & 53"
+    }
+   ],
+   "number": 1,
+   "question": "WHY *PRIMES*?",
+   "ribbonAt": [
+    "start+3.4",
+    "start+5.0"
+   ],
+   "camera": {
+    "move": "orbit",
+    "from": {
+     "target": "object",
+     "yaw": -16,
+     "pitch": 10,
+     "zoom": 1.1,
+     "shift": [
+      0,
+      -0.05
+     ]
+    },
+    "to": {
+     "pitch": 6
+    },
+    "degrees": 24
+   },
+   "explode": {
+    "to": 1,
+    "at": "start+0.3",
+    "parts": [
+     "gears"
+    ]
+   },
+   "xray": {
+    "to": false,
+    "at": "end-0.6"
+   },
+   "labels": [
+    {
+     "text": "P = 61",
+     "part": "gear-p",
+     "side": "left",
+     "at": "start+0.9"
+    },
+    {
+     "text": "Q = 53",
+     "part": "gear-q",
+     "side": "right",
+     "at": "start+1.2",
+     "dy": 60
+    },
+    {
+     "text": "MEET AGAIN AFTER 3233",
+     "part": "gear-mesh",
+     "side": "left",
+     "at": "start+3.3",
+     "dy": 200
+    }
+   ],
+   "motions": [
+    {
+     "type": "spin",
+     "part": "gear-p",
+     "at": "start+1.2",
+     "travel": 3233,
+     "unit": "teeth",
+     "until": "start+3.2"
+    },
+    {
+     "type": "spin",
+     "part": "gear-q",
+     "at": "start+1.2",
+     "travel": -3233,
+     "unit": "teeth",
+     "until": "start+3.2"
+    },
+    {
+     "type": "count",
+     "part": "lcd-screen",
+     "at": "start+1.2",
+     "from": 0,
+     "to": 3233,
+     "seconds": 2
+    },
+    {
+     "type": "glint",
+     "part": "gear-mesh",
+     "at": "start+3.2"
+    }
+   ]
+  },
+  {
+   "id": "lock",
+   "holdSeconds": 0.57,
+   "type": "chapter",
+   "lines": [
+    {
+     "id": "lock-1",
+     "text": "65^17 MOD 3233 = *2790*"
+    },
+    {
+     "id": "lock-2",
+     "text": "ANYONE CAN SNAP IT SHUT"
+    }
+   ],
+   "number": 2,
+   "question": "WHO CAN *LOCK* IT?",
+   "ribbonAt": [
+    "start+3.4",
+    "start+4.7"
+   ],
+   "camera": {
+    "move": "pull",
+    "from": {
+     "target": "object",
+     "yaw": -28,
+     "pitch": 14,
+     "zoom": 1.15,
+     "shift": [
+      0,
+      -0.04
+     ]
+    },
+    "to": {
+     "yaw": -14,
+     "zoom": 0.9,
+     "shift": [
+      0,
+      0
+     ]
+    }
+   },
+   "explode": 0,
+   "labels": [
+    {
+     "text": "M = 65 = 'A'",
+     "part": "envelope",
+     "side": "left",
+     "at": "start+0.8"
+    },
+    {
+     "text": "E = 17",
+     "part": "shackle",
+     "side": "right",
+     "at": "start+1.2"
+    },
+    {
+     "text": "WRAPS AT 3233",
+     "part": "dial",
+     "side": "left",
+     "at": "start+2.0",
+     "dy": 120
+    }
+   ],
+   "motions": [
+    {
+     "type": "move",
+     "part": "shackle-pivot",
+     "at": "start+0.4",
+     "offset": [
+      0,
+      0.55,
+      0
+     ],
+     "rotate": [
+      0,
+      72,
+      0
+     ],
+     "seconds": 0.4,
+     "easing": "back",
+     "back": "start+4.1",
+     "sound": "unclunk"
+    },
+    {
+     "type": "move",
+     "part": "envelope",
+     "at": "start+1.7",
+     "offset": [
+      0,
+      -1.4,
+      0
+     ],
+     "seconds": 0.3,
+     "easing": "in",
+     "sound": "drop"
+    },
+    {
+     "type": "screen",
+     "part": "lcd-screen",
+     "at": "start+2.0",
+     "values": [
+      "65",
+      "992",
+      "3053",
+      "1232",
+      "2488",
+      "70",
+      "1317",
+      "1547",
+      "332",
+      "2182",
+      "2811",
+      "1667",
+      "1666",
+      "1601",
+      "609",
+      "789",
+      "2790"
+     ],
+     "every": 0.08
+    },
+    {
+     "type": "spin",
+     "part": "dial",
+     "at": "start+2.0",
+     "rate": -1.4,
+     "until": "start+3.36"
+    },
+    {
+     "type": "glint",
+     "part": "lcd-screen",
+     "at": "start+3.36"
+    },
+    {
+     "type": "glint",
+     "part": "shackle",
+     "at": "start+4.25",
+     "sound": "clunk"
+    }
+   ],
+   "show": [
+    "envelope"
+   ]
+  },
+  {
+   "id": "open",
+   "holdSeconds": 0,
+   "type": "chapter",
+   "lines": [
+    {
+     "id": "open-1",
+     "text": "2790^2753 MOD 3233 = *65*"
+    },
+    {
+     "id": "open-2",
+     "text": "D IS BUILT FROM 61 & 53"
+    }
+   ],
+   "number": 3,
+   "question": "WHO CAN *OPEN* IT?",
+   "ribbonAt": [
+    "start+3.1",
+    "start+4.6"
+   ],
+   "camera": {
+    "move": "orbit",
+    "from": {
+     "target": "keyhole",
+     "yaw": 6,
+     "pitch": 10,
+     "zoom": 1.1,
+     "shift": [
+      -0.05,
+      -0.2
+     ]
+    },
+    "degrees": 20
+   },
+   "labels": [
+    {
+     "text": "D = 2753",
+     "part": "key-d",
+     "side": "right",
+     "at": "start+0.9",
+     "dy": 90
+    },
+    {
+     "text": "M = 65",
+     "part": "envelope",
+     "side": "left",
+     "at": "start+3.7"
+    }
+   ],
+   "motions": [
+    {
+     "type": "screen",
+     "part": "lcd-screen",
+     "at": "start",
+     "values": [
+      "2790"
+     ]
+    },
+    {
+     "type": "move",
+     "part": "envelope",
+     "at": "start",
+     "offset": [
+      0,
+      -1.4,
+      0
+     ],
+     "seconds": 0.05
+    },
+    {
+     "type": "move",
+     "part": "key-d",
+     "at": "start+0.3",
+     "offset": [
+      0,
+      0,
+      -3.2
+     ],
+     "seconds": 0.6,
+     "easing": "out",
+     "sound": "keyin"
+    },
+    {
+     "type": "move",
+     "part": "key-d",
+     "at": "start+1.2",
+     "rotate": [
+      0,
+      0,
+      -90
+     ],
+     "seconds": 0.2,
+     "easing": "out",
+     "sound": "ratchet"
+    },
+    {
+     "type": "screen",
+     "part": "lcd-screen",
+     "at": "start+1.4",
+     "values": [
+      "2790",
+      "2269",
+      "1425",
+      "2393",
+      "806",
+      "3036",
+      "3213",
+      "400",
+      "615",
+      "3197",
+      "1296",
+      "1689",
+      "1215",
+      "1977",
+      "3065",
+      "65"
+     ],
+     "every": 0.1
+    },
+    {
+     "type": "glint",
+     "part": "lcd-screen",
+     "at": "start+3.0"
+    },
+    {
+     "type": "move",
+     "part": "shackle-pivot",
+     "at": "start+3.2",
+     "offset": [
+      0,
+      0.55,
+      0
+     ],
+     "rotate": [
+      0,
+      72,
+      0
+     ],
+     "seconds": 0.35,
+     "easing": "back",
+     "sound": "unclunk"
+    },
+    {
+     "type": "move",
+     "part": "envelope",
+     "at": "start+3.4",
+     "offset": [
+      0,
+      1.1,
+      0
+     ],
+     "seconds": 0.4,
+     "easing": "out",
+     "sound": "slide"
+    }
+   ],
+   "show": [
+    "key-d",
+    "envelope"
+   ]
+  },
+  {
+   "id": "wrong",
+   "holdSeconds": 0.27,
+   "type": "machine",
+   "lines": [
+    {
+     "id": "wrong-1",
+     "text": "1452, NOT 65: STAYS *LOCKED*"
+    }
+   ],
+   "title": "WRONG KEY?",
+   "ribbonAt": "start+1.9",
+   "camera": {
+    "move": "push",
+    "from": {
+     "target": "object",
+     "yaw": -4,
+     "pitch": 8,
+     "zoom": 0.9450000000000001,
+     "shift": [
+      0,
+      -0.03
+     ]
+    },
+    "to": {
+     "zoom": 1.08
+    }
+   },
+   "labels": [
+    {
+     "text": "E = 17",
+     "part": "key-e",
+     "side": "right",
+     "at": "start+0.6",
+     "dy": 90
+    }
+   ],
+   "motions": [
+    {
+     "type": "screen",
+     "part": "lcd-screen",
+     "at": "start",
+     "values": [
+      "2790"
+     ]
+    },
+    {
+     "type": "move",
+     "part": "key-e",
+     "at": "start+0.2",
+     "offset": [
+      0,
+      0,
+      -3.2
+     ],
+     "seconds": 0.5,
+     "easing": "out",
+     "sound": "keyin"
+    },
+    {
+     "type": "move",
+     "part": "key-e",
+     "at": "start+0.7",
+     "rotate": [
+      0,
+      0,
+      -90
+     ],
+     "seconds": 0.2,
+     "easing": "out",
+     "sound": "ratchet"
+    },
+    {
+     "type": "screen",
+     "part": "lcd-screen",
+     "at": "start+0.85",
+     "values": [
+      "2790",
+      "2269",
+      "296",
+      "1425",
+      "2393",
+      "325",
+      "1510",
+      "301",
+      "2443",
+      "806",
+      "1805",
+      "2169",
+      "2567",
+      "835",
+      "1890",
+      "77",
+      "1452"
+     ],
+     "every": 0.06,
+     "blink": true
+    },
+    {
+     "type": "shake",
+     "part": "shackle-pivot",
+     "at": "start+1.9",
+     "seconds": 0.6,
+     "amount": 0.08
+    },
+    {
+     "type": "shake",
+     "part": "key-e",
+     "at": "start+1.9",
+     "seconds": 0.6,
+     "amount": 0.04
+    }
+   ],
+   "show": [
+    "key-e"
+   ]
+  },
+  {
+   "id": "safe",
+   "holdSeconds": 3.93,
+   "type": "chapter",
+   "lines": [
+    {
+     "id": "safe-1",
+     "text": "EASY ONE WAY, *HOPELESS* BACK"
+    }
+   ],
+   "number": 4,
+   "question": "WHY IS IT *SAFE*?",
+   "flash": "\u00d72 ZOOM!",
+   "ribbonAt": "start+2.0",
+   "camera": [
+    {
+     "move": "hold",
+     "from": {
+      "target": [
+       0.1,
+       -1.17,
+       1.25
+      ],
+      "yaw": -8,
+      "pitch": 6,
+      "zoom": 1.15,
+      "shift": [
+       0,
+       0
+      ]
+     },
+     "seconds": 1.6
+    },
+    {
+     "move": "truck",
+     "to": {
+      "target": [
+       -0.9,
+       -1.27,
+       1.25
+      ],
+      "yaw": -14,
+      "zoom": 1.0924999999999998
+     },
+     "at": "start+1.6",
+     "seconds": 5
+    }
+   ],
+   "explode": {
+    "to": 1,
+    "at": "start+0.1",
+    "seconds": 0.5,
+    "parts": [
+     "gears"
+    ]
+   },
+   "plaques": [
+    {
+     "part": "gear-mesh",
+     "head": "MULTIPLY",
+     "steps": [
+      {
+       "value": "1 STEP",
+       "sub": "61 \u00d7 53 = 3233"
+      }
+     ],
+     "at": "start+1.0",
+     "dy": 170
+    },
+    {
+     "part": "factor-counter",
+     "head": "FACTOR",
+     "steps": [
+      {
+       "value": "2^6 TRIES",
+       "sub": "BRUTE FORCE"
+      },
+      {
+       "value": "2^8 TRIES",
+       "sub": "BRUTE FORCE"
+      },
+      {
+       "value": "2^16 TRIES",
+       "sub": "BRUTE FORCE"
+      },
+      {
+       "value": "2^32 TRIES",
+       "sub": "BRUTE FORCE"
+      },
+      {
+       "value": "2^64 TRIES",
+       "sub": "BRUTE FORCE"
+      },
+      {
+       "value": "2^128 TRIES",
+       "sub": "BRUTE FORCE"
+      },
+      {
+       "value": "2^256 TRIES",
+       "sub": "BRUTE FORCE"
+      },
+      {
+       "value": "2^512 TRIES",
+       "sub": "BRUTE FORCE"
+      },
+      {
+       "value": "2^1024 TRIES",
+       "sub": "\u224810^308, BRUTE FORCE"
+      }
+     ],
+     "at": "start+0.8",
+     "every": 0.55,
+     "dy": 20
+    }
+   ],
+   "motions": [
+    {
+     "type": "fade",
+     "part": "lock",
+     "at": "start+0.1",
+     "to": 0,
+     "seconds": 0.7
+    },
+    {
+     "type": "move",
+     "part": "gears",
+     "at": "start+0.1",
+     "scale": 0.7,
+     "seconds": 0.5
+    },
+    {
+     "type": "move",
+     "part": "factor-counter",
+     "at": "start+0.2",
+     "offset": [
+      0,
+      5.7,
+      0
+     ],
+     "seconds": 0.6,
+     "easing": "back",
+     "sound": "slide"
+    },
+    {
+     "type": "digits",
+     "part": "factor-counter",
+     "at": "start+0.8",
+     "values": [
+      2,
+      3,
+      5,
+      10,
+      20,
+      39,
+      78,
+      155,
+      309
+     ],
+     "every": 0.55
+    },
+    {
+     "type": "spin",
+     "part": "gear-p",
+     "at": "start+1.0",
+     "rate": 6,
+     "unit": "teeth",
+     "until": "start+1.6"
+    },
+    {
+     "type": "spin",
+     "part": "gear-q",
+     "at": "start+1.0",
+     "rate": -6,
+     "unit": "teeth",
+     "until": "start+1.6"
+    }
+   ],
+   "show": [
+    "gears",
+    "factor-counter"
+   ],
+   "hud": {
+    "steps": [
+     {
+      "tag": "16-BIT",
+      "counter": 5,
+      "gauge": 5
+     },
+     {
+      "tag": "32-BIT",
+      "counter": 10,
+      "gauge": 6,
+      "flash": "\u00d72 BITS!"
+     },
+     {
+      "tag": "64-BIT",
+      "counter": 20,
+      "gauge": 7,
+      "flash": "\u00d72 BITS!"
+     },
+     {
+      "tag": "128-BIT",
+      "counter": 39,
+      "gauge": 8,
+      "flash": "\u00d72 BITS!"
+     },
+     {
+      "tag": "256-BIT",
+      "counter": 78,
+      "gauge": 9,
+      "flash": "\u00d72 BITS!"
+     },
+     {
+      "tag": "512-BIT",
+      "counter": 155,
+      "gauge": 10,
+      "flash": "\u00d72 BITS!"
+     },
+     {
+      "tag": "1024-BIT",
+      "counter": 309,
+      "gauge": 11,
+      "flash": "\u00d72 BITS!"
+     },
+     {
+      "tag": "2048-BIT",
+      "counter": 617,
+      "gauge": 12,
+      "flash": "\u00d72 BITS!"
+     }
+    ],
+    "at": "start+1.35",
+    "every": 0.55
+   }
+  },
+  {
+   "id": "together",
+   "holdSeconds": 0.07,
+   "type": "machine",
+   "lines": [
+    {
+     "id": "together-1",
+     "text": "ONE LOCK, *TWO* KEYS"
+    }
+   ],
+   "title": "ALL TOGETHER",
+   "camera": {
+    "move": "pull",
+    "from": {
+     "target": "object",
+     "yaw": -12,
+     "pitch": 10,
+     "zoom": 0.9900000000000001,
+     "shift": [
+      0,
+      0
+     ]
+    },
+    "to": {
+     "yaw": -20,
+     "zoom": 0.855
+    }
+   },
+   "explode": {
+    "to": 0,
+    "at": "start+0.1",
+    "seconds": 0.5
+   },
+   "workshop": {
+    "to": true,
+    "at": "start+0.3",
+    "seconds": 1
+   },
+   "motions": [
+    {
+     "type": "fade",
+     "part": "lock",
+     "at": "start",
+     "from": 0,
+     "to": 1,
+     "seconds": 0.5
+    },
+    {
+     "type": "screen",
+     "part": "lcd-screen",
+     "at": "start+0.4",
+     "values": [
+      "75418",
+      "54189",
+      "41897",
+      "18972",
+      "89726",
+      "97263",
+      "72630",
+      "26304",
+      "63041",
+      "30415",
+      "04159",
+      "41592",
+      "15928",
+      "59288",
+      "92883",
+      "28837"
+     ],
+     "every": 0.12
+    },
+    {
+     "type": "move",
+     "part": "factor-counter",
+     "at": "start",
+     "offset": [
+      0,
+      5.7,
+      0
+     ],
+     "seconds": 0.05,
+     "back": "start+0.1"
+    },
+    {
+     "type": "move",
+     "part": "gears",
+     "at": "start",
+     "scale": 0.7,
+     "seconds": 0.05,
+     "back": "start+0.1"
+    }
+   ],
+   "show": [
+    "gears",
+    "factor-counter"
+   ]
+  },
+  {
+   "id": "record",
+   "holdSeconds": 0.3,
+   "type": "stat",
+   "lines": [
+    {
+     "id": "record-1",
+     "text": "RSA-2048: STILL UNFACTORED"
+    }
+   ],
+   "title": "RECORD: *829 BITS*",
+   "stamp": [
+    "REAL",
+    "KEY"
+   ],
+   "stampAt": "start+0.3",
+   "camera": {
+    "move": "truck",
+    "to": {
+     "target": "sign",
+     "yaw": -8,
+     "pitch": 6,
+     "zoom": 1.4
+    },
+    "at": "start+0.8",
+    "seconds": 2.4
+   },
+   "motions": [
+    {
+     "type": "screen",
+     "part": "lcd-screen",
+     "values": [
+      "75418",
+      "54189",
+      "41897",
+      "18972",
+      "89726",
+      "97263",
+      "72630",
+      "26304",
+      "63041",
+      "30415",
+      "04159",
+      "41592",
+      "15928",
+      "59288",
+      "92883",
+      "28837"
+     ],
+     "every": 0.12
+    }
+   ]
+  },
+  {
+   "id": "follow",
+   "holdSeconds": 0,
+   "type": "follow",
+   "lines": [
+    {
+     "id": "follow-1",
+     "text": "HOW WOULD YOU CRACK IT?"
+    }
+   ],
+   "camera": {
+    "move": "hold"
+   }
+  }
+ ]
+}

@@ -2,13 +2,14 @@
 // step note.
 
 import { z } from "zod";
-import { STEP_LABELS, type Step } from "@studio/contracts";
+import { STEP_LABELS, STOPS, type Step } from "@studio/contracts";
 import { imageRefs } from "@studio/formats";
 import { estimateDurationSeconds, type VideoSpec } from "@studio/video-spec";
 import type { Ctx } from "../../context";
 import { StepNoteInputSchema } from "../../core/notes";
 import { checkScript, checkStepExit, saveResearch, saveScript } from "../../core/pipeline";
 import { SoundRecommendationSchema } from "../../core/sound";
+import { isScriptAsset, stepIndex } from "../../core/state";
 import { countIssues, issuesMarkdown, parseScriptArg, seconds } from "../refs";
 import { failWithIssues, issuesJson, ok } from "../results";
 import { WRITE_IDEMPOTENT, READ_ONLY, defineTool, videoArg, workspaceArg } from "./common";
@@ -70,7 +71,7 @@ async function imageReport(ctx: Ctx, videoId: string, spec: VideoSpec | undefine
   if (!spec) return { used: [] as string[], notUploaded: [] as string[] };
   const used = imageRefs(spec);
   const assets = await ctx.repo.assets.list(videoId);
-  const have = new Set(assets.filter((a) => a.kind === "image" && a.status === "ready").map((a) => a.id));
+  const have = new Set(assets.filter((a) => isScriptAsset(a.kind) && a.status === "ready").map((a) => a.id));
   return { used, notUploaded: used.filter((id) => !have.has(id)) };
 }
 
@@ -96,7 +97,7 @@ export const validateScriptTool = defineTool({
     const c = countIssues(result.issues);
     const imgs = await imageReport(ctx, video.id, result.spec);
     const imgLine = imgs.notUploaded.length
-      ? `\nAssets referenced but not uploaded yet (add them with add_image before the Assets step): ${imgs.notUploaded.map((i) => `asset:${i}`).join(", ")}.`
+      ? `\nAssets referenced but not uploaded yet (add images with add_image, style objects with upload_asset, before the Assets step): ${imgs.notUploaded.map((i) => `asset:${i}`).join(", ")}.`
       : "";
     const structured = { ok: result.ok, errors: c.errors, warnings: c.warnings, issues: issuesJson(result.issues), assetsNotUploaded: imgs.notUploaded.map((i) => `asset:${i}`) };
     if (!result.ok) return failWithIssues(`The script has ${c.errors} error(s) and ${c.warnings} warning(s). Fix them and validate again.`, result.issues, structured);
@@ -143,7 +144,13 @@ export const saveScriptTool = defineTool({
     if (r.issues.length) lines.push(issuesMarkdown(r.issues));
     if (args.sound) lines.push(`Sound recommendation saved${state.voice ? `; voice \`${state.voice.provider}/${state.voice.voiceId}\`` : "; no narration"}.`);
     for (const w of r.soundWarnings) lines.push(`Note: ${w}`);
-    if (imgs.notUploaded.length) lines.push(`Assets still to add (add_image with licence and author): ${imgs.notUploaded.map((i) => `asset:${i}`).join(", ")}.`);
+    // A stop the video already passed no longer holds once the script changes: say so, and what happens next.
+    const reopened = STOPS.filter((stop) => state.approvals[stop].outdated && stepIndex(step) > stepIndex(stop));
+    for (const stop of reopened)
+      lines.push(
+        `The ${STEP_LABELS[stop]} stop was approved for the previous script; this change means it needs approval again. The video stays in ${STEP_LABELS[step]}; to have the change approved, move it back to ${STEP_LABELS[stop]} (move_video) and request_approval there, or tell the owner what changed when you request approval at the next stop.`,
+      );
+    if (imgs.notUploaded.length) lines.push(`Assets still to add (images: add_image with licence and author; style objects: upload_asset): ${imgs.notUploaded.map((i) => `asset:${i}`).join(", ")}.`);
     lines.push(
       scriptCheck.ok
         ? step === "script"
@@ -160,6 +167,7 @@ export const saveScriptTool = defineTool({
       soundWarnings: r.soundWarnings,
       step,
       status: fresh.stepStatus,
+      approvalsReopened: reopened,
     });
   },
 });

@@ -1,0 +1,96 @@
+{
+ "brief": "# How does RSA encryption work? (Pixel Machine pilot)\n\nSame content as the hand-made video `videos/rsa-engineered` (42 s, 9:16). Every number on screen was recomputed in `videos/rsa-engineered/src/rsa.ts` (asserted at import) and cross-checked against Wikipedia.\n\n## The toy key (Wikipedia's worked example)\n- p = 61, q = 53, both prime; n = p x q = 3233, a 12-bit number.\n- Public exponent e = 17. Message m = 65 (the letter \"A\" in ASCII).\n- Lock (encrypt): c = 65^17 mod 3233 = **2790**.\n- Private exponent: the original video uses **d = 2753** (inverse of 17 mod phi(n) = 3120: 17 x 2753 = 46801 = 15 x 3120 + 1). Wikipedia's example uses d = 413 (inverse mod Carmichael lambda(n) = 780). Both are valid private exponents for this key: 2790^2753 mod 3233 = 65 and 2790^413 mod 3233 = 65. We keep 2753 like the original; the script never claims it is the only d.\n- Open (decrypt): 2790^2753 mod 3233 = **65**, computed by square-and-multiply (the LCD steps through every intermediate value).\n- Wrong key: using the public e as if it were private gives 2790^17 mod 3233 = **1452**, not 65, so the lock stays shut.\n- \"D is built from 61 & 53\": d is computed from p - 1 and q - 1, which only the key owner knows.\n\n## Why primes (the gears)\n- A 61-tooth gear meshed with a 53-tooth gear: marked teeth meet again after lcm(61, 53) = 3233 teeth, because 61 and 53 share no factor. Multiplying is one step; going back from 3233 to 61 and 53 means factoring.\n\n## Key sizes (the HUD)\n- Digits of the largest n of a size: floor(bits x log10 2) + 1: 2048 bits -> 617 digits, 1024 -> 309, 512 -> 155, 256 -> 78, 128 -> 39, 64 -> 20, 32 -> 10, 16 -> 5, 12 -> 4.\n- RSA-2048 has 617 decimal digits and is unfactored (the challenge ended with its prize unclaimed).\n- Record: RSA-250 (250 digits, 829 bits) was factored on 2020-02-28 by Boudot, Gaudry, Guillevic, Heninger, Thome and Zimmermann.\n\n## Why is it safe (the drum counter)\n- Brute force by trial division tries divisors up to sqrt(n), about 2^(bits/2) numbers: 2^8 for 16 bits ... 2^1024 for 2048 bits, which is about 1.8 x 10^308 (309 digits). The drum counter gains a wheel per digit of 2^(bits/2): 3, 5, 10, 20, 39, 78, 155, 309 wheels for 16 ... 2048 bits.\n- Honest framing: trial division is the naive attack; real attacks (the number field sieve) are much faster but still hopeless at 2048 bits. The video says \"brute force\", which is what the counter shows, and does not claim this is the best attack.\n",
+ "sources": [
+  {
+   "fact": "p = 61, q = 53, n = 3233, e = 17, m = 65, c = 65^17 mod 3233 = 2790",
+   "url": "https://en.wikipedia.org/wiki/RSA_cryptosystem",
+   "title": "RSA cryptosystem: Example",
+   "publisher": "Wikipedia"
+  },
+  {
+   "fact": "Decryption c^d mod n returns m: 2790^d mod 3233 = 65 (Wikipedia uses d = 413; d = 2753, the inverse mod phi(n) = 3120, gives the same result, verified in videos/rsa-engineered/src/rsa.ts)",
+   "url": "https://en.wikipedia.org/wiki/RSA_cryptosystem",
+   "title": "RSA cryptosystem: Example",
+   "publisher": "Wikipedia"
+  },
+  {
+   "fact": "d is computed from p - 1 and q - 1, which only the owner knows",
+   "url": "https://en.wikipedia.org/wiki/RSA_cryptosystem",
+   "title": "RSA cryptosystem: Key generation",
+   "publisher": "Wikipedia"
+  },
+  {
+   "fact": "2790^17 mod 3233 = 1452 (the public key does not open it; computed in videos/rsa-engineered/src/rsa.ts)",
+   "url": "https://en.wikipedia.org/wiki/RSA_cryptosystem",
+   "title": "RSA cryptosystem: Encryption and decryption",
+   "publisher": "Wikipedia"
+  },
+  {
+   "fact": "Marked teeth of 61- and 53-tooth gears meet again after lcm(61, 53) = 3233 teeth",
+   "url": "https://en.wikipedia.org/wiki/Least_common_multiple",
+   "title": "Least common multiple",
+   "publisher": "Wikipedia"
+  },
+  {
+   "fact": "RSA-2048 has 617 decimal digits and has not been factored",
+   "url": "https://en.wikipedia.org/wiki/RSA_Factoring_Challenge",
+   "title": "RSA Factoring Challenge",
+   "publisher": "Wikipedia"
+  },
+  {
+   "fact": "RSA-1024 has 309 digits; RSA-155 (512 bits) has 155 digits",
+   "url": "https://en.wikipedia.org/wiki/RSA_Factoring_Challenge",
+   "title": "RSA Factoring Challenge",
+   "publisher": "Wikipedia"
+  },
+  {
+   "fact": "Record: RSA-250 (829 bits) factored on 2020-02-28",
+   "url": "https://en.wikipedia.org/wiki/RSA_Factoring_Challenge",
+   "title": "RSA Factoring Challenge",
+   "publisher": "Wikipedia"
+  },
+  {
+   "fact": "Trial division tests divisors up to sqrt(n): about 2^(bits/2) tries; 2^1024 is about 1.8 x 10^308",
+   "url": "https://en.wikipedia.org/wiki/Trial_division",
+   "title": "Trial division",
+   "publisher": "Wikipedia"
+  }
+ ],
+ "ready": true,
+ "note": {
+  "summary": "Facts for the RSA pilot, the same content as videos/rsa-engineered: the toy key (61, 53, 3233, e = 17, d = 2753, m = 65, c = 2790, wrong key 1452), digits per key size for the HUD, the RSA-250 record and RSA-2048 unfactored, trial-division tries 2^(bits/2) for the drum counter.",
+  "sources": [
+   {
+    "title": "RSA cryptosystem (Wikipedia)",
+    "url": "https://en.wikipedia.org/wiki/RSA_cryptosystem",
+    "note": "Worked example: p, q, n, e, m, c; d from p - 1 and q - 1"
+   },
+   {
+    "title": "RSA Factoring Challenge (Wikipedia)",
+    "url": "https://en.wikipedia.org/wiki/RSA_Factoring_Challenge",
+    "note": "RSA-2048 617 digits unfactored; RSA-250 829 bits factored 2020-02-28; RSA-1024, RSA-155 sizes"
+   },
+   {
+    "title": "Trial division (Wikipedia)",
+    "url": "https://en.wikipedia.org/wiki/Trial_division",
+    "note": "Brute force tries divisors up to sqrt(n)"
+   },
+   {
+    "title": "videos/rsa-engineered/src/rsa.ts",
+    "note": "Every number recomputed with BigInt and asserted"
+   }
+  ],
+  "decisions": [
+   "Keep d = 2753 like the original (inverse mod phi(n)); Wikipedia's d = 413 (inverse mod lambda(n)) also works. The video never says it is the only d.",
+   "Keep the toy 12-bit key: every step fits on a 5-digit LCD.",
+   "Call the drum counter 'brute force' (trial division), not 'the best attack', to stay honest."
+  ],
+  "leftOut": [
+   "Padding (OAEP), signatures and the number field sieve: beyond a 42 s loop.",
+   "Quantum computing (Shor's algorithm): a different video."
+  ],
+  "nextStep": "Script: hook (617 digits), dive to the toy 12-bit key, chapters WHY PRIMES? / WHO CAN LOCK IT? / WHO CAN OPEN IT?, WRONG KEY?, WHY IS IT SAFE? with the drum counter, ALL TOGETHER, RECORD: 829 BITS, follow. Upload the padlock (with its drum counter) as a parts-kit asset first.",
+  "client": "Claude Code (pilot agent, MCP over HTTP)",
+  "model": "claude-opus-5-5"
+ }
+}

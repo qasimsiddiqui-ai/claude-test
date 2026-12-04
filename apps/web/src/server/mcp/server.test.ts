@@ -70,6 +70,7 @@ describe("MCP server wiring", () => {
         "save_research",
         "save_script",
         "save_step_note",
+        "update_final",
         "update_idea",
         "upload_asset",
         "validate_script",

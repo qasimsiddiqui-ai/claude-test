@@ -6,7 +6,7 @@
 
 import { random } from "remotion";
 import { pixelMachineStyle as pm } from "@studio/formats";
-import type { Projected } from "./engine";
+import type { Projected, ScreenBounds } from "./engine";
 import { draw3, draw5, drawSlab, drawSlabRuns, makeCanvas, panel, rect, type Ctx } from "./pixels";
 
 const PAL = pm.PALETTE;
@@ -197,12 +197,15 @@ const drawScaled = (ctx: Ctx, img: Img, cx: number, top: number, scale: number) 
 
 const step12 = (frames: number, fps: number) => Math.floor((frames / fps) * 12);
 
+/** Horizontal centre of a card or ribbon `w` px wide: the frame's centre, or left-aligned where the size says. */
+const alignX = (L: pm.Layout, w: number) => (L.card.left !== undefined ? L.card.left + w / 2 : L.width / 2);
+
 function drawCard(ctx: Ctx, L: pm.Layout, fps: number, frame: number, card: pm.Card | null, ribbons: pm.Ribbon[]) {
   const S = L.ui;
-  const cx = L.width / 2;
   let ribbonTop = L.card.top;
   if (card && frame >= card.at && frame < card.until) {
     const img = cardImage(card.title, L);
+    const cx = alignX(L, img.w);
     const k = step12(frame - card.at, fps);
     drawScaled(ctx, img, cx, L.card.top, POP[Math.min(k, POP.length - 1)]!);
     const left = cx - img.w / 2;
@@ -215,13 +218,13 @@ function drawCard(ctx: Ctx, L: pm.Layout, fps: number, frame: number, card: pm.C
     const img = ribbonImage(rib.text, rib.red, L);
     const rk = step12(frame - rib.at, fps);
     const drop = [-6, -2, 0][Math.min(rk, 2)]! * S;
-    drawScaled(ctx, img, cx, ribbonTop + drop, rk === 0 ? 0.9 : 1);
+    drawScaled(ctx, img, alignX(L, img.w), ribbonTop + drop, rk === 0 ? 0.9 : 1);
   }
 }
 
 // ------------------------------------------------------------------ labels
 
-function drawLabels(ctx: Ctx, L: pm.Layout, fps: number, frame: number, labels: pm.LabelCue[], P: Projected) {
+function drawLabels(ctx: Ctx, L: pm.Layout, fps: number, frame: number, labels: pm.LabelCue[], P: Projected, B: ScreenBounds | null) {
   const S = L.labelPx;
   for (const l of labels) {
     if (frame < l.at || frame >= l.until) continue;
@@ -233,8 +236,11 @@ function drawLabels(ctx: Ctx, L: pm.Layout, fps: number, frame: number, labels: 
     const box = pm.labelBox(text, L);
     const w = box.width;
     const h = box.height;
-    const side = l.side ?? (a.x < L.width / 2 ? "left" : "right");
-    const x = side === "left" ? L.labels.margin : L.width - L.labels.margin - w;
+    const mid = B ? (B.x0 + B.x1) / 2 : L.width / 2;
+    const side = l.side ?? (a.x < mid ? "left" : "right");
+    // Beside the object, not at the far frame edge: `gap` px out from its screen box, kept inside the frame.
+    const near = B ? (side === "left" ? B.x0 - L.labels.gap - w : B.x1 + L.labels.gap) : side === "left" ? L.labels.margin : L.width - L.labels.margin - w;
+    const x = Math.round(Math.max(L.labels.margin, Math.min(L.width - L.labels.margin - w, near)) / S) * S;
     const y = Math.max(L.labels.minY, Math.min(L.labels.maxY, Math.round(a.y + l.dy)));
     const ax = Math.round(a.x / S) * S;
     const ay = Math.round(a.y / S) * S;
@@ -260,6 +266,57 @@ function drawLabels(ctx: Ctx, L: pm.Layout, fps: number, frame: number, labels: 
     rect(ctx, tickX, yy + S, 2 * S, hh - 2 * S, PAL.tick);
     if (k >= 1) draw5(ctx, text.slice(0, chars), xx + (side === "left" ? 5 : 3) * S, yy + 3 * S, S, PAL.cardInk);
     if (k < 5 && k >= 1) star(ctx, ax, ay, 3, [2, 3, 2, 1][Math.min(k - 1, 3)]!);
+  }
+}
+
+// ------------------------------------------------------------------ plaques
+
+/** Plaques keep score under a part: a gold head, a mint LCD value, a dark sub line (from the RSA video's chapter 4). */
+function drawPlaques(ctx: Ctx, L: pm.Layout, fps: number, frame: number, plaques: pm.PlaqueCue[], P: Projected) {
+  const S = L.ui;
+  for (const pq of plaques) {
+    if (frame < pq.at || frame >= pq.until) continue;
+    const a = P[pq.part];
+    if (!a || !a.visible) continue;
+    const st = [...pq.steps].reverse().find((x) => frame >= x.frame) ?? pq.steps[0]!;
+    const box = pm.plaqueBox(pq.head, pq.steps, L);
+    const w = box.width;
+    const x = Math.round(Math.max(20, Math.min(L.width - 20 - w, a.x - w / 2)) / S) * S;
+    const y = Math.round(Math.max(20, Math.min(L.height - 20 - box.height, a.y + pq.dy)) / S) * S;
+    const k = step12(frame - pq.at, fps);
+    const sc = POP[Math.min(k, 2)]!;
+    const head = pq.head.toUpperCase();
+    const value = st.value.toUpperCase();
+    const sub = st.sub.toUpperCase();
+    const fresh = frame - st.frame < Math.round(0.15 * fps) && st !== pq.steps[0];
+    ctx.save();
+    ctx.translate(x + w / 2, y);
+    ctx.scale(sc, sc);
+    ctx.translate(-w / 2, 0);
+    panel(ctx, 0, 0, w, 12 * S, S, PAL.gold[2], PAL.gold[3], PAL.gold[1]);
+    draw5(ctx, head, Math.round((w - pm.measure5(head) * S) / 2 / S) * S, 3 * S, S, PAL.maroon);
+    rect(ctx, S, 11 * S, w - 2 * S, 13 * S, PAL.cardInk);
+    rect(ctx, 2 * S, 12 * S, w - 4 * S, 11 * S, fresh ? PAL.white : PAL.mint);
+    draw5(ctx, value, Math.round((w - pm.measure5(value) * S) / 2 / S) * S, 15 * S, S, PAL.teal);
+    if (sub) {
+      rect(ctx, S, 24 * S, w - 2 * S, 8 * S, PAL.cardInk);
+      draw5(ctx, sub, Math.round((w - pm.measure5(sub) * 3) / 2), 25 * S + 2, 3, PAL.cream[3]);
+    }
+    ctx.restore();
+  }
+}
+
+/** Glint motions: a pixel star on the part's anchor for GLINT_SECONDS, once or every few seconds. */
+function glints(ctx: Ctx, fps: number, frame: number, motions: pm.MotionCue[], P: Projected) {
+  for (const m of motions) {
+    if (m.type !== "glint" || frame < m.start || frame >= m.end) continue;
+    const a = P[m.part];
+    if (!a || !a.visible) continue;
+    const period = m.every ? Math.max(1, Math.round(m.every * fps)) : Infinity;
+    const u = Number.isFinite(period) ? (frame - m.start) % period : frame - m.start;
+    if (u > pm.GLINT_SECONDS * fps) continue;
+    const k = step12(u, fps);
+    star(ctx, a.x, a.y, 4, [2, 4, 3, 2, 1, 1][Math.min(k, 5)]!);
   }
 }
 
@@ -322,8 +379,9 @@ function stamp(ctx: Ctx, L: pm.Layout, fps: number, frame: number, st: { at: num
   }
   const a = P.object;
   const cy = a && a.visible ? Math.max(L.safe.top + img.h / 2, Math.min(L.safe.bottom - img.h / 2, a.y)) : L.stampY;
+  const cx = a && a.visible ? Math.max(img.w / 2 + 20, Math.min(L.width - img.w / 2 - 20, a.x)) : L.width / 2;
   ctx.save();
-  ctx.translate(L.width / 2, cy);
+  ctx.translate(cx, cy);
   ctx.transform(1, -0.08, -0.22, 1, 0, 0);
   ctx.scale(scale, scale);
   ctx.drawImage(img.canvas, -img.w / 2, -img.h / 2);
@@ -350,12 +408,14 @@ function sparks(ctx: Ctx, fps: number, frame: number, P: Projected, work: number
 }
 
 /** Every UI element for one frame of a video. */
-export function drawUI(ctx: Ctx, L: pm.Layout, s: pm.VideoSchedule, frame: number, P: Projected, workshop: number, handle: string) {
+export function drawUI(ctx: Ctx, L: pm.Layout, s: pm.VideoSchedule, frame: number, P: Projected, workshop: number, handle: string, B: ScreenBounds | null = null) {
   ctx.clearRect(0, 0, L.width, L.height);
   ctx.imageSmoothingEnabled = false;
   const sc = pm.sceneAt(s, frame);
   sparks(ctx, s.fps, frame, P, workshop);
-  drawLabels(ctx, L, s.fps, frame, sc.labels, P);
+  glints(ctx, s.fps, frame, sc.motions, P);
+  drawPlaques(ctx, L, s.fps, frame, sc.plaques, P);
+  drawLabels(ctx, L, s.fps, frame, sc.labels, P, B);
   x2Sprite(ctx, L, s.fps, frame, s.x2);
   stamp(ctx, L, s.fps, frame, sc.stamp, P);
   ringWipe(ctx, L, s.fps, frame, s.scenes.map((x) => x.wipe).filter((w): w is number => w !== null));
@@ -368,8 +428,13 @@ export function drawUI(ctx: Ctx, L: pm.Layout, s: pm.VideoSchedule, frame: numbe
 export function drawPreviewUI(ctx: Ctx, L: pm.Layout, title: string, view: string) {
   ctx.clearRect(0, 0, L.width, L.height);
   ctx.imageSmoothingEnabled = false;
-  const S = L.ui;
-  const t = `${title} · ${view}`.toUpperCase().replace("·", "-");
+  // Long asset names shrink, then shorten, so the strip always fits the frame.
+  const room = L.width - 40;
+  const full = `${title} - ${view}`.toUpperCase();
+  const S = (pm.measure5(full) + 10) * L.ui <= room ? L.ui : Math.max(2, L.ui - 1);
+  let name = title.toUpperCase();
+  while (name.length > 4 && (pm.measure5(`${name}... - ${view}`) + 10) * S > room) name = name.slice(0, -1).trimEnd();
+  const t = name === title.toUpperCase() ? full : `${name}... - ${view.toUpperCase()}`;
   const w = (pm.measure5(t) + 10) * S;
   panel(ctx, Math.round((L.width - w) / 2), L.hud.y, w, 13 * S, S, PAL.gold[2], PAL.gold[3], PAL.gold[1]);
   draw5(ctx, t, Math.round((L.width - w) / 2) + 5 * S, L.hud.y + 3 * S, S, PAL.maroon);

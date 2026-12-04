@@ -207,6 +207,8 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
       state.images.map(async (a) => ({ ...assetSummary(a), url: await url(a.id), used: state.usedImageIds.includes(a.id) })),
     ),
     missingImages: state.missingImages,
+    /** Description assets (parts-kit objects) on the video, with whether the script uses them. */
+    objects: state.descriptionAssets.map((a) => ({ ...assetSummary(a), used: state.usedImageIds.includes(a.id) })),
     stills: await Promise.all(state.latestStills.map(async (s) => ({ id: s.id, frame: s.frame, url: await url(s.id) }))),
     stillsFresh: state.stillsFresh,
     draft: state.latestDraft ? { ...assetSummary(state.latestDraft), url: await url(state.latestDraft.id), fresh: state.draftFresh } : null,

@@ -10,6 +10,7 @@ import {
   cardBox,
   checkObjectRefs,
   DEFAULT_POSE,
+  digitsAt,
   explodeStateAt,
   hudAt,
   LAYOUTS,
@@ -17,9 +18,12 @@ import {
   PADLOCK,
   PARTS_LIMITS,
   pixelMachineExample,
+  plaqueBox,
   poseAt,
   restPose,
   ribbonBox,
+  sceneTimings,
+  spinTurns,
   slabWidth,
   summarizeParts,
   validatePartsObject,
@@ -249,9 +253,9 @@ describe("schedule", () => {
   it("explode carries per part: only the gears slide out in chapter 1, all return in chapter 2", () => {
     const ch1 = s.scenes.find((x) => x.id === "primes")!;
     const ch2 = s.scenes.find((x) => x.id === "lock")!;
-    expect(explodeStateAt(s, ch1.end - 1, "gear-p")).toMatchObject({ from: 0, to: 1 });
+    expect(explodeStateAt(s, ch1.end - 1, "gears")).toMatchObject({ from: 0, to: 1 });
     expect(explodeStateAt(s, ch1.end - 1, "cap")).toMatchObject({ to: 0 });
-    expect(explodeStateAt(s, ch2.end - 1, "gear-p")).toMatchObject({ from: 1, to: 0 });
+    expect(explodeStateAt(s, ch2.end - 1, "gears")).toMatchObject({ from: 1, to: 0 });
   });
 
   it("every effect cue is inside the video and in order", () => {
@@ -316,5 +320,100 @@ describe("type", () => {
     expect(measure5("65^17")).toBe(measure5("65") + 1 + 7);
     expect(slabWidth("RSA", 14)).toBeGreaterThan(slabWidth("RS", 14));
     expect(slabWidth("", 14)).toBe(0);
+  });
+});
+
+describe("counter, plaques, glints, fades and ribbon beats", () => {
+  const withScene = (patch: Record<string, unknown>, index = 2) => {
+    const s = clone(pixelMachineExample) as unknown as { scenes: Record<string, unknown>[] };
+    Object.assign(s.scenes[index]!, patch);
+    return s as unknown as PixelMachineSpec;
+  };
+
+  it("a counter part is a bank of wheels running left from its origin; hidden until shown", () => {
+    const c = PADLOCK.parts.find((p) => p.kind === "counter")!;
+    expect(c).toMatchObject({ id: "factor-counter", hidden: true, wheels: 40 });
+    const o: PartsObject = { kit: "pixel-machine", name: "Odometer", parts: [{ id: "odo", kind: "counter", wheels: 10, rest: 6, radius: 0.5, width: 0.4 }] };
+    const b = restPose(o).bounds;
+    expect(b.max[0]).toBeCloseTo(0.1, 5); // a quarter wheel of end cap right of the origin
+    expect(b.min[0]).toBeCloseTo(-6 * 0.4 - 0.1, 5);
+    o.parts[0] = { id: "odo", kind: "counter", wheels: 4, rest: 6, radius: 0.5, width: 0.4 };
+    expect(codes(validatePartsObject(o).issues)).toContain("parts.counter_rest");
+  });
+
+  it("digits grow the counter step by step; only a counter takes them", () => {
+    const spec = parsed(withScene({ motions: [{ type: "digits", part: "factor-counter", values: [2, 3, 5], at: "start", every: 0.5 }], show: ["factor-counter"] }));
+    const sc = scheduleOf(spec).scenes[2]!;
+    const m = sc.motions[0] as Extract<(typeof sc.motions)[number], { type: "digits" }>;
+    expect(digitsAt(m, m.start, 30)).toMatchObject({ now: 2, prev: 2 });
+    expect(digitsAt(m, m.start + 15, 30)).toMatchObject({ now: 3, prev: 2, grow: 0 });
+    expect(digitsAt(m, m.start + 15 + 14, 30).grow).toBeCloseTo(1, 5);
+    expect(digitsAt(m, m.start + 300, 30)).toMatchObject({ now: 5, prev: 3 });
+    const bad = parsed(withScene({ motions: [{ type: "digits", part: "dial", values: [3] }] }));
+    expect(codes(checkObjectRefs(bad, PADLOCK))).toContain("pixel.not_a_counter");
+  });
+
+  it("a spin with travel turns exactly that far: marked teeth of 61 and 53 meet again after 3233 teeth", () => {
+    const spec = parsed(
+      withScene({
+        motions: [
+          { type: "spin", part: "gear-p", travel: 3233, unit: "teeth", at: "start+1", until: "start+3" },
+          { type: "spin", part: "gear-q", travel: -3233, unit: "teeth", at: "start+1", until: "start+3" },
+        ],
+      }),
+    );
+    const [p, q] = scheduleOf(spec).scenes[2]!.motions as Extract<ReturnType<typeof scheduleOf>["scenes"][number]["motions"][number], { type: "spin" }>[];
+    expect(spinTurns(p!, p!.end, 30, 61)).toBeCloseTo(53, 6);
+    expect(spinTurns(q!, q!.end, 30, 53)).toBeCloseTo(-61, 6);
+    expect(spinTurns(p!, p!.start, 30, 61)).toBe(0);
+    const half = spinTurns(p!, (p!.start + p!.end) / 2, 30, 61);
+    expect(half).toBeGreaterThan(20);
+    expect(half).toBeLessThan(33);
+    const none = withScene({ motions: [{ type: "spin", part: "gear-p" }] });
+    expect(codes(validateSpec(none).issues)).toContain("pixel.spin_rate");
+  });
+
+  it("plaques step with the HUD and carry their sub line; glints and fades are scheduled", () => {
+    const spec = parsed(
+      withScene({
+        plaques: [{ part: "factor-counter", head: "FACTOR", at: "start+0.5", every: 0.5, steps: [{ value: "2^6 TRIES", sub: "BRUTE FORCE" }, { value: "2^8 TRIES" }, { value: "2^1024 TRIES", sub: "≈10^308, BRUTE FORCE" }] }],
+        motions: [
+          { type: "glint", part: "gear-mesh", at: "start+1" },
+          { type: "glint", part: "shackle", at: "start", every: 2, sound: "blip" },
+          { type: "fade", part: "lock", to: 0.1, at: "start", seconds: 0.5, back: "end-0.5" },
+        ],
+      }),
+    );
+    const sc = scheduleOf(spec).scenes[2]!;
+    const pq = sc.plaques[0]!;
+    expect(pq.steps.map((x) => x.frame - pq.at)).toEqual([0, 15, 30]);
+    expect(pq.steps.map((x) => x.sub)).toEqual(["BRUTE FORCE", "BRUTE FORCE", "≈10^308, BRUTE FORCE"]);
+    const [once, every, fade] = sc.motions;
+    expect(once!.end - once!.start).toBe(Math.round(0.45 * 30));
+    expect(every!.end).toBe(sc.end);
+    expect(fade).toMatchObject({ type: "fade", backAt: sc.end - 15 });
+    expect(checkObjectRefs(spec, PADLOCK)).toEqual([]);
+    const wide = withScene({ plaques: [{ part: "gears", head: "FACTOR", steps: [{ value: "2^1024 TRIES", sub: "A SUB LINE THAT IS FAR TOO LONG" }] }] });
+    expect(validateSpec(inSize(wide, "1:1"), { size: "1:1" }).issues.map((i) => i.code)).not.toContain("pixel.plaque_too_wide");
+    // The schema's lengths keep every plaque inside the narrowest size's box.
+    for (const L of Object.values(LAYOUTS)) expect(plaqueBox("W".repeat(14), [{ value: "W".repeat(14), sub: "W".repeat(24) }], L).width).toBeLessThanOrEqual(L.plaqueMaxWidth);
+  });
+
+  it("ribbonAt holds the answers until the action lands; lineN beats move with them", () => {
+    const base = parsed(pixelMachineExample);
+    const t = buildTimeline(base);
+    const one = parsed(withScene({ ribbonAt: "start+3", holdSeconds: 3 }));
+    const t1 = sceneTimings(one, buildTimeline(one))[2]!;
+    expect(t1.lines[0]!.startFrame - t1.startFrame).toBe(90);
+    const gap = t.scenes[2]!.lines[1]!.startFrame - t.scenes[2]!.lines[0]!.startFrame;
+    expect(t1.lines[1]!.startFrame - t1.lines[0]!.startFrame).toBe(gap);
+    const sched = scheduleOf(one).scenes[2]!;
+    expect(sched.ribbons[0]!.at).toBe(t1.lines[0]!.startFrame);
+    expect(beatFrame("line2", t1, 30)).toBe(t1.lines[1]!.startFrame);
+    const each = parsed(withScene({ ribbonAt: ["start+3", "start+4.3"], holdSeconds: 3 }));
+    const t2 = sceneTimings(each, buildTimeline(each))[2]!;
+    expect(t2.lines.map((l) => l.startFrame - t2.startFrame)).toEqual([90, 129]);
+    const late = withScene({ ribbonAt: ["start+1", "end-0.3"] });
+    expect(validateSpec(late).issues.map((i) => i.code)).toContain("pixel.ribbon_short");
   });
 });

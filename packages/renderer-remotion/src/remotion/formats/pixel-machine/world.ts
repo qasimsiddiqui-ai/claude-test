@@ -55,15 +55,15 @@ export function buildWorld(obj: pm.PartsObject, schedule: pm.VideoSchedule | nul
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(PAL.void);
   const fWork: Uniform<number> = { value: 1 };
-  const fObj: Uniform<number> = { value: 1 };
   const fXray: Uniform<number> = { value: 0 };
 
-  const object = buildObject(obj, shared, { opacity: fObj, xray: fXray });
+  const object = buildObject(obj, shared, { xray: fXray });
   scene.add(object.root);
   const B = object.bounds;
   const c = new THREE.Vector3(...B.center);
   const R = B.radius;
   const s = R / 2.4; // the workshop was built around the padlock (radius ~2.4)
+  const extent = objectExtent(B);
 
   // ---------------- workshop
   const work = new THREE.Group();
@@ -155,6 +155,7 @@ export function buildWorld(obj: pm.PartsObject, schedule: pm.VideoSchedule | nul
     const hidden = new Set(sc?.hide ?? []);
     const motions = sc?.motions ?? [];
     const flashes: [string, number][] = [];
+    const fades: [string, number][] = [];
 
     for (const [id, n] of object.nodes) {
       const p = n.part;
@@ -181,22 +182,11 @@ export function buildWorld(obj: pm.PartsObject, schedule: pm.VideoSchedule | nul
             if (m.backAt !== null && frame >= m.backAt) u *= 1 - pm.ease("in", (frame - m.backAt) / Math.max(1, Math.round(0.15 * fps)));
             if (m.offset) n.node.position.add(tmpV.set(m.offset[0] * u, m.offset[1] * u, m.offset[2] * u));
             if (m.rotate) n.node.quaternion.multiply(tmpQ.setFromEuler(tmpE.set(m.rotate[0] * D2R * u, m.rotate[1] * D2R * u, m.rotate[2] * D2R * u)));
+            if (m.scale !== undefined) n.node.scale.multiplyScalar(pm.lerp(1, m.scale, u));
             break;
           }
           case "spin": {
-            const len = m.end - m.start;
-            const ramp = Math.min(Math.round(0.3 * fps), Math.floor(len / 2));
-            // Distance travelled with a linear ramp up and down: steady in the middle.
-            const t = Math.min(frame, m.end) - m.start;
-            let travelled = t;
-            if (ramp > 0) {
-              if (t < ramp) travelled = (t * t) / (2 * ramp);
-              else if (t > len - ramp) travelled = len - ramp - (len - t) ** 2 / (2 * ramp);
-              else travelled = t - ramp / 2;
-            }
-            const seconds = travelled / fps;
-            const teeth = p.kind === "gear" ? p.teeth : 1;
-            const turns = m.unit === "teeth" ? (m.rate * seconds) / teeth : m.rate * seconds;
+            const turns = pm.spinTurns(m, frame, fps, p.kind === "gear" ? p.teeth : 1);
             n.node.quaternion.multiply(tmpQ.setFromAxisAngle(axisVec[m.axis ?? n.axis], turns * TAU));
             break;
           }
@@ -211,14 +201,45 @@ export function buildWorld(obj: pm.PartsObject, schedule: pm.VideoSchedule | nul
           case "flash":
             if (frame < m.end) flash = Math.max(flash, 0.6 * (1 - (frame - m.start) / Math.max(1, m.end - m.start)));
             break;
+          case "fade": {
+            let u = pm.ease("inOut", (frame - m.start) / Math.max(1, m.end - m.start));
+            if (m.backAt !== null && frame >= m.backAt) u *= 1 - pm.ease("inOut", (frame - m.backAt) / Math.max(1, m.end - m.start));
+            fades.push([id, pm.lerp(m.from ?? 1, m.to, u)]);
+            break;
+          }
           default:
             break;
         }
       }
-      for (const mm of n.materials) mm.uniforms.uFlash!.value = 0;
+      for (const mm of n.materials) {
+        mm.uniforms.uFlash!.value = 0;
+        mm.uniforms.uOpacity!.value = 1;
+      }
       if (flash > 0) flashes.push([id, flash]);
+
+      // A drum counter: its live wheels run like an odometer while a digits motion plays.
+      if (n.counter) {
+        const c = n.counter;
+        const dm = motions.find((m): m is Extract<pm.MotionCue, { type: "digits" }> => m.part === id && m.type === "digits" && frame >= m.start);
+        if (!dm) c.set(c.rest, () => 0);
+        else {
+          const d = pm.digitsAt(dm, frame, fps);
+          const live = pm.lerp(d.prev, d.now, d.grow);
+          const liveWheels = Math.round(live);
+          const t = (frame - dm.start) / fps;
+          const spin = dm.spin ?? 3;
+          c.set(Math.max(c.rest, live), (i) => {
+            if (i >= liveWheels || spin === 0) return 0;
+            const turns = (t * spin) / Math.pow(6, i) + ((i * 7 + 3) % 10) / 10;
+            if (i === 0) return turns;
+            const tenths = turns * 10;
+            return Math.floor(tenths) / 10 + pm.ease("out", pm.clamp01((tenths - Math.floor(tenths)) * 4 - 3)) / 10;
+          });
+        }
+      }
     }
     for (const [id, f] of flashes) for (const mm of object.subtreeMaterials(id)) mm.uniforms.uFlash!.value = Math.max(mm.uniforms.uFlash!.value as number, f);
+    for (const [id, f] of fades) for (const mm of object.subtreeMaterials(id)) mm.uniforms.uOpacity!.value = Math.min(mm.uniforms.uOpacity!.value as number, f);
 
     // Screens: the latest screen motion that has started (in this scene or before), else the next one's first value, else the rest text.
     for (const [id, text] of restText) {
@@ -270,7 +291,7 @@ export function buildWorld(obj: pm.PartsObject, schedule: pm.VideoSchedule | nul
     const seg = schedule ? pm.poseAt(schedule.camera, frame) : { from: pm.DEFAULT_POSE, to: pm.DEFAULT_POSE, u: 0 };
     const b = pm.blendPose(seg.from, seg.to, seg.u);
     const target = resolveTarget(seg.from.target).lerp(resolveTarget(seg.to.target), seg.u);
-    frameCamera(target, b, R, layout, camPos, lookAt);
+    frameCamera(target, b, extent, layout, camPos, lookAt);
     return { camera: { position: camPos.clone(), lookAt: lookAt.clone(), fov: b.fov }, workshop };
   };
 
@@ -293,27 +314,54 @@ export function buildWorld(obj: pm.PartsObject, schedule: pm.VideoSchedule | nul
     const reach = explode > 0 ? Math.max(0, ...(obj.explode?.parts ?? []).map((e) => Math.hypot(...e.offset))) * 0.6 : 0;
     // An asset still has no HUD or card: frame the object in the whole frame below the title tag.
     const whole = { ...layout, safe: { top: layout.hud.y + 90, bottom: layout.height - 40, left: 40, right: layout.width - 40 } };
-    frameCamera(c, { yaw: -24, pitch: 16, zoom: 1, fov: 38, shift: [0, 0] }, R + reach, whole, camPos, lookAt);
+    const ext = { hw: extent.hw + reach, hh: extent.hh + reach, hd: extent.hd + reach };
+    frameCamera(c, { yaw: -24, pitch: 16, zoom: 1, fov: 38, shift: [0, 0] }, ext, whole, camPos, lookAt);
     return { camera: { position: camPos.clone(), lookAt: lookAt.clone(), fov: 38 }, workshop: 0 };
   };
 
   return { scene, object, update, anchors, preview };
 }
 
+/** Half-width, half-height and half-depth of the object at rest, seen from the default three-quarter view. */
+export type Extent = { hw: number; hh: number; hd: number };
+
+export function objectExtent(B: pm.Bounds, yawDeg = pm.DEFAULT_POSE.yaw, pitchDeg = pm.DEFAULT_POSE.pitch): Extent {
+  const yaw = yawDeg * D2R;
+  const pitch = pitchDeg * D2R;
+  const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+  const right = new THREE.Vector3().crossVectors(dir.clone().negate(), new THREE.Vector3(0, 1, 0)).normalize();
+  const up = new THREE.Vector3().crossVectors(right, dir.clone().negate()).normalize();
+  const e: Extent = { hw: 0, hh: 0, hd: 0 };
+  const v = new THREE.Vector3();
+  for (const x of [B.min[0], B.max[0]])
+    for (const y of [B.min[1], B.max[1]])
+      for (const z of [B.min[2], B.max[2]]) {
+        v.set(x - B.center[0], y - B.center[1], z - B.center[2]);
+        e.hw = Math.max(e.hw, Math.abs(v.dot(right)));
+        e.hh = Math.max(e.hh, Math.abs(v.dot(up)));
+        e.hd = Math.max(e.hd, Math.abs(v.dot(dir)));
+      }
+  const min = B.radius * 0.25;
+  return { hw: Math.max(e.hw, min), hh: Math.max(e.hh, min), hd: e.hd };
+}
+
 /**
  * Places the camera for a pose: yaw and pitch around the target, at the
- * distance where zoom 1 fits a sphere of radius R inside the size's safe area
- * (below the HUD and card, above the platform's buttons). The target sits at
- * the safe area's centre, moved by `shift` (fractions of the half-frame).
+ * distance where zoom 1 fits the object, as seen from the default
+ * three-quarter view, inside the size's safe area (below the HUD and card,
+ * above the platform's caption). The distance does not depend on the pose's
+ * angle, so orbits keep their distance. The target sits at the safe area's
+ * centre, moved by `shift` (fractions of the half-frame).
  */
-export function frameCamera(target: THREE.Vector3, p: Omit<pm.Pose, "target">, R: number, L: pm.Layout, outPos: THREE.Vector3, outLook: THREE.Vector3) {
+export function frameCamera(target: THREE.Vector3, p: Omit<pm.Pose, "target">, ext: Extent, L: pm.Layout, outPos: THREE.Vector3, outLook: THREE.Vector3) {
   const aspect = L.width / L.height;
   const tanV = Math.tan((p.fov * D2R) / 2);
   const tanH = tanV * aspect;
   const sx = (L.safe.right - L.safe.left) / L.width;
   const sy = (L.safe.bottom - L.safe.top) / L.height;
-  const avail = Math.atan(Math.min(tanV * sy, tanH * sx));
-  const dist = (R * 1.02) / Math.sin(avail) / p.zoom;
+  // Fit the box's silhouette at the target's distance; a quarter of its depth keeps the near corners inside.
+  const fit = Math.max(ext.hw / (tanH * sx), ext.hh / (tanV * sy)) * 1.03;
+  const dist = (fit + ext.hd * 0.25) / p.zoom;
   const yaw = p.yaw * D2R;
   const pitch = p.pitch * D2R;
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));

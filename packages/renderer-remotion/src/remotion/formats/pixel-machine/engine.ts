@@ -10,11 +10,15 @@ import { blitMaterial, makeShared, postMaterial, type Shared } from "./materials
 import type { World, WorldState } from "./world";
 
 export type Projected = Record<string, { x: number; y: number; visible: boolean }>;
+/** Screen box of what is drawn of an object, in output pixels (may reach past the frame). */
+export type ScreenBounds = { x0: number; y0: number; x1: number; y1: number };
 
 export type Engine = {
   shared: Shared;
   /** Renders the world in the state `state` and projects `points` to output pixels. */
   draw: (world: World, state: WorldState, points: Record<string, THREE.Vector3>) => Projected;
+  /** Screen box of the visible meshes under `root`, with the camera of the last draw; null when nothing is in front of the camera. */
+  bounds: (root: THREE.Object3D) => ScreenBounds | null;
   dispose: () => void;
 };
 
@@ -86,11 +90,39 @@ export function createEngine(canvas: HTMLCanvasElement, layout: Pick<pm.Layout, 
     return out;
   };
 
+  const corner = new THREE.Vector3();
+  const bounds: Engine["bounds"] = (root) => {
+    const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    const visit = (o: THREE.Object3D) => {
+      if (!o.visible) return;
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh && mesh.geometry) {
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        const bb = mesh.geometry.boundingBox!;
+        for (const x of [bb.min.x, bb.max.x])
+          for (const y of [bb.min.y, bb.max.y])
+            for (const z of [bb.min.z, bb.max.z]) {
+              corner.set(x, y, z).applyMatrix4(mesh.matrixWorld).project(camera);
+              if (corner.z >= 1 || corner.z <= -1) continue;
+              const sx = ((corner.x + 1) / 2) * OUT_W;
+              const sy = ((1 - corner.y) / 2) * OUT_H;
+              b.x0 = Math.min(b.x0, sx);
+              b.x1 = Math.max(b.x1, sx);
+              b.y0 = Math.min(b.y0, sy);
+              b.y1 = Math.max(b.y1, sy);
+            }
+      }
+      for (const c of o.children) visit(c);
+    };
+    visit(root);
+    return Number.isFinite(b.x0) ? b : null;
+  };
+
   const dispose = () => {
     rtColor.dispose();
     rtND.dispose();
     rtPost.dispose();
     renderer.dispose();
   };
-  return { shared, draw, dispose };
+  return { shared, draw, bounds, dispose };
 }

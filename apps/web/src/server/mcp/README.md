@@ -72,9 +72,10 @@ failures list every issue with its path (`scenes[2].lines[0].text`).
 |---|---|
 | `list_workspaces` | Workspaces and roles; which one is the default |
 | `list_videos` | Board: number, title, style, size, step, status, what blocks the next move (a check, or waiting at a stop), running job. Filters: step, status, search |
-| `get_video` | Everything to continue mid-way: idea, style, size, language, brief and sources, script JSON with issues, voice/music/effects with reasons, assets with licence/author, clips, stills and renders, every step's check and skip, each stop's approval (requested, approved or changes requested, by whom, notes), the latest step note per step, jobs, comments |
+| `get_video` | Everything to continue mid-way: idea, style, size, language, brief and sources, script JSON with issues, voice/music/effects with reasons, assets with licence/author and style objects, clips, stills and renders (6-hour links to the draft and the final MP4), every step's check and skip, each stop's approval (requested, approved or changes requested, by whom, notes), the latest step note per step, jobs, comments |
 | `create_video` | New video in Idea (title, style, size, language `en`, angle) |
 | `update_idea` | Title, angle, style, size (style and size only before a script exists) |
+| `update_final` | Caption and hashtags shown with the final MP4 |
 | `list_styles` | Styles available here: draft or published, legacy, sizes with length ranges, narrated or not |
 | `get_style` | Sizes and length ranges, camera moves, default voice and music/effect tags, style guide, blocks with their fields, JSON Schema and a complete example |
 | `list_voices` | Voices this workspace's workers report, online first |

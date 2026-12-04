@@ -165,6 +165,20 @@ describe("a session continues a video mid-way", () => {
     expect(got.content[0]!.text).toMatch(/approval: approved by owner .*"Go\."/);
     expect(got.structuredContent.video).toMatchObject({ step: "assets" });
 
+    // Changing the script after the stop was approved reopens it, and save_script says so.
+    const changed = JSON.parse(JSON.stringify(getStyle("news")!.example));
+    changed.scenes[0].lines[0].text = `${changed.scenes[0].lines[0].text} Again.`;
+    const resaved = await call("save_script", { video, script: changed });
+    expect(resaved.structuredContent).toMatchObject({ saved: true, approvalsReopened: ["script"] });
+    expect(resaved.content[0]!.text).toMatch(/Script stop was approved for the previous script/);
+    await call("save_script", { video, script: getStyle("news")!.example });
+
+    // Caption and hashtags for the Final step.
+    const fin = await call("update_final", { video, caption: "Pakistan's first astronaut trains for Tiangong.", hashtags: "#space #pakistan" });
+    expect(fin.structuredContent).toMatchObject({ caption: "Pakistan's first astronaut trains for Tiangong.", hashtags: "#space #pakistan" });
+    expect((await call("update_final", { video })).isError).toBe(true);
+    expect((await call("get_video", { video, includeScript: false })).structuredContent.video).toMatchObject({ hashtags: "#space #pakistan" });
+
     const note = await call("save_step_note", { video, step: "assets", summary: "Portrait from the agency press kit.", decisions: ["Duotone: the photo is low resolution."] });
     expect(note.isError).toBeFalsy();
     const listed = await call("list_step_notes", { video });

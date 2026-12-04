@@ -69,7 +69,28 @@ export const LabelSchema = z
     at: BeatSchema.optional().describe("When it types on (default: 0.3 s apart from the scene's start + 0.6 s)"),
     dy: n(-600, 600).optional().describe("Moves the tag up (negative) or down from the part's height, in output pixels, to keep tags apart"),
   })
-  .describe("A callout label: a cream tag at the frame edge with a leader line to a part");
+  .describe("A callout label: a cream tag beside the object (on the side you pick, clamped to the frame) with a leader line to a part");
+
+export const PlaqueSchema = z
+  .strictObject({
+    part: PartRef.describe("The part it hangs under (its anchor): e.g. the gears or a counter"),
+    head: caps(14).describe('What it measures, on the gold head: "MULTIPLY", "FACTOR"'),
+    steps: z
+      .array(
+        z.strictObject({
+          value: caps(14).describe('The big value on the mint LCD: "1 STEP", "2^512 TRIES" (^ makes a superscript)'),
+          sub: z.string().max(24).optional().describe('Small line under it: "61 × 53 = 3233", "BRUTE FORCE" (carries over when left out)'),
+        }),
+      )
+      .min(1)
+      .max(16)
+      .describe("What it shows, in order: each step holds until the next"),
+    at: BeatSchema.optional().describe("When it pops in (default: the scene's start + 0.6 s)"),
+    every: n(0.1, 5).optional().describe("Seconds between steps (default 0.6: match the HUD and the counter, e.g. start it one `every` before the HUD's first step)"),
+    dy: n(-900, 900).optional().describe("Moves it down (positive) or up from the part's anchor, in output pixels"),
+  })
+  .describe("A plaque: a gold head, a mint LCD value and a small line, hanging under a part: the score of the scene (MULTIPLY: 1 STEP; FACTOR: 2^1024 TRIES)");
+export type Plaque = z.infer<typeof PlaqueSchema>;
 
 const motionCommon = {
   part: PartRef,
@@ -84,25 +105,33 @@ export const MotionSchema = z.discriminatedUnion("type", [
     .strictObject({
       type: z.literal("spin"),
       ...motionCommon,
-      rate: n(-60, 60).describe('Turns per second (negative: the other way), or teeth per second with unit "teeth" so meshed gears turn together'),
-      unit: z.enum(["turns", "teeth"]).optional().describe("turns (default) or teeth (gears only: rate in teeth per second)"),
+      rate: n(-2000, 2000)
+        .optional()
+        .describe('Turns per second (negative: the other way), or teeth per second with unit "teeth" so meshed gears turn together. Give rate or travel'),
+      travel: n(-100000, 100000)
+        .optional()
+        .describe(
+          'How far it turns between `at` and `until`, in turns (or teeth with unit "teeth"), easing in and out: exact, so marked teeth of meshed gears meet again on the last frame (61- and 53-tooth gears: travel 3233 teeth). Overrides rate; its sign is the direction',
+        ),
+      unit: z.enum(["turns", "teeth"]).optional().describe("turns (default) or teeth (gears only: rate and travel in teeth)"),
       axis: z.enum(["x", "y", "z"]).optional().describe("Axis it spins about (default: the part's own axis, z for gears and dials)"),
       until: BeatSchema.optional().describe("When it stops (default: the scene's end)"),
       sound: motionSound,
     })
-    .describe("Spin a part (gears, dials, wheels) at a steady rate; it eases in and out"),
+    .describe("Spin a part (gears, dials, wheels) at a steady rate, or by an exact travel; it eases in and out"),
   z
     .strictObject({
       type: z.literal("move"),
       ...motionCommon,
       offset: Vec3.optional().describe("Where it moves to, relative to its rest position, in its parent's space"),
       rotate: z.tuple([n(-720, 720), n(-720, 720), n(-720, 720)]).optional().describe("Degrees it turns to, relative to its rest rotation"),
+      scale: n(0.05, 5).optional().describe("Scales it (and what hangs under it) to this, relative to rest: 0.7 makes room for a counter below the gears"),
       seconds: n(0.05, 10).optional().describe("How long the move takes (default 0.5)"),
       easing: EasingSchema.optional(),
       back: BeatSchema.optional().describe("When it moves back to rest (default: it stays until the scene ends)"),
       sound: motionSound,
     })
-    .describe("Move or turn a part: a shackle swinging open, a key sliding in and turning, an envelope dropping into a slot"),
+    .describe("Move, turn or scale a part: a shackle swinging open, a key sliding in and turning, an envelope dropping into a slot"),
   z
     .strictObject({
       type: z.literal("screen"),
@@ -140,10 +169,45 @@ export const MotionSchema = z.discriminatedUnion("type", [
       sound: motionSound,
     })
     .describe("Flash a part white for a beat (dithered): it is the one that matters now"),
+  z
+    .strictObject({
+      type: z.literal("fade"),
+      ...motionCommon,
+      from: n(0, 1).optional().describe("How much of it shows at the start (default 1: solid). from 0.3, to 1 dithers it back in"),
+      to: n(0, 1).describe("How much of it shows at the end: 0 gone, 0.3 a faint dithered ghost, 1 solid"),
+      seconds: n(0.05, 10).optional().describe("How long the dither takes (default 0.6)"),
+      back: BeatSchema.optional().describe("When it dithers back to `from` (default: it stays until the scene ends)"),
+      sound: motionSound,
+    })
+    .describe("Dither a part (a group fades everything in it) out to `to` and optionally back: the lock stepping back so the gears and a counter take the stage"),
+  z
+    .strictObject({
+      type: z.literal("glint"),
+      ...motionCommon,
+      every: n(0.5, 10).optional().describe("Glint again every so many seconds until the scene ends (default: once)"),
+      sound: motionSound,
+    })
+    .describe("A pixel star glints on the part's anchor for half a second: two marked teeth meeting, a shackle catching the light, a number landing"),
+  z
+    .strictObject({
+      type: z.literal("digits"),
+      ...motionCommon,
+      values: z.array(z.number().int().min(0).max(9999)).min(1).max(16).describe("How many digits the number has, step by step: the counter grows a wheel per digit (wheels it cannot fit run off its left end). 0 stops the wheels"),
+      every: n(0.1, 5).optional().describe("Seconds between steps (default 0.6: match the HUD's every so both grow together)"),
+      spin: n(0, 20).optional().describe("Turns per second of the units wheel; each wheel to the left turns 6 times slower, stepping like an odometer (default 3)"),
+      sound: motionSound,
+    })
+    .describe("Run a counter part (a drum odometer) through tries: its live wheels spin, and each step grows it to that many digits"),
 ]);
 export type Motion = z.infer<typeof MotionSchema>;
 
 const machineFields = {
+  ribbonAt: z
+    .union([BeatSchema, z.array(BeatSchema).min(1).max(9)])
+    .optional()
+    .describe(
+      'When the ribbons drop, so each answer lands with the action that shows it (default: the first half a second after the card, the rest at reading pace). One beat moves the first ribbon and keeps the spacing; a list gives each line its own beat, e.g. ["start+3.0", "start+4.3"]. "lineN" beats move with the ribbons. Make the scene long enough with holdSeconds; the check warns when a ribbon shows for under a second',
+    ),
   camera: CameraSchema.optional().describe("The camera in this scene (default: hold)"),
   explode: z
     .union([
@@ -160,6 +224,7 @@ const machineFields = {
   xray: change(z.boolean(), "The shell turns x-ray (true) or solid (false); internal parts show while it is x-ray. Carries over when left out", "0.6 s"),
   workshop: change(z.boolean(), "The warm workshop (stepped rings, the gold rail, the FOLLOW sign) is visible (true) or the camera floats in the navy void (false). Carries over when left out", "0.8 s"),
   labels: z.array(LabelSchema).max(4).optional().describe("Up to 4 callout labels, typed on one at a time"),
+  plaques: z.array(PlaqueSchema).max(2).optional().describe("Up to 2 plaques that keep score in this scene (e.g. MULTIPLY vs FACTOR)"),
   motions: z.array(MotionSchema).max(16).optional().describe("What the parts do in this scene"),
   show: z.array(PartRef).max(20).optional().describe("Hidden or internal parts to draw in this scene"),
   hide: z.array(PartRef).max(20).optional().describe("Parts not to draw in this scene"),
