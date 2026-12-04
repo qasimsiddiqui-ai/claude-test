@@ -104,7 +104,7 @@ async function uploadCheckedAsset(ctx: Ctx, videoRef: string | number, kind: Che
   assertAllowedFile(kind, checked.contentType, checked.bytes.byteLength);
   const name = input.name.trim().slice(0, 80) || kind;
   // What the video's style will do to it at render (SVGs and models): notes for Claude, and warnings.
-  const restyle = kind === "svg" || kind === "model" ? (getStyle(video.styleId, video.styleVersion)?.restyleNotes?.(kind, checked.bytes, name) ?? null) : null;
+  const restyle = kind === "svg" || kind === "model" || kind === "data" ? (getStyle(video.styleId, video.styleVersion)?.restyleNotes?.(kind, checked.bytes, name) ?? null) : null;
   if (restyle) checked.issues.push(...restyle.issues);
   if (restyle?.issues.some((i) => i.severity === "error")) return { ok: false, asset: null, issues: checked.issues, summary: checked.summary ?? undefined };
   const summary = restyle ? { ...(checked.summary as object), restyle: restyle.notes } : checked.summary;
@@ -138,11 +138,15 @@ async function uploadCheckedAsset(ctx: Ctx, videoRef: string | number, kind: Che
   return { ok: true, asset, issues: checked.issues, summary: summary ?? undefined };
 }
 
-/** What upload_asset takes for a video: its style's kinds (parts) and the checked kinds, with their rules. */
+/** What upload_asset takes for a video: its style's own kinds (parts) and the checked kinds, with their rules (a style that describes a checked kind adds how it uses it). */
 export function uploadKindsFor(video: { styleId: string; styleVersion: number }) {
+  const styleKinds = assetKindsOf(video);
   return [
-    ...assetKindsOf(video).map((k) => ({ kind: k.kind as string, contentTypes: [k.contentType], maxBytes: k.maxBytes, description: k.description })),
-    ...UPLOAD_KINDS.map((k) => ({ kind: k as string, contentTypes: KIND_RULES[k].contentTypes, maxBytes: KIND_RULES[k].maxBytes, description: KIND_RULES[k].description })),
+    ...styleKinds.filter((k) => !isCheckedKind(k.kind) && k.kind !== "image").map((k) => ({ kind: k.kind as string, contentTypes: [k.contentType], maxBytes: k.maxBytes, description: k.description })),
+    ...UPLOAD_KINDS.map((k) => {
+      const mine = styleKinds.find((s) => s.kind === k);
+      return { kind: k as string, contentTypes: KIND_RULES[k].contentTypes, maxBytes: KIND_RULES[k].maxBytes, description: mine ? `${KIND_RULES[k].description} In this style: ${mine.description}` : KIND_RULES[k].description };
+    }),
   ];
 }
 
@@ -150,9 +154,9 @@ export function uploadKindsFor(video: { styleId: string; styleVersion: number })
 async function uploadStyleAsset(ctx: Ctx, videoRef: string | number, input: UploadInput): Promise<UploadResult> {
   const video = await getVideoOrThrow(ctx, videoRef);
   const style = styleOf(video);
-  const kind = style.assets?.find((k) => k.kind === input.kind);
+  const kind = style.assets?.find((k) => k.kind === input.kind && !isCheckedKind(k.kind) && k.kind !== "image");
   if (!kind) {
-    const known = [...(style.assets ?? []).map((k) => k.kind as string), ...UPLOAD_KINDS];
+    const known = [...new Set([...(style.assets ?? []).filter((k) => k.kind !== "image").map((k) => k.kind as string), ...UPLOAD_KINDS])];
     throw new InputError(`upload_asset takes ${known.join(", ")} for a ${style.name} video, not "${input.kind}"${input.kind === "image" ? " (images: add_image or request_upload, with licence and author)" : ""}.`);
   }
   let value = input.value;
@@ -222,18 +226,24 @@ export async function previewHash(asset: AssetRow, video: { styleId: string; sty
 }
 
 /** The preview still that stands for an asset in thumbnails, by kind. */
-export const THUMB_VIEW: Record<string, string> = { parts: "assembled", model: "assembled", svg: "plate" };
+export const THUMB_VIEW: Record<string, string> = { parts: "assembled", model: "assembled", svg: "plate", data: "chart", image: "frame" };
 
-/** Kinds preview_asset draws: parts-kit objects and models (assembled, exploded) and SVGs (on the plate a scene shows them on). */
+/** Kinds preview_asset draws: parts-kit objects and models (assembled, exploded), SVGs (as a scene shows them), data tables (as a chart) and images (framed); which of them a style draws is in its renderer's capabilities. */
 export const PREVIEWABLE_KINDS = PreviewableAssetKindSchema.options;
 
+/** Kinds every style that previews assets draws; data tables and images only where the style lists them (Paper). */
+const STYLE_LISTED_PREVIEWS = new Set(["data", "image"]);
+
 /** A video's previewable description asset by id, or a readable error. */
-export async function getDescriptionAsset(ctx: Ctx, videoId: string, ref: string) {
+export async function getDescriptionAsset(ctx: Ctx, videoId: string, ref: string, video?: { styleId: string; styleVersion: number }) {
   const id = ref.trim().replace(/^asset:/, "");
   const asset = await ctx.repo.assets.get(id);
   if (!asset || asset.videoId !== videoId) throw new InputError(`asset:${id} is not an asset of this video.`);
-  if (!(PREVIEWABLE_KINDS as readonly string[]).includes(asset.kind))
-    throw new InputError(`asset:${id} is a ${asset.kind}; preview_asset draws parts-kit objects, 3D models and SVGs (kinds ${PREVIEWABLE_KINDS.join(", ")}).`);
+  const style = video ? getStyle(video.styleId, video.styleVersion) : undefined;
+  const drawn = (k: string) => !STYLE_LISTED_PREVIEWS.has(k) || !style || (style.assets ?? []).some((a) => a.kind === k);
+  const kinds = PREVIEWABLE_KINDS.filter(drawn);
+  if (!(PREVIEWABLE_KINDS as readonly string[]).includes(asset.kind) || !drawn(asset.kind))
+    throw new InputError(`asset:${id} is a ${asset.kind}; preview_asset draws ${style ? `${style.name}'s ` : ""}kinds ${kinds.join(", ")} (as the video's style draws them).`);
   return asset;
 }
 
@@ -253,7 +263,7 @@ export async function assetPreviews(ctx: Ctx, video: { id: string; styleId: stri
  */
 export async function queueAssetPreview(ctx: Ctx, videoRef: string | number, assetRef: string) {
   const video = await getVideoOrThrow(ctx, videoRef);
-  const asset = await getDescriptionAsset(ctx, video.id, assetRef);
+  const asset = await getDescriptionAsset(ctx, video.id, assetRef, video);
   if (!isSize(video.size)) throw new InputError(`The video's size "${video.size}" is not a size.`);
   for (const j of await ctx.repo.jobs.activeForVideo(video.id, "asset_still")) {
     if (j.status === "queued" && (j.params as { assetId?: string } | null)?.assetId === asset.id) await ctx.repo.jobs.cancel(j.id);

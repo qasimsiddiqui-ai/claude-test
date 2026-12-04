@@ -150,7 +150,7 @@ export async function runAssetStill(ctx: JobContext, payload: AssetStillPayload)
   const files = await ctx.files();
   const url = files.urlFor(await ctx.cache.get(payload.url, ctx.signal));
   ctx.progress(0.2, "drawing the asset");
-  const stills = await r.assetStills({ style: payload.style, size: payload.size, kind: payload.kind, url, name: payload.name, outDir: path.join(ctx.workDir, "asset"), signal: ctx.signal });
+  const stills = await r.assetStills({ style: payload.style, size: payload.size, kind: payload.kind, url, name: payload.name, credit: payload.credit, outDir: path.join(ctx.workDir, "asset"), signal: ctx.signal });
   if (stills.length === 0) throw new JobError("renderer produced no asset stills", true);
   const out: { view: string; assetId: string }[] = [];
   for (const [i, s] of stills.entries()) {

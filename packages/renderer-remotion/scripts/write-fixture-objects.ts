@@ -10,6 +10,7 @@ import { listStyles } from "@studio/formats";
 const fixtures = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 for (const style of listStyles())
   for (const a of style.assets ?? []) {
+    if (!a.example) continue;
     const file = path.join(fixtures, `${a.example.id}.json`);
     writeFileSync(file, `${JSON.stringify(a.example.value, null, 1)}\n`);
     console.log(`wrote ${file}`);

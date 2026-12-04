@@ -17,13 +17,16 @@
 //
 // Pure: no Node APIs. The adapter decodes chosen files and muxes the result.
 
-import { getStyle, pixelMachineStyle as pm } from "@studio/formats";
+import { getStyle, paperStyle as pp, pixelMachineStyle as pm } from "@studio/formats";
+import type { DataTable } from "@studio/assets";
 import { buildTimeline, type SoundsUsed, type TimelineOptions, type VideoSpec } from "@studio/video-spec";
 import { chiptune, encodeWav, SAMPLE_RATE } from "./chiptune";
-import { duckUnder, fitMusic, integratedLufs, mixStems, normalizeLoudness, peakOf, placeAt, scaled, type FitOptions, type Stereo } from "./mix";
+import { duckUnder, fitMusic, integratedLufs, mixStems, normalizeLoudness, peakOf, placeAt, scaled, silence, type FitOptions, type Stereo } from "./mix";
+import { ambientBed, ambientEffect, ambientEffects, type EffectCue } from "./ambient";
 
 export { chiptune, chiptuneGain, encodeWav, SAMPLE_RATE, type Soundtrack, type ChiptuneParts } from "./chiptune";
 export * from "./mix";
+export { ambientBed, ambientEffect, ambientEffects, type EffectCue } from "./ambient";
 
 /** Integrated loudness of narrated mixes (EBU R128 practice for speech-led online video). */
 export const NARRATION_LUFS = -16;
@@ -126,3 +129,81 @@ export function mixNarration(voice: Stereo, music: Stereo | null, opts: { tempo?
   const mixed = mixStems(n, voice.sampleRate, [voice, duckUnder(bed, voice)]);
   return { track: normalizeLoudness(mixed, lufs).out, ducked: true, loudnessLufs: lufs };
 }
+
+// ---------------------------------------------------------------------------
+// Narrated styles with a generated bed (Paper).
+
+/** Does this style mix its narration with a bed and effects it generates (Paper)? */
+export const narratedSoundtrack = (spec: Pick<VideoSpec, "format">) => `${spec.format.id}@${spec.format.version}` === "paper@1";
+
+/** Paper's effect cues for this video, in seconds, from its schedule. */
+export function paperCues(spec: VideoSpec, opts: TimelineOptions = {}, tables?: Record<string, DataTable>) {
+  const timeline = buildTimeline(spec, opts);
+  const schedule = pp.buildSchedule(spec as pp.PaperSpec, timeline, { tables });
+  const cues: EffectCue[] = schedule.sfx.map((c) => ({ kind: c.kind, seconds: c.frame / timeline.fps, gain: c.gain }));
+  return { timeline, schedule, cues };
+}
+
+/**
+ * Paper's soundtrack: the voice (as rendered) at -16 LUFS, under it the bed
+ * (a chosen music file, else a chosen recipe, else the style's recipe) at
+ * the recipe's level under the voice (-18 dB) and ducked while it speaks
+ * (-12 dB), the swells at act changes, and the effects at the schedule's cues
+ * (a chosen effect file replaces its cue's generated effect, at its peak
+ * level). The whole mix is set to -16 LUFS integrated with a soft limit.
+ */
+export function mixPaper(spec: VideoSpec, opts: TimelineOptions, voice: Stereo | null, chosen: ChosenSound | null, extra: { tables?: Record<string, DataTable> } = {}): Mixed {
+  const style = getStyle(spec.format.id, spec.format.version);
+  const { timeline, schedule, cues } = paperCues(spec, opts, extra.tables);
+  const sr = SAMPLE_RATE;
+  const samples = Math.max(voice?.left.length ?? 0, Math.ceil((timeline.totalFrames / timeline.fps) * sr));
+  let recipe = pp.ambientFromRecipe(style?.soundRecipe ?? pp.PAPER_SOUND_RECIPE);
+  let music: SoundsUsed["music"] = { source: "style" };
+  const m = chosen?.music ?? null;
+  if (m?.source === "recipe") {
+    recipe = pp.ambientFromRecipe(m.recipe);
+    music = { source: "recipe", assetId: m.assetId, name: m.name, library: m.library };
+  } else if (m?.source === "file") music = { source: "file", assetId: m.assetId, name: m.name, library: m.library };
+  const lufs = recipe.loudness.lufs;
+
+  const bedRaw =
+    m?.source === "file"
+      ? fitMusic(m.audio, samples, { tempo: m.tempo, fadeOut: 2 })
+      : ambientBed(recipe, { samples, sampleRate: sr, swells: schedule.swells.map((f) => f / timeline.fps), stopAt: schedule.fadeOut / timeline.fps });
+
+  const kinds = new Set(cues.map((c) => c.kind));
+  const files = new Map((chosen?.effects ?? []).filter((e) => kinds.has(e.cue)).map((e) => [e.cue, e]));
+  const effects: SoundsUsed["effects"] = [...kinds].map((cue) => {
+    const f = files.get(cue);
+    const count = cues.filter((c) => c.kind === cue).length;
+    return f ? { cue, source: "file", assetId: f.assetId, name: f.name, count } : { cue, source: "generated", count };
+  });
+  const fx = ambientEffects(cues, samples, sr, (k) => !files.has(k));
+  const placed = [...files.values()].map((e) => {
+    const ref = peakOf(ambientEffect(e.cue, sr)) || 0.1;
+    const p = peakOf(e.audio);
+    const unit = p > 0 ? scaled(e.audio, ref / p) : e.audio;
+    const out = silence(samples, sr);
+    for (const c of cues.filter((x) => x.kind === e.cue)) {
+      const at = Math.round(c.seconds * sr);
+      for (let i = 0; i < unit.left.length && at + i < samples; i++) {
+        out.left[at + i]! += unit.left[i]! * c.gain;
+        out.right[at + i]! += unit.right[i]! * c.gain;
+      }
+    }
+    return out;
+  });
+
+  // The voice sets the level: it is normalised first, the bed sits under it, the effects at their designed level.
+  const v = voice ? integratedLufs(voice) : -Infinity;
+  const voiceN = voice && Number.isFinite(v) ? scaled(voice, Math.pow(10, (lufs - v) / 20)) : null;
+  const bedLufs = integratedLufs(bedRaw);
+  const bedTarget = lufs + recipe.musicDb;
+  const bed = Number.isFinite(bedLufs) ? scaled(bedRaw, Math.pow(10, (bedTarget - bedLufs) / 20)) : bedRaw;
+  const ducked = voiceN ? duckUnder(bed, voiceN, { depthDb: recipe.duckDb }) : bed;
+  const stems = [...(voiceN ? [voiceN] : []), ducked, fx, ...placed];
+  const mix = mixStems(samples, sr, stems);
+  const out = voiceN ? normalizeLoudness(mix, lufs, recipe.loudness.truePeak).out : mix;
+  return { track: out, used: { music, effects, loudnessLufs: voiceN ? lufs : Math.round(integratedLufs(out) * 10) / 10, ducked: Boolean(voiceN) } };
+}
+

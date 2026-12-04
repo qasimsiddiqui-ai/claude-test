@@ -215,6 +215,8 @@ export type AssetStillInput = {
   /** URL the renderer's browser can load the asset from. */
   url: string;
   name?: string;
+  /** An image's author and licence, as the style prints it beside the image. */
+  credit?: string;
   outDir: string;
   signal?: AbortSignal;
 };

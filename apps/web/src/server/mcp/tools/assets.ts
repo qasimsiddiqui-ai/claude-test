@@ -23,7 +23,7 @@ Larger binary files: request_upload with the kind gives a signed link; the same 
 export const uploadAssetTool = defineTool({
   name: "upload_asset",
   title: "Upload asset",
-  description: `Store an asset for a video after its checks (ADR: an asset is description, never code). Errors refuse it and nothing is stored; warnings say what restyling cannot fix. Returns \`asset:<id>\`: put it in the script where the style takes that kind (Pixel Machine: meta.object for a parts object or a model, a scene's pictures for an SVG), or name a sound or recipe in save_script's sound.music / sound.effects (ref). Look at parts objects, models and SVGs with preview_asset. Uploading again stores a new asset; point the script at the new id. To reuse something from the Library, use use_library_item instead of uploading again.\n\n${KIND_HELP}`,
+  description: `Store an asset for a video after its checks (ADR: an asset is description, never code). Errors refuse it and nothing is stored; warnings say what restyling cannot fix. Returns \`asset:<id>\`: put it in the script where the style takes that kind (Pixel Machine: meta.object for a parts object or a model, a scene's pictures for an SVG; Paper: an illustration's svg, a chart's data.table), or name a sound or recipe in save_script's sound.music / sound.effects (ref). Look at parts objects, models, SVGs and data tables with preview_asset. Uploading again stores a new asset; point the script at the new id. To reuse something from the Library, use use_library_item instead of uploading again.\n\n${KIND_HELP}`,
   input: z.object({
     workspace: workspaceArg,
     video: videoArg,
@@ -95,16 +95,17 @@ function summaryLine(kind: string, summary: unknown): string {
 function nextLine(kind: string, id: string) {
   if (kind === "parts") return `Put "asset:${id}" in the script (Pixel Machine: meta.object) and check it with preview_asset.`;
   if (kind === "model") return `Look at it restyled with preview_asset (assembled and exploded), then put "asset:${id}" in the script where the style takes a 3D model (Pixel Machine: meta.object). If it is good enough to reuse, promote_asset puts it in the Library.`;
-  if (kind === "svg") return `Look at it restyled with preview_asset, then put "asset:${id}" in the script where the style shows an SVG (Pixel Machine: a scene's pictures[].svg). If it is good enough to reuse, promote_asset puts it in the Library.`;
+  if (kind === "svg") return `Look at it restyled with preview_asset, then put "asset:${id}" in the script where the style shows an SVG (Pixel Machine: a scene's pictures[].svg; Paper: an illustration scene's svg). If it is good enough to reuse, promote_asset puts it in the Library.`;
   if (kind === "sound" || kind === "sound_recipe") return `Name it in save_script's sound: music or effects with ref "asset:${id}" and a one-line reason.`;
-  return `Put "asset:${id}" in the script where the style takes ${kind === "data" ? "a data table" : kind === "model" ? "a 3D model" : "an SVG"}. If it is good enough to reuse, promote_asset puts it in the Library for later videos in this style.`;
+  if (kind === "data") return `Put it in a chart as data: { table: "asset:${id}", label, columns } (Paper: line, bars, share) and look at it with preview_asset. If it is good enough to reuse, promote_asset puts it in the Library.`;
+  return `Put "asset:${id}" in the script where the style takes ${kind === "model" ? "a 3D model" : "an SVG"}. If it is good enough to reuse, promote_asset puts it in the Library for later videos in this style.`;
 }
 
 export const previewAssetTool = defineTool({
   name: "preview_asset",
   title: "Preview asset",
   description:
-    "Look at one asset alone in the video's style and size, restyled as the render will draw it: a parts-kit object or a 3D model assembled and exploded, an SVG as the style shows it (Pixel Machine: pixel art on a plate). If up-to-date stills exist they are returned as images; otherwise a worker job is queued (it takes a minute or more on a CPU worker): follow it with get_job, then call preview_asset again. Check proportions, roles (colours), outlines, the explode offsets and anything thinner than a pixel, and fix the asset with upload_asset.",
+    "Look at one asset alone in the video's style and size, restyled as the render will draw it: a parts-kit object or a 3D model assembled and exploded, an SVG as the style shows it (Pixel Machine: pixel art on a plate; Paper: line art), and in Paper a data table as a chart and an image in its paper frame with its credit. If up-to-date stills exist they are returned as images; otherwise a worker job is queued (it takes a minute or more on a CPU worker): follow it with get_job, then call preview_asset again. Check proportions, roles (colours), outlines, the explode offsets and anything thinner than a pixel, and fix the asset with upload_asset.",
   input: z.object({
     workspace: workspaceArg,
     video: videoArg,
@@ -114,7 +115,7 @@ export const previewAssetTool = defineTool({
   annotations: WRITE,
   async run(args, session): Promise<CallToolResult> {
     const { ctx, video } = await session.video(args.workspace, args.video);
-    const asset = await getDescriptionAsset(ctx, video.id, args.asset);
+    const asset = await getDescriptionAsset(ctx, video.id, args.asset, video);
     const pv = await assetPreviews(ctx, video, asset);
     if (pv.fresh && !args.refresh) {
       const content: CallToolResult["content"] = [{ type: "text", text: `asset:${asset.id} ("${asset.label ?? asset.filename}") in ${video.styleId} v${video.styleVersion} at ${video.size}, restyled:` }];

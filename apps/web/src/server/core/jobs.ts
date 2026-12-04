@@ -98,6 +98,7 @@ export async function buildPayload(ctx: Ctx, job: JobRow, video: VideoRow): Prom
       kind: asset.kind as PreviewableAssetKind,
       url: await jobReadUrl(ctx, asset.id),
       name: asset.label ?? undefined,
+      ...(asset.kind === "image" ? { credit: [asset.author, asset.license].filter(Boolean).join(", ") || undefined } : {}),
       style: { id: video.styleId, version: video.styleVersion },
       size: video.size,
       inputHash: await previewHash(asset, video),

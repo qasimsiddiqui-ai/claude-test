@@ -10,6 +10,7 @@
 //   ... --spec my.json   render this spec instead of the format's example (output: out/<format>-<file name>/)
 //   ... --size 16:9      render the example in another size (9:16, 16:9, 1:1; output: out/<format>-16x9/)
 //   ... --asset pixel-padlock   stills of one fixture asset alone in the style (assembled and exploded)
+//   paper --asset paper-vault   (Paper: a data table, SVG or image fixture; the kind comes from the file)
 //   ... --gl swangle   Chromium GL backend (default: $STUDIO_CHROMIUM_GL, else "angle").
 //                      The 3D format (explainer3d) needs WebGL: use swangle on a machine without a GPU.
 //
@@ -124,10 +125,14 @@ const main = async () => {
       if (!style?.assets?.length) throw new Error(`Style ${positionals[0]} takes no assets`);
       const size = opt.size && isSize(opt.size) ? opt.size : "9:16";
       const outDir = path.join(pkg, "out", `asset-${opt.asset}-${size.replace(":", "x")}`);
+      const file = readdirSync(fixtures).find((f) => f.replace(/\.[^.]+$/, "") === opt.asset);
+      if (!file) throw new Error(`No fixture named ${opt.asset}`);
+      const ext = path.extname(file);
+      const kind = style.id === "paper" ? (ext === ".svg" ? "svg" : ext === ".json" ? "data" : "image") : ext === ".svg" ? "svg" : style.assets[0]!.kind;
       const server = await serve([fixtures]);
       try {
         const t0 = Date.now();
-        const stills = await renderer.assetStills!({ style: { id: style.id, version: style.version }, size, kind: style.assets[0]!.kind, url: `${server.base}/${opt.asset}.json`, outDir });
+        const stills = await renderer.assetStills!({ style: { id: style.id, version: style.version }, size, kind, url: `${server.base}/${file}`, outDir, name: opt.asset, credit: kind === "image" ? "Render: Shorts Studio (own work), CC0" : undefined });
         console.log(`asset ${opt.asset} in ${((Date.now() - t0) / 1000).toFixed(1)} s:`);
         for (const s of stills) console.log(`  ${s.view}: ${s.file}`);
       } finally {

@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { getStyle, pixelMachineStyle as pm, validateSpec } from "@studio/formats";
+import { getStyle, paperStyle, pixelMachineStyle as pm, validateSpec } from "@studio/formats";
 import { buildTimeline } from "@studio/video-spec";
 import { ASSET_PREVIEWS, SUPPORTED_FORMATS } from "../remotion/supported";
-import { chiptune, duckUnder, encodeWav, fitMusic, integratedLufs, mixNarration, mixSoundtrack, placeAt, SAMPLE_RATE, soundtrackFor, type Stereo } from "./index";
+import { ambientBed, chiptune, duckUnder, encodeWav, fitMusic, integratedLufs, mixNarration, mixPaper, mixSoundtrack, narratedSoundtrack, placeAt, SAMPLE_RATE, soundtrackFor, type Stereo } from "./index";
 
 const spec = validateSpec(pm.pixelMachineExample).spec!;
 
@@ -40,7 +40,7 @@ describe("pixel-machine in the renderer", () => {
 
   it("the fixture object is the registry's example object (scripts/write-fixture-objects.ts)", () => {
     const fixture = JSON.parse(readFileSync(new URL("../../fixtures/pixel-padlock.json", import.meta.url), "utf8"));
-    expect(fixture).toEqual(getStyle("pixel-machine")!.assets![0]!.example.value);
+    expect(fixture).toEqual(getStyle("pixel-machine")!.assets![0]!.example!.value);
     expect(pm.validatePartsObject(fixture).ok).toBe(true);
   });
 });
@@ -142,5 +142,55 @@ describe("the mixing order of a narration-free style", { timeout: 60_000 }, () =
     expect(m.used.music).toEqual({ source: "style" });
     expect(m.used.effects.find((e) => e.cue === "card")).toEqual({ cue: "card", source: "file", assetId: "ast_boom", name: "Boom", count: s.sfx.filter((x) => x.kind === "card").length });
     expect(m.used.effects.filter((e) => e.source === "file")).toHaveLength(1);
+  });
+});
+
+describe("Paper: narration with a generated bed", () => {
+  const paper = validateSpec(paperStyle.paperExample("9:16")).spec!;
+  const t = buildTimeline(paper);
+  const n = Math.ceil((t.totalFrames / t.fps) * SAMPLE_RATE);
+  // A "voice": a tone while each line is spoken, silence between lines.
+  const voice: Stereo = { left: new Float32Array(n), right: new Float32Array(n), sampleRate: SAMPLE_RATE };
+  for (const s of t.scenes)
+    for (const l of s.lines)
+      for (let i = Math.round((l.startFrame / t.fps) * SAMPLE_RATE); i < Math.min(n, Math.round((l.endFrame / t.fps) * SAMPLE_RATE)); i++) voice.left[i] = voice.right[i] = 0.2 * Math.sin((2 * Math.PI * 180 * i) / SAMPLE_RATE);
+
+  it("is drawn and voiced by the renderer, with previews of data, SVGs and images", () => {
+    expect(SUPPORTED_FORMATS).toContainEqual({ id: "paper", versions: [1] });
+    expect(ASSET_PREVIEWS).toContainEqual({ id: "paper", versions: [1], kinds: ["data", "svg", "image"] });
+    expect(narratedSoundtrack(paper)).toBe(true);
+    expect(narratedSoundtrack(spec)).toBe(false);
+  });
+
+  it("mixes the voice at -16 LUFS over the ducked bed, with every effect cue", () => {
+    const m = mixPaper(paper, {}, voice, null);
+    expect(m.track.left.length).toBe(n);
+    expect(integratedLufs(m.track)).toBeCloseTo(-16, 0);
+    expect(m.used).toMatchObject({ music: { source: "style" }, loudnessLufs: -16, ducked: true });
+    expect(m.used.effects.map((e) => e.cue).sort()).toEqual(["shimmer", "thump", "tick", "whoosh"]);
+    // Under the voice the bed sits far below it.
+    const bed = mixPaper(paper, {}, null, null).track;
+    expect(integratedLufs(bed)).toBeLessThan(-30);
+    const again = mixPaper(paper, {}, voice, null);
+    expect(Buffer.from(encodeWav(again.track)).equals(Buffer.from(encodeWav(m.track)))).toBe(true);
+  }, 60_000);
+
+  it("a chosen music file replaces the bed; a chosen effect file its cue", () => {
+    const track = sine(8, 0.3, 220);
+    const boom = sine(0.2, 0.8, 90);
+    const m = mixPaper(paper, {}, voice, { music: { source: "file", audio: track, tempo: 92, assetId: "ast_music" }, effects: [{ cue: "thump", audio: boom, assetId: "ast_boom" }] });
+    expect(m.used.music).toMatchObject({ source: "file", assetId: "ast_music" });
+    expect(m.used.effects.find((e) => e.cue === "thump")).toMatchObject({ source: "file", assetId: "ast_boom" });
+    expect(m.used.effects.find((e) => e.cue === "tick")?.source).toBe("generated");
+    expect(integratedLufs(m.track)).toBeCloseTo(-16, 0);
+  }, 60_000);
+
+  it("the bed swells at act changes", () => {
+    const r = paperStyle.ambientFromRecipe(paperStyle.PAPER_SOUND_RECIPE);
+    const s = 6 * SAMPLE_RATE;
+    const flat = ambientBed(r, { samples: s * 2, sampleRate: SAMPLE_RATE });
+    const swell = ambientBed(r, { samples: s * 2, sampleRate: SAMPLE_RATE, swells: [6] });
+    const rms = (x: Stereo) => Math.sqrt(x.left.slice(s - 4410, s + 4410).reduce((a, v) => a + v * v, 0) / 8820);
+    expect(rms(swell)).toBeGreaterThan(rms(flat) * 1.5);
   });
 });

@@ -40,10 +40,11 @@ import {
 import { checkLayout } from "./check";
 import { COMPOSITION_ID_CONST } from "./composition-id";
 import { ASSET_COMPOSITION_ID, ASSET_PREVIEWS, ASSET_VIEWS, SUPPORTED_FORMATS } from "./remotion/supported";
-import { encodeWav, generatesSoundtrack, mixNarration, mixSoundtrack, SAMPLE_RATE, type ChosenSound, type Stereo } from "./sound";
+import { encodeWav, generatesSoundtrack, mixNarration, mixPaper, mixSoundtrack, narratedSoundtrack, SAMPLE_RATE, type ChosenSound, type Stereo } from "./sound";
+import type { DataTable } from "@studio/assets";
 
 export { checkLayout } from "./check";
-export { soundtrackFor, mixSoundtrack, mixNarration, chiptune, encodeWav } from "./sound";
+export { soundtrackFor, mixSoundtrack, mixNarration, mixPaper, chiptune, encodeWav } from "./sound";
 export type { ShortProps } from "./remotion/props";
 
 export const RENDERER_ID = "remotion";
@@ -171,6 +172,20 @@ async function checkObjects(spec: VideoSpec, assets: Record<string, string>) {
   if (errors.length) throw new Error(`The script and its object disagree:\n${errors.slice(0, 10).map((i) => `- ${i.message}`).join("\n")}`);
 }
 
+/** The data tables a Paper spec's charts read (its effect cues tick on their rows). */
+async function paperTables(spec: VideoSpec, assets: Record<string, string>): Promise<Record<string, DataTable>> {
+  const out: Record<string, DataTable> = {};
+  if (!narratedSoundtrack(spec)) return out;
+  for (const s of spec.scenes as { data?: { table?: string } }[]) {
+    const id = assetIdOf(s.data?.table);
+    const url = id ? assets[id] : undefined;
+    if (!id || !url || out[id]) continue;
+    const res = await fetch(url);
+    if (res.ok) out[id] = (await res.json()) as DataTable;
+  }
+  return out;
+}
+
 const DEFAULT_ENTRY = fileURLToPath(new URL("./remotion/index.ts", import.meta.url));
 
 export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Renderer {
@@ -255,7 +270,7 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
     async assetStills(input): Promise<AssetStillOutput[]> {
       const support = ASSET_PREVIEWS.find((a) => a.id === input.style.id && a.versions.includes(input.style.version));
       if (!support || !support.kinds.includes(input.kind)) throw new Error(`The Remotion renderer cannot preview ${input.kind} assets in ${input.style.id} v${input.style.version}.`);
-      const inputProps = { style: input.style, size: input.size, objectUrl: input.url, name: input.name, kind: input.kind };
+      const inputProps = { style: input.style, size: input.size, objectUrl: input.url, name: input.name, kind: input.kind, credit: input.credit };
       const [serve, puppeteerInstance] = await Promise.all([getServeUrl(), getBrowser()]);
       const composition = await selectComposition({ serveUrl: serve, id: ASSET_COMPOSITION_ID, inputProps, puppeteerInstance, chromiumOptions, logLevel });
       await mkdir(input.outDir, { recursive: true });
@@ -305,11 +320,12 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
       const ffmpeg = opts.ffmpegPath || process.env.FFMPEG_PATH?.trim() || "ffmpeg";
       const narrated = Object.keys(audio).length > 0;
       // A style without narration gets its soundtrack mixed in after the picture renders: the chosen
-      // music and effects, else generated from the recipe. A narrated style with chosen music gets it
-      // ducked under the voice (the hook for Paper).
+      // music and effects, else generated from the recipe. Paper mixes the rendered voice with its bed
+      // and effects (chosen files win). Another narrated style with chosen music gets it ducked under the voice.
       const generate = !narrated && generatesSoundtrack(spec);
-      const duck = narrated && input.sound?.music?.source === "file";
-      const remix = generate || duck;
+      const paper = narratedSoundtrack(spec);
+      const duck = !paper && narrated && input.sound?.music?.source === "file";
+      const remix = generate || duck || paper;
       const pictureFile = remix ? path.join(input.outDir, draft ? "draft-picture.mp4" : "final-picture.mp4") : file;
       await renderMedia({
         serveUrl: url,
@@ -336,6 +352,12 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
         if (generate) {
           const chosen = await decodeChosen(ffmpeg, input.sound, input.signal);
           const mixed = mixSoundtrack(spec, { lineDurationsMs: {} }, chosen)!;
+          wavBytes = encodeWav(mixed.track);
+          sounds = mixed.used;
+        } else if (paper) {
+          const chosen = await decodeChosen(ffmpeg, input.sound, input.signal);
+          const voice = narrated ? await decodeAudio(ffmpeg, pictureFile, input.signal) : null;
+          const mixed = mixPaper(spec, clipTimelineOptions(audio), voice, chosen, { tables: await paperTables(spec, input.assets) });
           wavBytes = encodeWav(mixed.track);
           sounds = mixed.used;
         } else {

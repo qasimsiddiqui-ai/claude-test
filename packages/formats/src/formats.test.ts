@@ -13,8 +13,8 @@ const errors = <T extends { severity: string }>(issues: T[]) => issues.filter((i
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 describe("registry", () => {
-  it("lists the four legacy styles and Pixel Machine", () => {
-    expect(listStyles().map((f) => f.id).sort()).toEqual(["explainer3d", "listicle", "news", "pixel-machine", "versus"]);
+  it("lists the four legacy styles, Pixel Machine and Paper", () => {
+    expect(listStyles().map((f) => f.id).sort()).toEqual(["explainer3d", "listicle", "news", "paper", "pixel-machine", "versus"]);
     expect(validateSpec({ ...getStyle("news")!.example, format: { id: "nope", version: 1 } }).issues[0]?.code).toBe("style.unknown");
     expect(listAllStyleVersions()).toContainEqual({ id: "news", versions: [1] });
     expect(getStyle("news")?.version).toBe(1);
@@ -28,7 +28,8 @@ describe("registry", () => {
         const r = validateSpec(f.example);
         expect(errors(r.issues)).toEqual([]);
         expect(r.ok).toBe(true);
-        const s = buildTimeline(r.spec!).totalFrames / 30;
+        const t = buildTimeline(r.spec!);
+        const s = t.totalFrames / t.fps;
         expect(s).toBeGreaterThanOrEqual(f.sizes[0]!.targetSeconds.min);
         expect(s).toBeLessThanOrEqual(f.sizes[0]!.targetSeconds.max);
       });

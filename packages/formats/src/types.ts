@@ -35,19 +35,26 @@ export type AssetIssue = { severity: "error" | "warning"; code: string; message:
 
 /**
  * A kind of asset a style takes from upload_asset (ADR-0002: description, never
- * code), with its upload checks. Milestone 2 has "parts" (parts-kit objects);
- * SVG, glTF models and sound recipes slot in as more kinds.
+ * code), with its checks. `parts` is a style's own kind (a parts-kit object,
+ * checked by `check` on upload). The checked kinds of @studio/assets (svg,
+ * model, data) and images are checked on upload by the studio; a style lists
+ * them here to say how it draws them (`description`, `restyle`) and to add its
+ * own checks (`check`, run by restyleNotes and the tests).
  */
 export type StyleAssetKind = {
-  kind: "parts";
+  kind: "parts" | "svg" | "model" | "data" | "image";
   /** What the asset is stored as. */
   contentType: string;
   maxBytes: number;
   description: string;
-  /** JSON Schema of the asset, for get_style. */
-  schema: () => object;
+  /** How the style restyles it at render (get_style shows it). */
+  restyle?: string;
+  /** Where a script uses it, e.g. "illustration.svg". */
+  usedBy?: string[];
+  /** JSON Schema of the asset, for get_style (JSON kinds the style defines). */
+  schema?: () => object;
   /** An example asset that passes the checks (the example spec uses it). */
-  example: { id: string; name: string; value: unknown };
+  example?: { id: string; name: string; value: unknown };
   /** Parse and check an uploaded value. `summary` goes back to Claude. */
   check(value: unknown): { ok: boolean; issues: AssetIssue[]; summary?: unknown };
 };
@@ -105,7 +112,7 @@ export interface StyleSource<S extends VideoSpec = VideoSpec> {
    * What restyling will do to an uploaded SVG or model in this style (role of
    * each material, part ids, ...): notes and warnings for upload_asset's answer.
    */
-  restyleNotes?(kind: "svg" | "model", bytes: Uint8Array, name: string): { notes: string[]; issues: AssetIssue[] } | null;
+  restyleNotes?(kind: "svg" | "model" | "data", bytes: Uint8Array, name: string): { notes: string[]; issues: AssetIssue[] } | null;
 }
 
 export type BlockField = {

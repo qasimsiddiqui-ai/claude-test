@@ -115,16 +115,20 @@ export const getStyleTool = defineTool({
     if (parts.has("assets")) {
       const kit = s.partsKit;
       const lines: string[] = [kit ? "\n## Assets and the parts kit" : "\n## Assets"];
-      for (const a of s.assets ?? []) lines.push(`upload_asset takes kind \`${a.kind}\` (${a.contentType}, at most ${Math.round(a.maxBytes / 1024)} KB): ${a.description}`);
-      for (const k of UPLOAD_KINDS) lines.push(`upload_asset takes kind \`${k}\` (${KIND_RULES[k].contentTypes.join(", ")}, at most ${Math.round(KIND_RULES[k].maxBytes / 1024)} KB): ${KIND_RULES[k].description}`);
+      const described = new Set((s.assets ?? []).map((a) => a.kind as string));
+      for (const a of s.assets ?? []) {
+        const how = a.kind === "image" ? "add_image or request_upload (with licence and author)" : `upload_asset kind \`${a.kind}\``;
+        lines.push(`${a.kind === "image" ? "Images" : `Kind \`${a.kind}\``} (${how}, ${a.contentType}, at most ${Math.round(a.maxBytes / 1024)} KB): ${a.description}${a.restyle ? ` Restyling: ${a.restyle}` : ""}${a.usedBy?.length ? ` Used by: ${a.usedBy.join(", ")}.` : ""}`);
+      }
+      for (const k of UPLOAD_KINDS) if (!described.has(k)) lines.push(`upload_asset takes kind \`${k}\` (${KIND_RULES[k].contentTypes.join(", ")}, at most ${Math.round(KIND_RULES[k].maxBytes / 1024)} KB): ${KIND_RULES[k].description}`);
       if (kit) {
         lines.push(`\nPart kinds: ${kit.kinds.map((k) => `\`${k.kind}\` (${k.description})`).join("; ")}.`);
         lines.push(`\nPalette roles (parts name one; the style picks the colours): ${kit.roles.map((r) => `\`${r.role}\` (${r.description})`).join("; ")}.`);
         lines.push(`\nLimits: ${Object.entries(kit.limits).map(([k, v]) => `${k} ${v}`).join(", ")}.`);
       }
       for (const a of s.assets ?? []) {
-        lines.push(`\n### JSON Schema of a \`${a.kind}\` asset\n\n\`\`\`json\n${JSON.stringify(a.schema())}\n\`\`\``);
-        lines.push(`\n### Example \`${a.kind}\` asset: ${a.example.name} (the example script uses it as \`asset:${a.example.id}\`)\n\n\`\`\`json\n${JSON.stringify(a.example.value)}\n\`\`\``);
+        if (a.schema) lines.push(`\n### JSON Schema of a \`${a.kind}\` asset\n\n\`\`\`json\n${JSON.stringify(a.schema())}\n\`\`\``);
+        if (a.example) lines.push(`\n### Example \`${a.kind}\` asset: ${a.example.name} (the example script uses it as \`asset:${a.example.id}\`)\n\n\`\`\`json\n${JSON.stringify(a.example.value)}\n\`\`\``);
       }
       if (s.effectCues?.length)
         lines.push(
@@ -137,7 +141,7 @@ export const getStyleTool = defineTool({
       structured.uploadKinds = UPLOAD_KINDS.map((k) => ({ kind: k, contentTypes: KIND_RULES[k].contentTypes, maxBytes: KIND_RULES[k].maxBytes, description: KIND_RULES[k].description }));
       structured.soundRecipeSchema = soundRecipeJsonSchema();
       structured.partsKit = kit ?? null;
-      structured.assets = (s.assets ?? []).map((a) => ({ kind: a.kind, contentType: a.contentType, maxBytes: a.maxBytes, description: a.description, schema: a.schema(), example: a.example }));
+      structured.assets = (s.assets ?? []).map((a) => ({ kind: a.kind, contentType: a.contentType, maxBytes: a.maxBytes, description: a.description, restyle: a.restyle ?? null, usedBy: a.usedBy ?? [], schema: a.schema?.() ?? null, example: a.example ?? null }));
       structured.palette = s.palette ?? null;
       structured.soundRecipe = s.soundRecipe ?? null;
       structured.effectCues = s.effectCues ?? [];

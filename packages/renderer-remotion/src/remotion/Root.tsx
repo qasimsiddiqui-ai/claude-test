@@ -6,7 +6,7 @@ import type { ShortProps } from "./props";
 import { AssetPreview, Short } from "./Short";
 import { ASSET_COMPOSITION_ID } from "./supported";
 import { SIZE_DIMENSIONS } from "@studio/video-spec";
-import type { AssetPreviewProps } from "./formats/pixel-machine/PixelMachineShort";
+import type { AssetPreviewProps } from "./Short";
 
 export { COMPOSITION_ID_CONST as COMPOSITION_ID } from "../composition-id";
 import { COMPOSITION_ID_CONST as COMPOSITION_ID } from "../composition-id";
@@ -25,6 +25,9 @@ const FIXTURES = [
   "tiangong-station-render.jpg",
   "wentian-lab-interior.jpg",
   "pixel-padlock.json",
+  "paper-gold-price.json",
+  "paper-vault.svg",
+  "paper-bullion.jpg",
 ];
 const fixtureAssets = () => Object.fromEntries(FIXTURES.map((f) => [f.replace(/\.[^.]+$/, ""), staticFile(f)]));
 
@@ -46,6 +49,7 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="Listicle-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("listicle")} calculateMetadata={calculateMetadata} />
     <Composition id="Explainer3d-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("explainer3d")} calculateMetadata={calculateMetadata} />
     <Composition id="PixelMachine-example" component={Short} durationInFrames={900} fps={30} width={1080} height={1920} defaultProps={studio("pixel-machine")} calculateMetadata={calculateMetadata} />
+    <Composition id="Paper-example" component={Short} durationInFrames={900} fps={24} width={1080} height={1920} defaultProps={studio("paper")} calculateMetadata={calculateMetadata} />
     <Composition
       id={ASSET_COMPOSITION_ID}
       component={AssetPreview}

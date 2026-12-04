@@ -44,8 +44,11 @@ import { EnvelopeSchema, VoiceSchema, WordTimingSchema } from "@studio/video-spe
  * 6 (milestone 4, part A): every voice clip in a tts result carries its word
  * timings (`words`: one {word, startMs, endMs} per spoken word of the line),
  * and stills and render payloads pass them on with each clip (`audio[].words`).
+ * 7 (milestone 4, part B): `asset_still` draws data tables (as a chart) and
+ * images (in their frame) too, for Paper; its payload carries an image's
+ * `credit` (author and licence).
  */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 export const JOB_URL_TTL_SECONDS = 6 * 60 * 60;
 /** A running job without progress or heartbeat for this long goes back to the queue. */
 export const JOB_LEASE_SECONDS = 120;
@@ -150,8 +153,8 @@ export const RenderPayloadSchema = RenderBase.extend({
 });
 export type RenderPayload = z.infer<typeof RenderPayloadSchema>;
 
-/** Kinds of asset an `asset_still` job can draw: parts-kit objects and models (assembled, exploded), SVGs (as the style shows them). */
-export const PreviewableAssetKindSchema = z.enum(["parts", "model", "svg"]);
+/** Kinds of asset an `asset_still` job can draw: parts-kit objects and models (assembled, exploded), SVGs (as the style shows them), data tables (as a chart), images (framed). */
+export const PreviewableAssetKindSchema = z.enum(["parts", "model", "svg", "data", "image"]);
 export type PreviewableAssetKind = z.infer<typeof PreviewableAssetKindSchema>;
 
 export const AssetStillPayloadSchema = z.object({
@@ -163,6 +166,8 @@ export const AssetStillPayloadSchema = z.object({
   kind: PreviewableAssetKindSchema,
   url: SignedUrl,
   name: z.string().optional(),
+  /** An image's author and licence, printed beside it (kind image). */
+  credit: z.string().max(300).optional(),
   /** The video's style (id and version) and size: the asset is drawn as that video would draw it. */
   style: z.object({ id: z.string(), version: z.number().int().min(1) }),
   size: z.enum(["9:16", "16:9", "1:1"]),

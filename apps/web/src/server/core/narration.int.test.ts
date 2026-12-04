@@ -125,4 +125,24 @@ describe("get_style", () => {
     const pm = text(await getStyleTool.run({ style: "pixel-machine", parts: ["guide"] }, session()));
     expect(pm).not.toMatch(/Spoken and shown/);
   });
+
+  it("Paper: the guide with word anchors, every block with its fields, the sizes, the assets it draws", async () => {
+    const r = await getStyleTool.run({ style: "paper" }, session());
+    const t = text(r);
+    expect(t).toMatch(/# Style `paper` v1: Paper \(draft\)/);
+    expect(t).toMatch(/9:16 \(30–120s, best 45–95s\); 16:9 \(30–720s/);
+    expect(t).toMatch(/default voice `kokoro\/am_michael` at speed 1.1/);
+    expect(t).toMatch(/`rack` \(Rack focus/);
+    expect(t).toMatch(/## Script formula/);
+    expect(t).toMatch(/## Word anchors/);
+    for (const b of ["title", "headline", "quote", "stat", "line", "bars", "share", "world", "usmap", "objects", "illustration", "photo", "ending"]) expect(t).toContain(`- **${b}**`);
+    expect(t).toMatch(/`highlightAt` \(optional\)/);
+    expect(t).toMatch(/Kind `data` \(upload_asset kind `data`.*Restyling:/);
+    expect(t).toMatch(/Images \(add_image or request_upload/);
+    expect(t).toMatch(/"generator":"ambient"/);
+    const s = r.structuredContent as { assets: { kind: string; restyle: string | null }[]; blocks: { type: string }[]; sizes: { size: string }[] };
+    expect(s.assets.map((a) => a.kind)).toEqual(["data", "svg", "image"]);
+    expect(s.blocks).toHaveLength(13);
+    expect(s.sizes.map((x) => x.size)).toEqual(["9:16", "16:9", "1:1"]);
+  });
 });

@@ -91,8 +91,36 @@ describe("upload_asset and preview_asset", () => {
       const shown = await previewAssetTool.run({ video: v.number, asset: ref }, session());
       expect(shown.content.filter((c) => c.type === "image")).toHaveLength(views.length);
     }
-    // Data tables have no still.
-    await expect(previewAssetTool.run({ video: v.number, asset: (data.structuredContent as { ref: string }).ref }, session())).rejects.toThrow(/draws parts-kit objects, 3D models and SVGs/);
+    // Pixel Machine draws no data table alone (Paper does).
+    await expect(previewAssetTool.run({ video: v.number, asset: (data.structuredContent as { ref: string }).ref }, session())).rejects.toThrow(/draws Pixel Machine's kinds parts, model, svg/);
+  });
+
+  it("Paper: data tables, SVGs and images are previewed as the style draws them, images with their credit", async () => {
+    const v = await createVideo(ctx, { title: "Gold", styleId: "paper", size: "9:16" });
+    const data = await uploadAssetTool.run({ video: v.number, kind: "data", name: "Gold price", content: "period,usd\n2022,1800\n2023,1941" }, session());
+    expect(data.isError).toBeFalsy();
+    expect(text(data)).toMatch(/"label": "period"/);
+    const svg = await uploadAssetTool.run({ video: v.number, kind: "svg", name: "Vault", content: '<svg viewBox="0 0 20 10"><rect width="20" height="10" fill="#fff" stroke="#000"/><circle cx="5" cy="5" r="2" fill="#f00"/></svg>' }, session());
+    expect(text(svg)).toMatch(/line art/);
+    expect(text(svg)).toMatch(/accent/);
+    const image = await ctx.repo.assets.create({ videoId: v.id, kind: "image", filename: "bars.jpg", contentType: "image/jpeg", sizeBytes: 4, label: "Bars", license: "CC BY 4.0", author: "A. Author", status: "ready", createdBy: ctx.userId });
+    const worker = await registerWorker(ctx, {
+      protocol: PROTOCOL_VERSION,
+      jobTypes: ["asset_still"],
+      renderers: [{ id: "remotion", version: "t", styles: [{ id: "paper", versions: [1] }], assets: [{ id: "paper", versions: [1], kinds: ["data", "svg", "image"] }] }],
+      voices: [],
+    });
+    for (const [ref, kind] of [
+      [(data.structuredContent as { ref: string }).ref, "data"],
+      [(svg.structuredContent as { ref: string }).ref, "svg"],
+      [`asset:${image.id}`, "image"],
+    ] as const) {
+      const queued = await previewAssetTool.run({ video: v.number, asset: ref }, session());
+      expect(queued.structuredContent).toMatchObject({ queued: true });
+      const payload = await runNextJob(ctx, worker);
+      expect(payload).toMatchObject({ type: "asset_still", kind, style: { id: "paper", version: 1 } });
+      if (kind === "image") expect(payload).toMatchObject({ credit: "A. Author, CC BY 4.0" });
+    }
   });
 
   it("a worker that previews only parts-kit objects is not handed a model's preview", async () => {

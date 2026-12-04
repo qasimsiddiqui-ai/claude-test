@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { AbsoluteFill } from "remotion";
 import { buildTimeline } from "@studio/video-spec";
-import type { explainer3dStyle, listicleStyle, newsStyle, pixelMachineStyle, versusStyle } from "@studio/formats";
+import type { explainer3dStyle, listicleStyle, newsStyle, paperStyle, pixelMachineStyle, versusStyle } from "@studio/formats";
 import { audioTimeline, type ShortProps } from "./props";
 import { AssetsProvider } from "./shared/assets";
 import { AudioTrack } from "./shared/AudioTrack";
@@ -11,7 +11,12 @@ import { Explainer3dShort } from "./formats/explainer3d/Explainer3dShort";
 import { ListicleShort } from "./formats/listicle/ListicleShort";
 import { NewsShort } from "./formats/news/NewsShort";
 import { VersusShort } from "./formats/versus/VersusShort";
-import { PixelMachineAssetV1, PixelMachineV1, type AssetPreviewProps } from "./formats/pixel-machine/PixelMachineShort";
+import { PixelMachineAssetV1, PixelMachineV1, type AssetPreviewProps as PixelAssetProps } from "./formats/pixel-machine/PixelMachineShort";
+import { PaperV1 } from "./formats/paper/PaperShort";
+import { PaperAssetV1 } from "./formats/paper/PaperAsset";
+
+/** Props of the asset still: one asset alone in its style (preview_asset). `credit` is an image's author and licence. */
+export type AssetPreviewProps = Omit<PixelAssetProps, "kind"> & { kind?: string; credit?: string };
 
 export { ASSET_COMPOSITION_ID, ASSET_PREVIEWS, SUPPORTED_FORMATS } from "./supported";
 
@@ -40,6 +45,9 @@ export const Short: React.FC<ShortProps> = ({ spec, assets, audio }) => {
     case "pixel-machine@1":
       body = <PixelMachineV1 spec={spec as pixelMachineStyle.PixelMachineSpec} timeline={timeline} />;
       break;
+    case "paper@1":
+      body = <PaperV1 spec={spec as paperStyle.PaperSpec} timeline={timeline} />;
+      break;
     default:
       body = (
         <AbsoluteFill style={{ backgroundColor: "#111", color: "#fff", fontFamily: BODY, fontSize: 48, alignItems: "center", justifyContent: "center" }}>
@@ -58,7 +66,8 @@ export const Short: React.FC<ShortProps> = ({ spec, assets, audio }) => {
 
 /** The asset still: one asset alone in its style (preview_asset). Keyed by style id and version. */
 export const AssetPreview: React.FC<AssetPreviewProps> = (props) => {
-  if (props.style.id === "pixel-machine" && props.style.version === 1) return <PixelMachineAssetV1 {...props} />;
+  if (props.style.id === "pixel-machine" && props.style.version === 1) return <PixelMachineAssetV1 {...(props as PixelAssetProps)} />;
+  if (props.style.id === "paper" && props.style.version === 1) return <PaperAssetV1 {...props} />;
   return (
     <AbsoluteFill style={{ backgroundColor: "#111", color: "#fff", fontFamily: BODY, fontSize: 48, alignItems: "center", justifyContent: "center" }}>
       No asset preview for {props.style.id} v{props.style.version}
