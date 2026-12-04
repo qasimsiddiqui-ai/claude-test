@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CHIPTUNE_EXAMPLE } from "@studio/assets";
 import { workspaceRepo } from "@studio/db";
-import { pixelMachineStyle as pm } from "@studio/formats";
+import { pixelMachineStyle as pm } from "@studio/styles";
 import { seedWorkspace } from "../../../../../packages/db/src/test-utils";
 import { cubeGlb, toBase64, wavBytes } from "../../../../../packages/assets/src/fixtures";
 import type { Ctx } from "../context";

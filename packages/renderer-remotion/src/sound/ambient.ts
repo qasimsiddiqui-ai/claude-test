@@ -5,7 +5,7 @@
 // shimmer). Driven by the style's sound recipe (ambientFromRecipe). Ducking
 // under the voice happens in the mix (duckUnder). Deterministic, no samples.
 
-import type { paperStyle } from "@studio/formats";
+import type { paperStyle } from "@studio/styles";
 import { silence, type Stereo } from "./mix";
 
 type AmbientRecipe = paperStyle.AmbientRecipe;

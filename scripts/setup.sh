@@ -183,7 +183,7 @@ finish() {
   _clear
   printf '\n%s%s  ✓ Setup complete%s\n' "$BOLD" "$GREEN" "$RESET"
   (( ${#WRITTEN_ENV[@]} ))    && note "wrote ${#WRITTEN_ENV[@]} value(s) to $ENV_FILE: ${WRITTEN_ENV[*]}"
-  (( ${#WRITTEN_SECRET[@]} )) && note "set ${#WRITTEN_SECRET[@]} GitHub secret(s): ${WRITTEN_SECRET[*]}"
+  (( ${#WRITTEN_SECRET[@]} )) && note "set ${#WRITTEN_SECRET[@]} secret(s): ${WRITTEN_SECRET[*]}"
   if (( ${#SKIPPED[@]} )); then
     printf '\n'; warn "still to do by hand:"
     for s in "${SKIPPED[@]}"; do note "  - $s"; done
@@ -310,7 +310,7 @@ ask_secret GOOGLE_CLIENT_SECRET "Client secret (hidden; sent to Cloudflare in st
 # ── 7 ─────────────────────────────────────────────────────────────────────
 stage "Create tables and deploy"
 say "Applies packages/db/migrations to the remote D1 database, then builds and deploys the app."
-note "0002_styles_steps renames format/stage to style/step. On a database that already holds videos,"
+note "A new database gets 0000_init through 0003_library. On a database that already holds videos,"
 note "export it first: (cd apps/web && npx wrangler d1 export shorts-studio --remote --output backup.sql)"
 wr d1 migrations list DB --remote 2>&1 | tail -n 12 || true
 if confirm "Apply these migrations to the REMOTE database now?"; then
@@ -341,6 +341,8 @@ fi
 unset GOOGLE_CLIENT_SECRET
 open_url "$APP_URL"
 step "Sign in with Google and create your workspace."
+note "Pixel Machine and Paper are drafts until you publish them (DEPLOY.md, 'Publishing a style'):"
+note "until then owners and admins make pilot videos in them; members wait for a published style."
 step "Next: Settings → Workers → Add worker, then run the worker on any machine (DEPLOY.md step 8)."
 step "Then connect Claude Code and claude.ai to $APP_URL/mcp (DEPLOY.md step 9)."
 pause "Press Enter to finish"

@@ -5,27 +5,27 @@ A kanban production pipeline for short videos. Each video is made in a **style**
 - **Web app**: Next.js 16 on Cloudflare Workers, D1, R2, Better Auth (Google, invite-only, workspaces).
 - **MCP server** at `/mcp` for Claude Code and claude.ai.
 - **Worker** that claims voice, stills and render jobs over HTTPS.
-- **Styles** as self-contained folders; today the four legacy ones (news explainer, versus, listicle, 3D explainer). See `docs/PRODUCT.md`.
+- **Styles** as self-contained folders: Pixel Machine and Paper, drafts until the owner publishes them. See `docs/PRODUCT.md`.
 
 | Read | For |
 |---|---|
 | [PLAN.md](PLAN.md) | Design, decisions and their reasons |
 | [DEPLOY.md](DEPLOY.md) | Cloudflare, Google sign-in, deploy, worker, connecting Claude (or run `bash scripts/setup.sh`) |
-| [apps/worker/README.md](apps/worker/README.md) | Installing the worker on the GPU PC |
+| [apps/worker/README.md](apps/worker/README.md) | Installing the worker on any machine (voice with Kokoro, rendering) |
 | [apps/tts-server/README.md](apps/tts-server/README.md) | The local voice model server |
 | [apps/web/src/server/mcp/README.md](apps/web/src/server/mcp/README.md) | MCP tools and auth |
-| [packages/formats/README.md](packages/formats/README.md) | The style registry, and adding a style |
+| [packages/styles/README.md](packages/styles/README.md) | The style registry, and adding a style |
 
 ## Layout
 
 ```
 apps/web                    Next.js app: UI, API, /mcp, worker API
-apps/worker                 Runs on the GPU PC
-apps/tts-server             Voice model server (Python) on the GPU PC
+apps/worker                 Runs on any machine: voice and rendering
+apps/tts-server             Optional voice model server (Python) for a GPU PC
 packages/contracts          Wire protocol between app and worker
 packages/db                 D1 schema, migrations, workspace-scoped queries
 packages/video-spec         Style-independent video description, sizes, timing, subtitles
-packages/formats            The style registry: one folder per style
+packages/styles             The style registry: one folder per style
 packages/renderer-remotion  Remotion compositions and the renderer adapter
 ```
 

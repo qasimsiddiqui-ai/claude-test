@@ -1,14 +1,14 @@
 import React, { useMemo } from "react";
 import { AbsoluteFill } from "remotion";
 import { buildTimeline } from "@studio/video-spec";
-import type { paperStyle, pixelMachineStyle } from "@studio/formats";
+import type { paperStyle, pixelMachineStyle } from "@studio/styles";
 import { audioTimeline, type ShortProps } from "./props";
 import { AssetsProvider } from "./shared/assets";
 import { AudioTrack } from "./shared/AudioTrack";
 import { BODY } from "./shared/fonts";
-import { PixelMachineAssetV1, PixelMachineV1, type AssetPreviewProps as PixelAssetProps } from "./formats/pixel-machine/PixelMachineShort";
-import { PaperV1 } from "./formats/paper/PaperShort";
-import { PaperAssetV1 } from "./formats/paper/PaperAsset";
+import { PixelMachineAssetV1, PixelMachineV1, type AssetPreviewProps as PixelAssetProps } from "./styles/pixel-machine/PixelMachineShort";
+import { PaperV1 } from "./styles/paper/PaperShort";
+import { PaperAssetV1 } from "./styles/paper/PaperAsset";
 
 /** Props of the asset still: one asset alone in its style (preview_asset). `credit` is an image's author and licence. */
 export type AssetPreviewProps = Omit<PixelAssetProps, "kind"> & { kind?: string; credit?: string };

@@ -59,6 +59,26 @@ describe("D1 statement limits", () => {
     expect((await a.sources.list(v.id)).map((x) => x.fact).sort()).toEqual(items.map((x) => x.fact).sort());
     expect(Math.max(...counts)).toBeLessThanOrEqual(D1_MAX_VARIABLES);
   });
+
+  it("looks up many assets (a video page, a job's outputs) in statements of at most 100 bound variables", async () => {
+    const a = workspaceRepo(db, "wsA");
+    const v = await a.videos.create(baseVideo);
+    const ids: string[] = [];
+    for (let i = 0; i < 230; i++) ids.push((await a.assets.create({ videoId: v.id, kind: "image", contentType: "image/png", filename: `${i}.png`, status: "ready" })).id);
+    const counts: number[] = [];
+    const prepare = sqlite.prepare.bind(sqlite);
+    sqlite.prepare = ((sql: string) => {
+      counts.push((sql.match(/\?/g) ?? []).length);
+      return prepare(sql);
+    }) as typeof sqlite.prepare;
+    const found = await a.assets.getMany(ids);
+    const promoted = await a.library.assets.fromAssets(ids);
+    sqlite.prepare = prepare;
+    expect(found).toHaveLength(230);
+    expect(promoted).toEqual([]);
+    expect(Math.max(...counts)).toBeLessThanOrEqual(D1_MAX_VARIABLES);
+    expect(await a.assets.getMany([])).toEqual([]);
+  });
 });
 
 describe("job queue", () => {

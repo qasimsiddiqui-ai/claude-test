@@ -1,4 +1,4 @@
-// The style-independent part of every video. A style (see @studio/formats)
+// The style-independent part of every video. A style (see @studio/styles)
 // adds its own blocks and fields on top of this envelope; everything that
 // works across styles (timing, subtitles, voice, checks, the board, MCP) only
 // relies on what is declared here.

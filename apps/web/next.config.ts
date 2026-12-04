@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@studio/assets", "@studio/db", "@studio/formats", "@studio/video-spec", "@studio/contracts", "@studio/renderer-remotion"],
+  transpilePackages: ["@studio/assets", "@studio/db", "@studio/styles", "@studio/video-spec", "@studio/contracts", "@studio/renderer-remotion"],
   images: { unoptimized: true },
   turbopack: {
     rules: {

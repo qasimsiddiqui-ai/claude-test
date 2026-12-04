@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Remotion compositions for every format and the adapter that implements the Renderer interface. The adapter (\".\") is Node only; \"./compositions\" is browser-safe and used by the web app's preview player",
+  "description": "Remotion compositions for every style and the adapter that implements the Renderer interface. The adapter (\".\") is Node only; \"./compositions\" is browser-safe and used by the web app's preview player",
   "exports": {
     ".": "./src/index.ts",
     "./compositions": "./src/remotion/compositions.ts"
@@ -23,7 +23,7 @@
     "@remotion/renderer": "4.0.547",
     "@remotion/three": "4.0.547",
     "@studio/assets": "*",
-    "@studio/formats": "*",
+    "@studio/styles": "*",
     "@studio/video-spec": "*",
     "react": "19.3.0",
     "react-dom": "19.3.0",

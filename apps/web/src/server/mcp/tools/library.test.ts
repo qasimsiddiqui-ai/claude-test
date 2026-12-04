@@ -3,7 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CHIPTUNE_EXAMPLE } from "@studio/assets";
-import { pixelMachineStyle as pm } from "@studio/formats";
+import { pixelMachineStyle as pm } from "@studio/styles";
 import { cubeGlb, toBase64, wavBytes } from "../../../../../../packages/assets/src/fixtures";
 import type { Ctx } from "../../context";
 import { setupStudio } from "../../core/test-kit";

@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/server";
-import type { AssetIssue } from "@studio/formats";
+import type { AssetIssue } from "@studio/styles";
 import { assetPreviews, getDescriptionAsset, queueAssetPreview, uploadAsset, uploadKindsFor } from "../../core/assets";
 import { fail, ok } from "../results";
 import { WRITE, defineTool, videoArg, workspaceArg } from "./common";

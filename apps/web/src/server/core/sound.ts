@@ -7,7 +7,7 @@
 import { z } from "zod";
 import type { WorkerCapabilities } from "@studio/contracts";
 import type { AssetRow, VideoRow } from "@studio/db";
-import type { StyleDefinition } from "@studio/formats";
+import type { StyleDefinition } from "@studio/styles";
 import { VoiceSchema, type Voice } from "@studio/video-spec";
 import type { Ctx } from "../context";
 import { isOnline } from "./online";

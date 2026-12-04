@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STEPS } from "@studio/contracts";
-import { getStyle } from "@studio/formats";
+import { getStyle } from "@studio/styles";
 import { checkStepExit, deriveStepStatus, isSkipped, nextStep, renderFileChecks } from "./steps";
 import type { ApprovalState, LineState, VideoState } from "./state";
 

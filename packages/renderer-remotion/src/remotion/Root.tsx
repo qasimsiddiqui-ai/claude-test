@@ -1,6 +1,6 @@
 import React from "react";
 import { Composition, staticFile, type CalculateMetadataFunction } from "remotion";
-import { getStyle } from "@studio/formats";
+import { getStyle } from "@studio/styles";
 import { shortMetadata } from "./compositions";
 import type { ShortProps } from "./props";
 import { AssetPreview, Short } from "./Short";

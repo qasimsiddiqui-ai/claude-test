@@ -1,5 +1,5 @@
 // Script-line markup and subtitle line breaking. Pure functions shared by the
-// checks (here and in @studio/formats) and by every renderer, so what is
+// checks (here and in @studio/styles) and by every renderer, so what is
 // checked is exactly what is drawn.
 //
 // Markup in a line's text:

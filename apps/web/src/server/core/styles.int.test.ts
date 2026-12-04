@@ -10,7 +10,7 @@ import { setupStudio } from "./test-kit";
 const published = vi.hoisted(() => ({ ids: [] as string[] }));
 vi.mock("server-only", () => ({}));
 vi.mock("../env", async () => (await import("./test-kit")).envMock);
-vi.mock("@studio/formats", async (orig) => (await import("./test-kit")).publishStyles(await orig(), published.ids));
+vi.mock("@studio/styles", async (orig) => (await import("./test-kit")).publishStyles(await orig(), published.ids));
 
 const { newVideoOptions, setStyleEnabled, startRule, styleView, stylesView, stylesWaitingNote } = await import("./styles");
 const { createVideo } = await import("./pipeline");

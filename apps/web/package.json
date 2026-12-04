@@ -32,7 +32,7 @@
     "@studio/assets": "*",
     "@studio/contracts": "*",
     "@studio/db": "*",
-    "@studio/formats": "*",
+    "@studio/styles": "*",
     "@studio/renderer-remotion": "*",
     "@studio/video-spec": "*",
     "@tanstack/react-query": "5.108.4",

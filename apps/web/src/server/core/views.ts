@@ -2,7 +2,7 @@
 
 import { STEPS, STEP_LABELS, STOPS, isStop, type Step, type Stop } from "@studio/contracts";
 import type { JobRow, VideoRow } from "@studio/db";
-import { getStyle } from "@studio/formats";
+import { getStyle } from "@studio/styles";
 import { buildTimeline, clipTimelineOptions, estimateDurationSeconds } from "@studio/video-spec";
 import { normaliseRole, type Ctx } from "../context";
 import { background } from "../env";
@@ -77,6 +77,7 @@ export async function boardView(ctx: Ctx) {
   const cards: BoardCard[] = await Promise.all(
     videos.map(async (v) => {
       const j = jobByVideo.get(v.id);
+      const styleGone = !getStyle(v.styleId, v.styleVersion);
       return {
         id: v.id,
         number: v.number,
@@ -86,9 +87,10 @@ export async function boardView(ctx: Ctx) {
         styleVersion: v.styleVersion,
         size: v.size,
         step: v.step as Step,
-        stepStatus: v.stepStatus,
-        waitingAtStop: isStop(v.step) && v.stepStatus === "needs_review",
-        styleGone: !getStyle(v.styleId, v.styleVersion),
+        // A removed style's video may still have the status stored before the removal ("done"): it can move nowhere.
+        stepStatus: styleGone ? "todo" : v.stepStatus,
+        waitingAtStop: !styleGone && isStop(v.step) && v.stepStatus === "needs_review",
+        styleGone,
         position: v.position,
         assigneeId: v.assigneeId,
         thumbnailUrl: await thumb(ctx, v),
@@ -177,7 +179,7 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
       language: video.language,
       pilot: video.pilot,
       step: video.step as Step,
-      stepStatus: video.stepStatus,
+      stepStatus: state.style ? video.stepStatus : "todo",
       assigneeId: video.assigneeId,
       brief: video.brief,
       briefReady: video.briefReady,
@@ -268,7 +270,7 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
         stop: isStop(step),
         current: step === video.step,
         skipped: isSkipped(step, state),
-        status: step === video.step ? video.stepStatus : (row?.status ?? null),
+        status: step === video.step ? (state.style ? video.stepStatus : "todo") : (row?.status ?? null),
         startedAt: row?.startedAt?.toISOString() ?? null,
         finishedAt: row?.finishedAt?.toISOString() ?? null,
         check,

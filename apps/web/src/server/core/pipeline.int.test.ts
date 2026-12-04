@@ -234,6 +234,28 @@ describe("the eight steps", () => {
   });
 });
 
+describe("size limits (D1 keeps at most 2 MB a row)", () => {
+  it("refuses an oversized brief, too many sources, a huge source field and a huge script", async () => {
+    const { LIMITS } = await import("./pipeline");
+    const v = await createVideo(ctx, { title: "Gold", styleId: "paper" });
+    await expect(saveResearch(ctx, v.id, { ...research, brief: "x".repeat(LIMITS.briefChars + 1) })).rejects.toThrow(/brief is .* characters/);
+    const many = Array.from({ length: LIMITS.sources + 1 }, (_, i) => ({ fact: `f${i}`, url: `https://example.com/${i}` }));
+    await expect(saveResearch(ctx, v.id, { ...research, sources: many })).rejects.toThrow(/at most 300/);
+    await expect(saveResearch(ctx, v.id, { ...research, sources: [{ fact: "x".repeat(3000), url: "https://example.com" }] })).rejects.toThrow(/source field/);
+    // 120 sources go in, in statements D1 accepts (the save_research crash at 19 sources).
+    const ok = Array.from({ length: 120 }, (_, i) => ({ fact: `f${i}`, url: `https://example.com/${i}`, title: "t", publisher: "p", publishedAt: "2026-12-04" }));
+    await saveResearch(ctx, v.id, { ...research, sources: ok });
+    expect(await ctx.repo.sources.list(v.id)).toHaveLength(120);
+
+    const huge = paperScript() as PaperScriptWithPadding;
+    huge.meta.padding = "x".repeat(LIMITS.specBytes);
+    const r = await saveScript(ctx, v.id, huge);
+    expect(r).toMatchObject({ saved: false, issues: [expect.objectContaining({ code: "script.too_large" })] });
+  });
+});
+
+type PaperScriptWithPadding = ReturnType<typeof paperScript> & { meta: { padding?: string } };
+
 describe("the worker queue", () => {
   it("requeues retryable failures and gives up after max attempts", async () => {
     const v = await createVideo(ctx, { title: "Gold", styleId: "paper" });
@@ -349,7 +371,8 @@ describe("a video whose style was removed", () => {
   // What the dev database holds after milestone 5: #20 in "versus", one of the four old formats.
   const oldVideo = async () => {
     const spec = { specVersion: 1, format: { id: "versus", version: 1 }, meta: { title: "A vs B" }, scenes: [{ id: "s1", type: "intro", lines: [{ id: "s1l1", text: "Two rivals, one winner." }] }] };
-    const v = await ctx.repo.videos.create({ title: "Nvidia vs AMD", styleId: "versus", styleVersion: 1, size: "9:16", createdBy: "owner", spec, step: "voice", stepStatus: "todo" });
+    // Its stored status is from before the removal ("done": it could have moved on then).
+    const v = await ctx.repo.videos.create({ title: "Nvidia vs AMD", styleId: "versus", styleVersion: 1, size: "9:16", createdBy: "owner", spec, step: "voice", stepStatus: "done" });
     return v;
   };
 
@@ -357,10 +380,11 @@ describe("a video whose style was removed", () => {
     const v = await oldVideo();
     const { boardView, videoDetailView } = await import("./views");
     const card = (await boardView(ctx)).cards.find((c) => c.id === v.id)!;
-    expect(card).toMatchObject({ styleId: "versus", styleGone: true });
+    expect(card).toMatchObject({ styleId: "versus", styleGone: true, stepStatus: "todo" });
 
     const d = await videoDetailView(ctx, await video(v.id));
     expect(d.style).toBeNull();
+    expect(d.video.stepStatus).toBe("todo");
     expect(d.styleGone).toMatch(/^Style no longer available: "versus" v1 was removed/);
     expect(d.steps.find((s) => s.step === "voice")!.check.issues.map((i) => i.code)).toEqual(["style.gone"]);
 

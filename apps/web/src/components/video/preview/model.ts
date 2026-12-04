@@ -2,7 +2,7 @@
 // with the video's images and the voice clips that still match their lines.
 // Pure, so the rules are tested here and shared by every place that previews.
 
-import { validateSpec } from "@studio/formats";
+import { validateSpec } from "@studio/styles";
 import { buildTimeline, clipTimelineOptions, plainText, stableStringify, type Timeline, type WordTiming } from "@studio/video-spec";
 // Type only: the compositions themselves load in the browser through next/dynamic (see ./index.tsx).
 import type { ShortProps } from "@studio/renderer-remotion/compositions";
@@ -23,14 +23,14 @@ export type PreviewImage = { id: string; url: string };
 export type Preview = { ok: true; props: ShortProps; timeline: Timeline } | { ok: false; error: string };
 
 /**
- * Parse the spec as the server does (validateSpec: its format's schema, defaults
+ * Parse the spec as the server does (validateSpec: its style's schema, defaults
  * filled in) and attach images and clips. Check-level problems (a subtitle too
  * long) still play; only a spec the schema rejects does not.
  */
 export function buildPreview(spec: unknown, images: PreviewImage[], audio: ShortProps["audio"]): Preview {
   const r = validateSpec(spec);
   if (!r.spec) {
-    const n = r.issues.filter((i) => /^(schema|format)\./.test(i.code)).length || 1;
+    const n = r.issues.filter((i) => /^(schema|style)\./.test(i.code)).length || 1;
     return { ok: false, error: `The script has ${n} structural error${n === 1 ? "" : "s"}.` };
   }
   const assets = Object.fromEntries(images.map((i) => [i.id, i.url]));

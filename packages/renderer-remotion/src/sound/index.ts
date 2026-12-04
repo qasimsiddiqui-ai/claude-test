@@ -17,7 +17,7 @@
 //
 // Pure: no Node APIs. The adapter decodes chosen files and muxes the result.
 
-import { getStyle, paperStyle as pp, pixelMachineStyle as pm } from "@studio/formats";
+import { getStyle, paperStyle as pp, pixelMachineStyle as pm } from "@studio/styles";
 import type { DataTable } from "@studio/assets";
 import { buildTimeline, type SoundsUsed, type TimelineOptions, type VideoSpec } from "@studio/video-spec";
 import { chiptune, encodeWav, SAMPLE_RATE } from "./chiptune";

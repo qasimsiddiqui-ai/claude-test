@@ -4,7 +4,7 @@
 // in the web app.
 
 import { z } from "zod";
-import { getStyle } from "@studio/formats";
+import { getStyle } from "@studio/styles";
 import { listLibraryAssets, listLibrarySounds, promoteAsset, PROMOTABLE_KINDS, takeLibraryItem, type LibraryAsset, type LibrarySound } from "../../core/library";
 import { ok } from "../results";
 import { READ_ONLY, WRITE_IDEMPOTENT, defineTool, videoArg, workspaceArg } from "./common";

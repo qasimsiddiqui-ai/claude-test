@@ -43,9 +43,9 @@ src/remotion/index.ts            registerRoot (Studio and bundle entry)
 src/remotion/Root.tsx            composition "Short" (+ Studio previews of each style's example, the asset still)
 src/remotion/Short.tsx           switches on spec.format (style id@version); assets context; audio track
 src/remotion/shared/             assets context, audio track, the plain font for messages
-src/remotion/formats/pixel-machine/  Pixel Machine v1: engine (low-res pass, outlines, glow, upscale), materials (restyling),
+src/remotion/styles/pixel-machine/  Pixel Machine v1: engine (low-res pass, outlines, glow, upscale), materials (restyling),
                                  parts3d (parts kit -> three.js), world (object, workshop, camera), ui (HUD, cards, labels…)
-src/remotion/formats/paper/      Paper v1: PaperShort (scenes, paper, swooshes, captions), blocks/ (cards, charts, maps,
+src/remotion/styles/paper/      Paper v1: PaperShort (scenes, paper, swooshes, captions), blocks/ (cards, charts, maps,
                                  objects, art), three/ (stage, fat lines, world and US maps, object stacks), PaperAsset
                                  (preview_asset), font-data.ts (generated), geo/ (Natural Earth, US Census shapes)
 fonts/paper/                     Inter Tight, Source Serif 4, IBM Plex Mono (OFL, OFL.txt): the source of font-data.ts
@@ -89,19 +89,19 @@ Headless Chrome needs a working GL backend for WebGL, set with `gl` / `STUDIO_CH
 
 ## Pixel Machine: how the style draws
 
-One `<canvas>` for WebGL (three.js directly, no react-three-fiber) and one 2D canvas for the UI, drawn synchronously in a layout effect per frame, held by `delayRender` until the object asset (parts or model) and every picture are loaded, checked and rasterised. Everything is a function of the frame and of `buildSchedule(spec, timeline)` from `@studio/formats`; no clock, no `Math.random` (Remotion's `random()`).
+One `<canvas>` for WebGL (three.js directly, no react-three-fiber) and one 2D canvas for the UI, drawn synchronously in a layout effect per frame, held by `delayRender` until the object asset (parts or model) and every picture are loaded, checked and rasterised. Everything is a function of the frame and of `buildSchedule(spec, timeline)` from `@studio/styles`; no clock, no `Math.random` (Remotion's `random()`).
 
 - **Engine** (`engine.ts`): the scene renders at a third of the output size (360×640, 640×360, 360×360) into colour and normal+depth targets; the post pass draws ink outlines from depth and normal edges, a crisp dithered glow around mint screens and orange sparks, and the vignette; a nearest-neighbour blit upscales it so every 3D pixel is 3×3.
 - **Models** (`model3d.ts`): GLTFLoader reads the shapes and the node tree; every material is replaced by its palette role's material (`pm.roleForMaterial`), lines and points are hidden, missing normals computed; the normalising scale (`pm.modelObject`) is baked into every translation and the geometry, so motion offsets are in the style's units; every node is a part (moves, flashes, fades, labels, explode by node).
 - **Pictures** (`picture.ts`, `ui.ts`): a scene's `pictures` (SVG assets) are fetched and rasterised before the first frame: `normalizeSvg` (crisp edges, strokes at least 1.15 px), drawn by the browser at the style's pixel size (one pixel = `layout.scale` output pixels), `pm.pixelate` (palette, alpha threshold, ink outline); the UI pass draws them on a riveted cream plate with an optional gold head, popping in at 12 fps.
 - **Restyling** (`materials.ts`, `parts3d.ts`): each part's palette role becomes a four-band toon ramp with Bayer dither between the bands, hard specular strips, rim light; emissive roles are flat and glow; `glass` and x-rayed shells are a pale silhouette line with sparse dither; screens, dials, labels and the counter's digit wheels are canvas textures in the bitmap faces. Every material has its own opacity, so a `fade` dithers one part or group out. Nothing in an asset can pick a colour or a shader.
 - **World** (`world.ts`): the object plus the workshop (stepped rings, gold riveted rail, the FOLLOW sign with `meta.handle`) placed around the object's bounds; per frame the explode (per part, with the object's order and stagger), x-ray, workshop dither, motions (moves add up and may scale; spins ease in and out, or turn an exact `travel`; fades; the counter's odometer from `digits`), screens, visibility, and the camera. `frameCamera` turns a pose (target, yaw, pitch, zoom, shift) into a camera that fits the object's box, as seen from the default three-quarter view, into the size's safe area (zoom 1 fills it; the distance does not change with the angle, so orbits keep their size), so one camera path works in every size.
-- **UI** (`ui.ts`): HUD, cards and ribbons (centred, or left-aligned in 16:9), labels placed beside the object's projected screen box (`engine.bounds`) with leader lines to projected part anchors, plaques under parts, glints, ring wipes, the ×2 sprite, the stamp, sparks; all positions from `LAYOUTS[size]` in `@studio/formats` (the boxes the text-fit checks measure), UI motion stepped at 12 fps.
+- **UI** (`ui.ts`): HUD, cards and ribbons (centred, or left-aligned in 16:9), labels placed beside the object's projected screen box (`engine.bounds`) with leader lines to projected part anchors, plaques under parts, glints, ring wipes, the ×2 sprite, the stamp, sparks; all positions from `LAYOUTS[size]` in `@studio/styles` (the boxes the text-fit checks measure), UI motion stepped at 12 fps.
 - **Versioning**: `Short.tsx` switches on `id@version` (`pixel-machine@1` → `PixelMachineV1`), so a later version never falls back to v1's components; `supported.ts` lists what the worker reports.
 
 ## Paper: how the style draws
 
-HTML and SVG over the paper, three.js (react-three-fiber through `@remotion/three`) only for the map and object scenes, each scene in a `<Sequence>` so a 3D canvas exists only while its scene is on screen. Every frame is a function of the frame and of `buildSchedule(spec, timeline, { tables })` from `@studio/formats` (scene windows, every element's beat with word anchors resolved, camera tracks, swooshes, the closing fade); data tables and SVGs are fetched before the first frame (`delayRender`).
+HTML and SVG over the paper, three.js (react-three-fiber through `@remotion/three`) only for the map and object scenes, each scene in a `<Sequence>` so a 3D canvas exists only while its scene is on screen. Every frame is a function of the frame and of `buildSchedule(spec, timeline, { tables })` from `@studio/styles` (scene windows, every element's beat with word anchors resolved, camera tracks, swooshes, the closing fade); data tables and SVGs are fetched before the first frame (`delayRender`).
 
 - **Paper** (`chrome.tsx`): charcoal or off-white with bands, a huge circle and a wedge that drift and morph to the next scene's arrangement over its first second; grain.
 - **Camera**: 2D blocks sit in a `CameraLayer` (zoom about the stage's centre, focus shifted towards a point, never further than the zoom has room for, so a gentle rack does not slide the title off-frame) from `pp.poseAt`; maps turn the pose into an orbit rig (target, distance from the view's span, yaw), racking from place to place; object scenes orbit.
@@ -112,7 +112,7 @@ HTML and SVG over the paper, three.js (react-three-fiber through `@remotion/thre
 
 ## Adding a style's drawing code
 
-1. Define the style in `@studio/formats` first, with its schedule and per-size layout (see that README).
-2. Make `src/remotion/formats/<id>/` with a `<Id>V1` component taking `{ spec, timeline }` (the timeline from `buildTimeline(spec, audioTimeline(audio))`, so voiced lines and word anchors use the clips). Draw every element at the beat the style's schedule gives it, in the boxes of its `layout.ts`, so the renderer and the text-fit checks agree. Resolve assets with `useAssetSrc()`. Narrated styles draw captions from `captionPages` / `captionAt` (`@studio/video-spec`).
+1. Define the style in `@studio/styles` first, with its schedule and per-size layout (see that README).
+2. Make `src/remotion/styles/<id>/` with a `<Id>V1` component taking `{ spec, timeline }` (the timeline from `buildTimeline(spec, audioTimeline(audio))`, so voiced lines and word anchors use the clips). Draw every element at the beat the style's schedule gives it, in the boxes of its `layout.ts`, so the renderer and the text-fit checks agree. Resolve assets with `useAssetSrc()`. Narrated styles draw captions from `captionPages` / `captionAt` (`@studio/video-spec`).
 3. Add a case for `<id>@<version>` to the switch in `src/remotion/Short.tsx` and the id and version to `src/remotion/supported.ts` (and `ASSET_PREVIEWS` plus a case in `AssetPreview` if it previews assets).
 4. Render the example's stills with `scripts/render-example.ts <id>` and look at every frame.

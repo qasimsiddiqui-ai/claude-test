@@ -1,7 +1,7 @@
 // Styles and voices: how Claude learns to make a video in any style.
 
 import { z } from "zod";
-import { anchorsSection, displaySection, getStyle, styleJsonSchema, type Block, type StyleDefinition } from "@studio/formats";
+import { anchorsSection, displaySection, getStyle, styleJsonSchema, type Block, type StyleDefinition } from "@studio/styles";
 import { KIND_RULES, soundRecipeJsonSchema } from "@studio/assets";
 import { UPLOAD_KINDS } from "../../core/assets";
 import { styleLibrarySlice } from "../../core/library";

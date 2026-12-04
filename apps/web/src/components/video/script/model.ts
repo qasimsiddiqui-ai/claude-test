@@ -43,7 +43,7 @@ export function withFields(scene: DraftScene, fields: Record<string, unknown>): 
   return out as DraftScene;
 }
 
-/** A new scene of a type, from the format's template, with fresh ids. */
+/** A new scene of a type, from the style's template, with fresh ids. */
 export function newScene(info: SceneTypeInfo | undefined, type: string): DraftScene {
   const t = info?.template ?? { type, lines: [{ text: "" }] };
   const tplLines = Array.isArray(t.lines) ? (t.lines as unknown[]) : [];

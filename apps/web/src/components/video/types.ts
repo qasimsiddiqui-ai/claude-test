@@ -57,7 +57,8 @@ export type SceneTypeInfo = {
   template: Record<string, unknown>;
 };
 
-export type FormatInfo = {
+/** What the script editor needs to know about the video's style (app/(app)/videos/[id]/style-info.ts). */
+export type StyleInfo = {
   id: string;
   version: number;
   name: string;
@@ -76,8 +77,8 @@ export type PageStatic = {
   videoId: string;
   currentUserId: string;
   archived: boolean;
-  /** The video's style, as the script editor needs it (null when this app does not have its version). */
-  format: FormatInfo | null;
+  /** The video's style, as the script editor needs it (null when the studio no longer has that style version). */
+  styleInfo: StyleInfo | null;
 };
 
 /** Loose shape of a script while it is being edited. */

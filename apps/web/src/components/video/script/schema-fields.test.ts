@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { styleJsonSchema } from "@studio/formats";
+import { styleJsonSchema } from "@studio/styles";
 import { fieldFromSchema, fieldLabel, fieldsOf, type JsonSchema } from "./schema-fields";
 
 const SHARED = new Set(["id", "type", "lines"]);

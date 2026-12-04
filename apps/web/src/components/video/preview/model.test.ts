@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getStyle } from "@studio/formats";
+import { getStyle } from "@studio/styles";
 import { buildPreview, playheadAt, usableClips, voiceChanged, type PreviewLine } from "./model";
 
 const example = () => structuredClone(getStyle("pixel-machine")!.example) as {

@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { paperStyle as pp } from "@studio/formats";
+import { paperStyle as pp } from "@studio/styles";
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "out"), { recursive: true });
 const spec = pp.paperExample("9:16");

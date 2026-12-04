@@ -13,7 +13,7 @@
 // Connect Claude.
 
 import { readFileSync } from "node:fs";
-import { getStyle } from "@studio/formats";
+import { getStyle } from "@studio/styles";
 
 const base = (process.env.STUDIO_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const key = process.env.STUDIO_MCP_KEY;

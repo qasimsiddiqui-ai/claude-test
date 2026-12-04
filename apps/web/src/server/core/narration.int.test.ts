@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CompleteRequestSchema, StillsPayloadSchema } from "@studio/contracts";
-import { validateSpec } from "@studio/formats";
+import { validateSpec } from "@studio/styles";
 import { buildTimeline, clipTimelineOptions, estimateWordTimings } from "@studio/video-spec";
 import type { Ctx } from "../context";
 import { addImages, registerWorker, runNextJob, setupStudio } from "./test-kit";

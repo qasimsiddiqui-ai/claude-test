@@ -64,6 +64,14 @@ export function chunkRows<T>(rows: T[], columns: number): T[][] {
   return out;
 }
 
+/** Runs `query` on slices of `ids` small enough for D1's bound-variable limit (keeping `reserved` for the other conditions), and joins the rows. */
+export async function inChunks<T>(ids: string[], query: (slice: string[]) => Promise<T[]>, reserved = 4): Promise<T[]> {
+  const per = D1_MAX_VARIABLES - reserved;
+  const out: T[] = [];
+  for (let i = 0; i < ids.length; i += per) out.push(...(await query(ids.slice(i, i + per))));
+  return out;
+}
+
 export function workspaceRepo(db: Database, workspaceId: string) {
   const ws = workspaceId;
 
@@ -257,11 +265,12 @@ export function workspaceRepo(db: Database, workspaceId: string) {
         return row ?? null;
       },
       async getMany(ids: string[]) {
-        if (ids.length === 0) return [];
-        return db
-          .select()
-          .from(assets)
-          .where(and(eq(assets.workspaceId, ws), inArray(assets.id, ids), isNull(assets.deletedAt)));
+        return inChunks(ids, (slice) =>
+          db
+            .select()
+            .from(assets)
+            .where(and(eq(assets.workspaceId, ws), inArray(assets.id, slice), isNull(assets.deletedAt))),
+        );
       },
       async list(videoId: string, kind?: string) {
         return db
@@ -385,11 +394,12 @@ export function workspaceRepo(db: Database, workspaceId: string) {
           return row ?? null;
         },
         async fromAssets(assetIds: string[]) {
-          if (assetIds.length === 0) return [];
-          return db
-            .select()
-            .from(libraryAssets)
-            .where(and(eq(libraryAssets.workspaceId, ws), inArray(libraryAssets.fromAssetId, assetIds), isNull(libraryAssets.deletedAt)));
+          return inChunks(assetIds, (slice) =>
+            db
+              .select()
+              .from(libraryAssets)
+              .where(and(eq(libraryAssets.workspaceId, ws), inArray(libraryAssets.fromAssetId, slice), isNull(libraryAssets.deletedAt))),
+          );
         },
         async update(id: string, patch: Partial<Pick<LibraryAssetInsert, "name" | "tags">>) {
           const [row] = await db

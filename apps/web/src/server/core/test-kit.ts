@@ -13,7 +13,7 @@ import { estimateWordTimings } from "@studio/video-spec";
 import { createTestDatabase, seedWorkspace } from "../../../../../packages/db/src/test-utils";
 import type { Ctx, Role } from "../context";
 
-type Registry = typeof import("@studio/formats");
+type Registry = typeof import("@studio/styles");
 
 /**
  * The style registry with `ids` published, as the owner does after watching
@@ -21,7 +21,7 @@ type Registry = typeof import("@studio/formats");
  * published-style rules; this file does not import the registry, so a mock
  * factory can use it:
  *
- *   vi.mock("@studio/formats", async (orig) => (await import("./test-kit")).publishStyles(await orig(), ["paper"]));
+ *   vi.mock("@studio/styles", async (orig) => (await import("./test-kit")).publishStyles(await orig(), ["paper"]));
  */
 export function publishStyles(mod: Registry, ids: string[]): Registry {
   const pub = <T extends { id: string; status: string } | undefined>(s: T): T => (s && ids.includes(s.id) ? { ...s, status: "published" } : s);

@@ -18,7 +18,7 @@ import {
   type ChromiumOptions,
   type LogLevel,
 } from "@remotion/renderer";
-import { listAllStyleVersions, pixelMachineStyle as pm, validateSpec } from "@studio/formats";
+import { listAllStyleVersions, pixelMachineStyle as pm, validateSpec } from "@studio/styles";
 import {
   assetIdOf,
   assetRefs,
@@ -38,19 +38,21 @@ import {
   type VideoSpec,
 } from "@studio/video-spec";
 import { checkLayout } from "./check";
+import { encodingCap, RENDER_MAX_BYTES } from "./limits";
 import { COMPOSITION_ID_CONST } from "./composition-id";
 import { ASSET_COMPOSITION_ID, ASSET_PREVIEWS, ASSET_VIEWS, SUPPORTED_STYLES } from "./remotion/supported";
 import { encodeWav, generatesSoundtrack, mixNarration, mixPaper, mixSoundtrack, narratedSoundtrack, SAMPLE_RATE, type ChosenSound, type Stereo } from "./sound";
 import type { DataTable } from "@studio/assets";
 
 export { checkLayout } from "./check";
+export { encodingCap, RENDER_MAX_BYTES } from "./limits";
 export { soundtrackFor, mixSoundtrack, mixNarration, mixPaper, chiptune, encodeWav } from "./sound";
 export type { ShortProps } from "./remotion/props";
 
 export const RENDERER_ID = "remotion";
 export const RENDERER_VERSION = "0.1.0+remotion.4.0.547";
 
-/** Chromium's OpenGL backends (Remotion's `chromiumOptions.gl`). WebGL, and so the 3D formats, need one that works on the machine. */
+/** Chromium's OpenGL backends (Remotion's `chromiumOptions.gl`). WebGL, and so every style's 3D scenes, need one that works on the machine. */
 export const CHROMIUM_GL_BACKENDS = ["angle", "swangle", "egl", "swiftshader", "vulkan", "angle-egl"] as const satisfies readonly NonNullable<ChromiumOptions["gl"]>[];
 export type ChromiumGl = (typeof CHROMIUM_GL_BACKENDS)[number];
 export const DEFAULT_CHROMIUM_GL: ChromiumGl = "angle";
@@ -72,7 +74,7 @@ export type RemotionRendererOptions = {
    */
   chromiumLibPath?: string;
   /**
-   * Chromium's OpenGL backend, used for WebGL (the 3D formats draw with it).
+   * Chromium's OpenGL backend, used for WebGL (Pixel Machine and Paper's 3D scenes draw with it).
    * Default: env STUDIO_CHROMIUM_GL, else "angle" (the GPU through ANGLE: right
    * for a Linux or Windows PC with a GPU). On a machine without a GPU use
    * "swangle" (SwiftShader, software WebGL through ANGLE): slower, but it works.
@@ -89,6 +91,8 @@ export type RemotionRendererOptions = {
   onBundleProgress?: (progress: number) => void;
   /** ffmpeg for mixing generated soundtracks into renders. Default: env FFMPEG_PATH, else "ffmpeg" on PATH. */
   ffmpegPath?: string;
+  /** Largest file a render may be (default RENDER_MAX_BYTES): the app takes uploads up to 95 MiB. */
+  maxFileBytes?: number;
 };
 
 /** Runs ffmpeg; rejects with the tail of its log. */
@@ -213,7 +217,7 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
       throw e;
     }));
 
-  /** Validates the spec for its format (filling defaults) and checks every asset is provided. */
+  /** Validates the spec for its style (filling defaults) and checks every asset is provided. */
   const prepare = async (input: RenderInput) => {
     const v = validateSpec(input.spec);
     if (!v.spec) {
@@ -334,6 +338,8 @@ export function createRemotionRenderer(opts: RemotionRendererOptions = {}): Rend
         codec: "h264",
         pixelFormat: "yuv420p",
         crf: draft ? (opts.crf?.draft ?? 28) : (opts.crf?.final ?? 18),
+        // Keep long videos under the app's upload limit (one request per file).
+        ...encodingCap(composition.durationInFrames / composition.fps, opts.maxFileBytes ?? RENDER_MAX_BYTES),
         scale: draft ? 0.5 : 1,
         imageFormat: "jpeg",
         jpegQuality: draft ? 80 : 92,

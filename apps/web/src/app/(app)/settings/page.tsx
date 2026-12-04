@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { listStyles } from "@studio/formats";
+import { listStyles } from "@studio/styles";
 import { systemRepo } from "@studio/db";
 import { ConnectClaudeSection } from "@/components/settings/connect-claude";
 import { StylesSection } from "@/components/settings/styles";

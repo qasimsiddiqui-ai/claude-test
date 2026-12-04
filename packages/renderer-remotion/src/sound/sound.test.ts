@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { getStyle, paperStyle, pixelMachineStyle as pm, validateSpec } from "@studio/formats";
+import { getStyle, paperStyle, pixelMachineStyle as pm, validateSpec } from "@studio/styles";
 import { buildTimeline } from "@studio/video-spec";
 import { ASSET_PREVIEWS, SUPPORTED_STYLES } from "../remotion/supported";
 import { ambientBed, chiptune, duckUnder, encodeWav, fitMusic, integratedLufs, mixNarration, mixPaper, mixSoundtrack, narratedSoundtrack, placeAt, SAMPLE_RATE, soundtrackFor, type Stereo } from "./index";
@@ -192,5 +192,18 @@ describe("Paper: narration with a generated bed", () => {
     const swell = ambientBed(r, { samples: s * 2, sampleRate: SAMPLE_RATE, swells: [6] });
     const rms = (x: Stereo) => Math.sqrt(x.left.slice(s - 4410, s + 4410).reduce((a, v) => a + v * v, 0) / 8820);
     expect(rms(swell)).toBeGreaterThan(rms(flat) * 1.5);
+  });
+});
+
+describe("render size cap", () => {
+  it("leaves short videos alone and keeps a 12-minute render under the upload limit", async () => {
+    const { encodingCap, RENDER_MAX_BYTES } = await import("../limits");
+    // A 42 s video may use far more than CRF 18 gives (the pilots ran 2-6 Mbit/s).
+    expect(parseInt(encodingCap(42).encodingMaxRate, 10)).toBeGreaterThan(15_000);
+    // 720 s (Paper's longest 16:9): video and audio together stay under the cap.
+    const cap = encodingCap(720);
+    const kbps = parseInt(cap.encodingMaxRate, 10);
+    expect(((kbps + 320) * 1000 * 720) / 8).toBeLessThan(RENDER_MAX_BYTES);
+    expect(cap.encodingBufferSize).toBe(`${kbps * 2}k`);
   });
 });

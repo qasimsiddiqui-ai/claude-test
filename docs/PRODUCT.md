@@ -139,4 +139,4 @@ Each milestone ends in something the owner can use.
 4. **Paper (draft → published).**
    - Rebuild it from `videos/vox-kit`, polished to the Pixel Machine bar.
    - Pilot: the gold video, remade through the studio.
-5. **Clean-up.** Remove the four old formats (news, versus, listicle, explainer3d), which were never properly defined. Until then they stay, as the only working path through the studio.
+5. **Clean-up.** Remove the four old formats (news, versus, listicle, explainer3d), which were never properly defined. Done on 2026-12-04: until the owner publishes Pixel Machine or Paper, the only videos the studio makes are their pilots.

@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT=../..
-LOCK=${RENDER_LOCK:-/tmp/claude-1002/-home-t3-code-claude-test/b40adcb3-018a-4408-b232-4c5155989cc8/scratchpad/render.lock}
+LOCK=${RENDER_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/shorts-studio-render.lock}
 mkdir -p out "$(dirname "$LOCK")"
 heavy() { nice -n 19 flock "$LOCK" "$@"; }
 npx tsx scripts/verify-math.ts > /dev/null

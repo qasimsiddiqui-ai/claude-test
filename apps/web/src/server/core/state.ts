@@ -6,7 +6,7 @@
 
 import { STEPS, STOPS, type Step, type Stop } from "@studio/contracts";
 import type { AssetRow, JobRow, StepRow, VideoRow } from "@studio/db";
-import { getStyle, imageRefs, listStyles, validateSpec } from "@studio/formats";
+import { getStyle, imageRefs, listStyles, validateSpec } from "@studio/styles";
 import { hashJson, isSize, lineInputHash, scriptLines, WordTimingSchema, type Issue, type Size, type VideoSpec, type WordTiming } from "@studio/video-spec";
 import type { Ctx } from "../context";
 import { parseSound, resolveSoundPlan, resolveVoice, soundPlanKey } from "./sound";

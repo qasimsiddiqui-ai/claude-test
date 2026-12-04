@@ -1,7 +1,7 @@
 // Styles as the workspace sees them: which are switched on, and the read
 // models behind the Styles page and MCP list_styles / get_style.
 
-import { getStyle, listStyles, type StyleDefinition } from "@studio/formats";
+import { getStyle, listStyles, type StyleDefinition } from "@studio/styles";
 import { LANGUAGES, SIZE_LABELS, type Size } from "@studio/video-spec";
 import { requireManager, type Ctx, type Role } from "../context";
 import { enabledStyleIds } from "./state";

@@ -6,7 +6,7 @@
 
 import { AUDIO_CONTENT_TYPES, checkAssetFile, decodeBase64, detectAudio, isCheckedKind, isGlb, KIND_RULES, type CheckedKind } from "@studio/assets";
 import type { AssetRow } from "@studio/db";
-import { getStyle, type AssetIssue, type StyleAssetKind } from "@studio/formats";
+import { getStyle, type AssetIssue, type StyleAssetKind } from "@studio/styles";
 import { hashJson, isSize } from "@studio/video-spec";
 import type { Ctx } from "../context";
 import { getVideoOrThrow, syncStepStatus } from "./change";

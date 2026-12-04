@@ -3,7 +3,7 @@
 // (src/index.ts, src/Root.tsx, src/media.json, public/) whose Root registers ONE
 // composition built here.
 //
-// The composition's props are only `{ spec }`, described by the format's own
+// The composition's props are only `{ spec }`, described by the style's own
 // zod schema, so Studio's props panel shows a form for the script (scenes,
 // lines, titles, images, theme). Studio saves an edit by rewriting the
 // `defaultProps` in the session's Root.tsx; the command watches that file and
@@ -14,7 +14,7 @@
 import React, { useMemo } from "react";
 import { AbsoluteFill, staticFile, type CalculateMetadataFunction } from "remotion";
 import { z } from "zod";
-import { getStyle } from "@studio/formats";
+import { getStyle } from "@studio/styles";
 import type { VideoSpec } from "@studio/video-spec";
 import { shortMetadata } from "../remotion/compositions";
 import type { ShortProps } from "../remotion/props";
@@ -48,7 +48,7 @@ function parseSpec(schema: z.ZodType, spec: unknown): { spec: VideoSpec; problem
 
 const Problems: React.FC<{ problems: Problem[] }> = ({ problems }) => (
   <AbsoluteFill style={{ backgroundColor: "#1a1016", color: "#fff", fontFamily: BODY, padding: 80, gap: 24 }}>
-    <div style={{ fontSize: 64, fontWeight: 700, color: "#ff8a8a" }}>The script does not match the format</div>
+    <div style={{ fontSize: 64, fontWeight: 700, color: "#ff8a8a" }}>The script does not match the style</div>
     <div style={{ fontSize: 36, opacity: 0.8 }}>Fix these fields in the props panel on the right:</div>
     {problems.slice(0, 12).map((p, i) => (
       <div key={i} style={{ fontSize: 34 }}>
@@ -60,15 +60,15 @@ const Problems: React.FC<{ problems: Problem[] }> = ({ problems }) => (
 
 /**
  * Component, schema and metadata for the session composition of a video in
- * `formatId` v`version`. Throws for a format these compositions do not know.
+ * `styleId` v`version`. Throws for a style these compositions do not know.
  */
-export function sessionComposition(formatId: string, version: number, media: SessionMedia) {
-  const format = getStyle(formatId, version);
-  if (!format) throw new Error(`Unknown format ${formatId} v${version}. Update this checkout (git pull, npm install).`);
-  const specSchema = format.schema as z.ZodType;
+export function sessionComposition(styleId: string, version: number, media: SessionMedia) {
+  const style = getStyle(styleId, version);
+  if (!style) throw new Error(`Unknown style ${styleId} v${version}. Update this checkout (git pull, npm install).`);
+  const specSchema = style.schema as z.ZodType;
   const schema = z.object({ spec: specSchema });
 
-  // Renders the spec as the worker would, after the format's schema fills in
+  // Renders the spec as the worker would, after the style's schema fills in
   // defaults. While a field is invalid (mid-edit) it lists the problems instead.
   const component: React.FC<SessionProps> = ({ spec }) => {
     const view = useMemo(() => {

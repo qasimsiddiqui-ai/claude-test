@@ -14,7 +14,7 @@
   "dependencies": {
     "@remotion/codemods": "4.0.547",
     "@studio/contracts": "*",
-    "@studio/formats": "*",
+    "@studio/styles": "*",
     "@studio/renderer-remotion": "*",
     "@studio/video-spec": "*",
     "zod": "4.6.7"

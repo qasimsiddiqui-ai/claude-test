@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const root = join(import.meta.dirname, "..", "..", "..");
-const scanDirs = ["apps/web/src", "apps/worker/src", "packages/formats/src", "packages/video-spec/src", "packages/assets/src"];
+const scanDirs = ["apps/web/src", "apps/worker/src", "packages/styles/src", "packages/video-spec/src", "packages/assets/src"];
 
 function walk(dir: string): string[] {
   let out: string[] = [];

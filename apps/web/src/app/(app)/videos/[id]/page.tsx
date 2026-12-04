@@ -5,7 +5,7 @@ import { videoDetailView } from "@/server/core/views";
 import { VideoDetail } from "@/components/video/video-detail";
 import { VideoNoAccess, VideoNotFound } from "@/components/video/states";
 import type { Detail } from "@/components/video/types";
-import { formatInfo } from "./format-info";
+import { styleInfo } from "./style-info";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -55,7 +55,7 @@ export default async function VideoPage({ params, searchParams }: Props) {
         videoId: video.id,
         currentUserId: ctx.userId,
         archived: Boolean(video.archivedAt),
-        format: formatInfo(video.styleId, video.styleVersion, video.title, video.size),
+        styleInfo: styleInfo(video.styleId, video.styleVersion, video.title, video.size),
       }}
     />
   );

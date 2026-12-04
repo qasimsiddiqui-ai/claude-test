@@ -37,20 +37,20 @@ import { ReadView } from "../script/read-view";
 import { SceneCard, type LineClips, type ScenePlayback } from "../script/scene-card";
 import { SoundPanel } from "../sound-panel";
 import { StageCheck } from "../stage-check";
-import type { DraftScene, DraftSpec, FormatInfo, Issue } from "../types";
+import type { DraftScene, DraftSpec, StyleInfo, Issue } from "../types";
 import { useVideo } from "../video-context";
 
 type Validation = { issues: Issue[]; estimatedSeconds: number | null; checking: boolean; failed?: string };
 type Mode = "scenes" | "read" | "json";
 
 export function ScriptTab() {
-  const { data, format } = useVideo();
+  const { data, styleInfo } = useVideo();
   return (
     <div className="flex flex-col gap-4">
       <StageCheck stage="script" />
       <SoundPanel />
-      {format ? (
-        <ScriptEditor format={format} />
+      {styleInfo ? (
+        <ScriptEditor styleInfo={styleInfo} />
       ) : (
         <Alert variant="destructive">
           <AlertTitle>Style not installed</AlertTitle>
@@ -63,7 +63,7 @@ export function ScriptTab() {
   );
 }
 
-function ScriptEditor({ format }: { format: FormatInfo }) {
+function ScriptEditor({ styleInfo }: { styleInfo: StyleInfo }) {
   const { data, videoId, run } = useVideo();
   const saved = data.video.spec;
   const savedKey = JSON.stringify(saved ?? null);
@@ -129,7 +129,7 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
   const { errors, warnings } = countBySeverity(issues);
 
   function start(from: "starter" | "example") {
-    const d = toDraft(structuredClone(from === "starter" ? format.starter : format.example));
+    const d = toDraft(structuredClone(from === "starter" ? styleInfo.starter : styleInfo.example));
     if (!d) return;
     // The example comes from another video: keep its structure, give it this video's title.
     if (d.meta && typeof d.meta === "object") d.meta = { ...d.meta, title: data.video.title };
@@ -214,7 +214,7 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
             </EmptyMedia>
             <EmptyTitle>No script yet</EmptyTitle>
             <EmptyDescription>
-              Ask Claude to write it (it reads the brief and the {format.name} guide and fixes what validation reports), or start from a template and
+              Ask Claude to write it (it reads the brief and the {styleInfo.name} guide and fixes what validation reports), or start from a template and
               write it here.
             </EmptyDescription>
           </EmptyHeader>
@@ -232,7 +232,7 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
             </Button>
           </EmptyContent>
         </Empty>
-        <GuidePanel format={format} open={guideOpen} onOpenChange={setGuideOpen} />
+        <GuidePanel styleInfo={styleInfo} open={guideOpen} onOpenChange={setGuideOpen} />
       </div>
     );
   }
@@ -274,7 +274,7 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
             <DropdownMenuContent className="w-72">
               <DropdownMenuGroup>
                 <DropdownMenuLabel>Scene type</DropdownMenuLabel>
-                {format.sceneTypes.map((t) => (
+                {styleInfo.sceneTypes.map((t) => (
                   <DropdownMenuItem key={t.type} onClick={() => setScenes((s) => [...s, newScene(t, t.type)])} className="flex-col items-start gap-0">
                     <span className="font-medium">{t.type}</span>
                     {t.description ? <span className="text-xs text-muted-foreground">{t.description}</span> : null}
@@ -327,7 +327,7 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
           <AlertTitle>Not saved: {blocked.issues.length} error{blocked.issues.length === 1 ? "" : "s"}</AlertTitle>
           <AlertDescription className="flex flex-col gap-2">
             {blocked.structural ? (
-              <span>The script does not match the {format.name} schema, so it cannot be stored. Fix the errors marked below.</span>
+              <span>The script does not match the {styleInfo.name} schema, so it cannot be stored. Fix the errors marked below.</span>
             ) : (
               <>
                 <span>The script breaks some of the style&apos;s rules. Fix them, or save it as a draft and come back later; a draft cannot leave Script.</span>
@@ -355,11 +355,11 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
 
         <div className="@container flex min-w-0 flex-col gap-4">
           <div className="grid items-start gap-4 @2xl:grid-cols-2">
-            <LengthMeter format={format} seconds={validation.estimatedSeconds} />
+            <LengthMeter styleInfo={styleInfo} seconds={validation.estimatedSeconds} />
             <IssuesPanel issues={issues} draft={draft} onPick={focusIssue} />
           </div>
 
-          <GuidePanel format={format} open={guideOpen} onOpenChange={setGuideOpen} />
+          <GuidePanel styleInfo={styleInfo} open={guideOpen} onOpenChange={setGuideOpen} />
 
           {mode === "json" ? (
             <Section title="Whole script as JSON" description="The full spec. Changes apply as soon as the JSON parses; ids keep audio clips attached to their lines.">
@@ -401,17 +401,17 @@ function ScriptEditor({ format }: { format: FormatInfo }) {
                   scene={scene}
                   index={i}
                   count={draft.scenes.length}
-                  sceneTypes={format.sceneTypes}
+                  sceneTypes={styleInfo.sceneTypes}
                   issues={index}
                   playback={playback(scene.id)}
                   clips={lineClips}
                   onChange={(s) => setScenes((all) => all.map((x) => (x.id === scene.id ? s : x)))}
-                  onTypeChange={(type) => setScenes((all) => all.map((x) => (x.id === scene.id ? changeType(x, format.sceneTypes.find((t) => t.type === type), type) : x)))}
+                  onTypeChange={(type) => setScenes((all) => all.map((x) => (x.id === scene.id ? changeType(x, styleInfo.sceneTypes.find((t) => t.type === type), type) : x)))}
                   onMove={(dir) => setScenes((all) => move(all, i, i + dir))}
                   onRemove={() => setScenes((all) => all.filter((x) => x.id !== scene.id))}
                 />
               ))}
-              <VideoSettings format={format} draft={draft} generalIssues={index.general.length} onChange={(meta) => edit({ ...draft, meta })} />
+              <VideoSettings styleInfo={styleInfo} draft={draft} generalIssues={index.general.length} onChange={(meta) => edit({ ...draft, meta })} />
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <BotIcon className="size-3.5 shrink-0" />
                 Claude can rewrite the script through MCP; your unsaved edits here are kept until you save or discard them.
@@ -501,9 +501,9 @@ function useLineClips(clips: Record<string, { url: string }>): LineClips {
   return useMemo(() => ({ has: (id: string) => id in clips, playing, toggle }), [clips, playing, toggle]);
 }
 
-function VideoSettings({ format, draft, generalIssues, onChange }: { format: FormatInfo; draft: DraftSpec; generalIssues: number; onChange: (meta: Record<string, unknown>) => void }) {
+function VideoSettings({ styleInfo, draft, generalIssues, onChange }: { styleInfo: StyleInfo; draft: DraftSpec; generalIssues: number; onChange: (meta: Record<string, unknown>) => void }) {
   const meta = draft.meta ?? {};
-  const fields = format.metaFields;
+  const fields = styleInfo.metaFields;
   return (
     <Collapsible className="@container rounded-xl border bg-card">
       <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-medium outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50">
@@ -552,9 +552,9 @@ function ValidationStatus({ checking, errors, warnings, failed }: { checking: bo
   );
 }
 
-function LengthMeter({ format, seconds }: { format: FormatInfo; seconds: number | null }) {
-  const { min, max } = format.lengthSeconds;
-  const target = format.targetSeconds;
+function LengthMeter({ styleInfo, seconds }: { styleInfo: StyleInfo; seconds: number | null }) {
+  const { min, max } = styleInfo.lengthSeconds;
+  const target = styleInfo.targetSeconds;
   const scale = Math.max(max * 1.15, (seconds ?? 0) * 1.05);
   const pct = (x: number) => `${Math.min(100, Math.max(0, (x / scale) * 100))}%`;
   const state = seconds === null ? "unknown" : seconds < min || seconds > max ? "out" : seconds < target.min || seconds > target.max ? "near" : "good";
@@ -649,21 +649,21 @@ function IssuesPanel({ issues, draft, onPick }: { issues: Issue[]; draft: DraftS
   );
 }
 
-function GuidePanel({ format, open, onOpenChange }: { format: FormatInfo; open: boolean; onOpenChange: (o: boolean) => void }) {
+function GuidePanel({ styleInfo, open, onOpenChange }: { styleInfo: StyleInfo; open: boolean; onOpenChange: (o: boolean) => void }) {
   if (!open) return null;
   return (
     <section className="rounded-xl border bg-card" aria-label="Writing guide">
       <div className="flex items-center justify-between border-b px-4 py-2.5">
         <h3 className="flex items-center gap-2 text-sm font-medium">
           <BookOpenIcon className="size-4 text-muted-foreground" />
-          {format.name}: writing guide
+          {styleInfo.name}: writing guide
         </h3>
         <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
           Hide
         </Button>
       </div>
       <div className="max-h-[480px] overflow-y-auto px-4 py-3">
-        <Markdown source={format.guide} />
+        <Markdown source={styleInfo.guide} />
       </div>
     </section>
   );

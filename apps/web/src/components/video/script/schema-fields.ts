@@ -1,6 +1,6 @@
-// Turns a format's JSON schema (from `styleJsonSchema`) into the fields the
+// Turns a style's JSON schema (from `styleJsonSchema`) into the fields the
 // script editor draws as inputs. Pure, so the page can compute it on the server
-// and the tests can run it on any format.
+// and the tests can run it on any style.
 
 import { ASSET_PREFIX } from "@studio/video-spec";
 import type { FieldType, SceneField } from "../types";

@@ -2,7 +2,7 @@
 // is a draft until the owner publishes it: videos made in them are pilots, and
 // tests of the published-style rules use publishStyles (test-kit.ts).
 
-import { getStyle, imageRefs } from "@studio/formats";
+import { getStyle, imageRefs } from "@studio/styles";
 
 export type PaperScript = {
   meta: { width: number; height: number; fps: number };

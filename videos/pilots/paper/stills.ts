@@ -14,7 +14,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { paperStyle as pp, validateSpec } from "@studio/formats";
+import { paperStyle as pp, validateSpec } from "@studio/styles";
 import { buildTimeline, isSize, type Size } from "@studio/video-spec";
 import { createRemotionRenderer } from "../../../packages/renderer-remotion/src/index";
 

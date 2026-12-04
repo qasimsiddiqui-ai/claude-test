@@ -3,7 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PROTOCOL_VERSION } from "@studio/contracts";
-import { pixelMachineStyle as pm } from "@studio/formats";
+import { pixelMachineStyle as pm } from "@studio/styles";
 import type { Ctx } from "../context";
 import { registerWorker, runNextJob, setupStudio, type FakeR2 } from "./test-kit";
 

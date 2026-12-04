@@ -1,7 +1,7 @@
 "use client";
 
-// Inputs generated from a format's schema (see schema-fields.ts): one form
-// engine for every scene type of every format, and for the video settings.
+// Inputs generated from a style's schema (see schema-fields.ts): one form
+// engine for every scene type of every style, and for the video settings.
 
 import { useState } from "react";
 import { assetIdOf, assetRef } from "@studio/video-spec";

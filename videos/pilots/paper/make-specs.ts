@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { paperStyle as pp } from "@studio/formats";
+import { paperStyle as pp } from "@studio/styles";
 import { SIZE_DIMENSIONS, type Anchor, type Size } from "@studio/video-spec";
 
 type Scene = pp.PaperScene;

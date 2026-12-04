@@ -3,7 +3,7 @@
 // skips, whether a stop is approved, and the status shown for the current step.
 
 import { STEPS, STEP_LABELS, isStop, type Step, type StepStatus, type Stop } from "@studio/contracts";
-import { sizeList, styleSize } from "@studio/formats";
+import { sizeList, styleSize } from "@studio/styles";
 import { LANGUAGES, SIZE_DIMENSIONS, type Issue } from "@studio/video-spec";
 import { MIN_TRANSCRIPT_SCORE, stepIndex, type VideoState } from "./state";
 

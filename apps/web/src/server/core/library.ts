@@ -13,7 +13,7 @@
 
 import { AUDIO_CONTENT_TYPES, KIND_RULES } from "@studio/assets";
 import type { AssetRow, LibraryAssetRow, LibrarySoundRow, VideoRow } from "@studio/db";
-import { getStyle } from "@studio/formats";
+import { getStyle } from "@studio/styles";
 import type { Ctx } from "../context";
 import { getVideoOrThrow, syncStepStatus } from "./change";
 import { assertAllowedFile, baseContentType, InputError, readUrl } from "./media";

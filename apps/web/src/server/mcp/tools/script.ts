@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import { STEP_LABELS, STOPS, type Step } from "@studio/contracts";
-import { imageRefs } from "@studio/formats";
+import { imageRefs } from "@studio/styles";
 import { estimateDurationSeconds, type VideoSpec } from "@studio/video-spec";
 import type { Ctx } from "../../context";
 import { StepNoteInputSchema } from "../../core/notes";

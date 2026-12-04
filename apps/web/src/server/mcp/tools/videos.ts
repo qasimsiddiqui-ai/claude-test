@@ -5,7 +5,7 @@ import { z } from "zod";
 import { STEP_LABELS, StepSchema, StepStatusSchema, isStop, type Step } from "@studio/contracts";
 import { SIZES } from "@studio/video-spec";
 import type { VideoRow } from "@studio/db";
-import { getStyle } from "@studio/formats";
+import { getStyle } from "@studio/styles";
 import type { Ctx } from "../../context";
 import { addComment, createVideo, moveVideo, updateFinal, updateIdea } from "../../core/pipeline";
 import { availableStyles, loadVideoState, stepIndex } from "../../core/state";
@@ -99,7 +99,7 @@ export const listVideos = defineTool({
           styleGone: !getStyle(v.styleId, v.styleVersion),
           size: v.size,
           step: v.step as Step,
-          status: v.stepStatus,
+          status: getStyle(v.styleId, v.styleVersion) ? v.stepStatus : "todo",
           finished: v.step === "final",
           archived: Boolean(v.archivedAt),
           next: b.next,

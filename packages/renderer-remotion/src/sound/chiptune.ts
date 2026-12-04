@@ -5,7 +5,7 @@
 // picture. Ported from videos/rsa-engineered/scripts/audio.ts. Pure: no Node
 // APIs; the adapter writes the WAV and mixes it into the render.
 
-import { pixelMachineStyle as pm } from "@studio/formats";
+import { pixelMachineStyle as pm } from "@studio/styles";
 
 export const SAMPLE_RATE = 44100;
 

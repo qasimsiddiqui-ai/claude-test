@@ -25,7 +25,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { getStyle, listStyles, validateSpec } from "@studio/formats";
+import { getStyle, listStyles, validateSpec } from "@studio/styles";
 import { buildTimeline, clipTimelineOptions, isSize, scriptLines, SIZE_DIMENSIONS, type VideoSpec } from "@studio/video-spec";
 import { createRemotionRenderer, parseChromiumGl } from "../src/index";
 

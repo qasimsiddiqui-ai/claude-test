@@ -4,7 +4,7 @@
 // changeVideo (./change.ts), which keeps the stored step status in sync.
 
 import { STEPS, STEP_LABELS, isStop, type Step } from "@studio/contracts";
-import { getStyle, listStyles, sizeList, styleSize, validateSpec } from "@studio/formats";
+import { getStyle, listStyles, sizeList, styleSize, validateSpec } from "@studio/styles";
 import { ensureIds, isSize, LANGUAGES, SIZE_DIMENSIONS, SIZES, type Issue, type Size, type VideoSpec, type Voice } from "@studio/video-spec";
 import type { VideoRow } from "@studio/db";
 import type { Ctx } from "../context";
@@ -113,14 +113,32 @@ export async function updateIdea(
 
 export type SourceInput = { fact: string; url: string; title?: string | null; publisher?: string | null; publishedAt?: string | null };
 
+/**
+ * Size limits on what a video stores, well inside D1's 2 MB per row and value
+ * (PLAN.md section 15). A brief and its sources are research, not a book; a
+ * script of 1 MB is far beyond the longest video any style draws (a 12-minute
+ * 16:9 Paper script is about 60 KB).
+ */
+export const LIMITS = {
+  briefChars: 100_000,
+  sources: 300,
+  sourceFieldChars: 2_000,
+  specBytes: 1_000_000,
+} as const;
+
 export async function saveResearch(
   ctx: Ctx,
   videoId: string,
   input: { brief: string; sources: SourceInput[]; ready?: boolean; note?: Omit<StepNoteInput, "step"> },
 ) {
+  if (input.brief.length > LIMITS.briefChars) throw new InputError(`The brief is ${input.brief.length} characters; keep it under ${LIMITS.briefChars}.`);
+  if (input.sources.length > LIMITS.sources) throw new InputError(`${input.sources.length} sources; at most ${LIMITS.sources} (one per fact the video states).`);
   const r = await changeVideo(ctx, videoId, async (s) => {
     for (const src of input.sources) {
       if (!src.fact.trim()) throw new InputError("Every source needs the fact it supports.");
+      for (const v of [src.fact, src.url, src.title, src.publisher, src.publishedAt]) {
+        if (v && v.length > LIMITS.sourceFieldChars) throw new InputError(`A source field is ${v.length} characters; keep each under ${LIMITS.sourceFieldChars} ("${v.slice(0, 60)}…").`);
+      }
       try {
         const u = new URL(src.url);
         if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error();
@@ -178,6 +196,11 @@ export async function saveScript(ctx: Ctx, videoId: string, input: unknown, opts
     const ref = spec?.format;
     if (ref && (ref.id !== video.styleId || ref.version !== video.styleVersion)) {
       throw new InputError(`This video uses style ${video.styleId} v${video.styleVersion}; the script says ${ref.id} v${ref.version}.`);
+    }
+    const bytes = new TextEncoder().encode(JSON.stringify(spec ?? null)).byteLength;
+    if (bytes > LIMITS.specBytes) {
+      const issue: Issue = { severity: "error", code: "script.too_large", message: `The script is ${Math.round(bytes / 1000)} KB; at most ${LIMITS.specBytes / 1000} KB is stored. Put tables in data assets, not inline rows.` };
+      return { result: { saved: false, issues: [issue], soundWarnings: [] } };
     }
     const result = validateSpec(spec, isSize(video.size) ? { size: video.size } : {});
     const errors = result.issues.filter((i) => i.severity === "error");

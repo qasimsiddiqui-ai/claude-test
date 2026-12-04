@@ -29,7 +29,7 @@ import { reachFinalIfRendered } from "./pipeline";
 import { resolveVoice, type SoundPlan } from "./sound";
 import { MIN_TRANSCRIPT_SCORE, RENDERER_ID, isUploadedKind, loadVideoState } from "./state";
 import { styleGoneMessage } from "./steps";
-import { getStyle } from "@studio/formats";
+import { getStyle } from "@studio/styles";
 
 export { isOnline, ONLINE_WINDOW_MS } from "./online";
 

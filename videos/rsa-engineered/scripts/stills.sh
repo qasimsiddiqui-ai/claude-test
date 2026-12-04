@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 mkdir -p out/stills
 BIN=../../node_modules/.bin/remotion
-LOCK=/tmp/claude-1002/-home-t3-code-claude-test/b40adcb3-018a-4408-b232-4c5155989cc8/scratchpad/render.lock
+LOCK=${RENDER_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/shorts-studio-render.lock}
 files=()
 for s in "$@"; do
   f=$(python3 -c "print(round($s*30))")
