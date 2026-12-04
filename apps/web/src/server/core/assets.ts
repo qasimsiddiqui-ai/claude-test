@@ -1,14 +1,16 @@
 // A video's own assets as description (ADR-0002): upload_asset stores one
-// after its style's checks, preview_asset queues a still of it alone in the
-// style. Milestone 2 takes parts-kit objects; SVG, glTF and sound recipes
-// slot in as more kinds of `StyleAssetKind` with their own checks.
+// after its checks, preview_asset queues a still of it alone in the style.
+// Parts-kit objects are checked by the video's style (StyleAssetKind); SVGs,
+// 3D models, data tables, audio files and sound recipes by @studio/assets
+// (checkAssetFile), the same checks a signed upload of them goes through.
 
+import { AUDIO_CONTENT_TYPES, checkAssetFile, decodeBase64, detectAudio, isCheckedKind, isGlb, KIND_RULES, type CheckedKind } from "@studio/assets";
 import type { AssetRow } from "@studio/db";
 import { getStyle, type AssetIssue, type StyleAssetKind } from "@studio/formats";
 import { hashJson, isSize } from "@studio/video-spec";
 import type { Ctx } from "../context";
 import { getVideoOrThrow, syncStepStatus } from "./change";
-import { ALLOWED_TYPES, InputError, assertAllowedFile } from "./media";
+import { ALLOWED_TYPES, InputError, assertAllowedFile, hashBytes } from "./media";
 import { isOnline } from "./online";
 import type { WorkerCapabilities } from "@studio/contracts";
 
@@ -35,25 +37,118 @@ export function assetKindsOf(video: { styleId: string; styleVersion: number }): 
   return styleOf(video).assets ?? [];
 }
 
+/** Kinds upload_asset takes for any video, besides its style's own (parts). */
+export const UPLOAD_KINDS = ["svg", "model", "data", "sound", "sound_recipe"] as const satisfies readonly CheckedKind[];
+
+export type UploadInput = {
+  kind: string;
+  name: string;
+  /** Text or JSON: an SVG, glTF JSON, a CSV or JSON table, a recipe, a parts object. */
+  value?: unknown;
+  /** Binary content (GLB, audio) as base64. */
+  base64?: string;
+  /** The type of the content when it cannot be told from the bytes (text/csv vs application/json). */
+  contentType?: string;
+  /** Optional credit for a file someone else made. */
+  provenance?: { license?: string | null; author?: string | null; sourceUrl?: string | null };
+};
+
 /**
- * Check and store a description asset for a video. Refused (nothing stored)
- * when it fails its style's checks; warnings are stored with it.
+ * Check and store an asset for a video. Refused (nothing stored) when it
+ * fails its checks; warnings are stored with it.
  */
-export async function uploadAsset(
-  ctx: Ctx,
-  videoRef: string | number,
-  input: { kind: string; name: string; value: unknown },
-): Promise<UploadResult> {
+export async function uploadAsset(ctx: Ctx, videoRef: string | number, input: UploadInput): Promise<UploadResult> {
+  if (isCheckedKind(input.kind)) return uploadCheckedAsset(ctx, videoRef, input.kind, input);
+  return uploadStyleAsset(ctx, videoRef, input);
+}
+
+const fail = (code: string, message: string): UploadResult => ({ ok: false, asset: null, issues: [{ severity: "error", code, message }] });
+const slug = (name: string) => name.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 60) || "asset";
+
+/** The bytes and declared type of an upload_asset value, by kind. */
+function contentOf(kind: CheckedKind, input: UploadInput): { bytes: Uint8Array; contentType: string } | string {
+  let bytes: Uint8Array;
+  if (input.base64 !== undefined) {
+    try {
+      bytes = decodeBase64(input.base64.replace(/^data:[^,]*,/, ""));
+    } catch {
+      return "The base64 content does not decode.";
+    }
+  } else if (typeof input.value === "string") bytes = new TextEncoder().encode(input.value);
+  else if (input.value !== undefined && input.value !== null) bytes = new TextEncoder().encode(JSON.stringify(input.value));
+  else return `Give the ${kind} as content (text or JSON) or base64.`;
+  if (input.contentType) return { bytes, contentType: input.contentType };
+  const text = () => new TextDecoder().decode(bytes.subarray(0, 64)).trimStart();
+  switch (kind) {
+    case "svg":
+      return { bytes, contentType: "image/svg+xml" };
+    case "model":
+      return { bytes, contentType: isGlb(bytes) ? "model/gltf-binary" : "model/gltf+json" };
+    case "data":
+      return { bytes, contentType: typeof input.value === "object" || /^[[{]/.test(text()) ? "application/json" : "text/csv" };
+    case "sound": {
+      const fmt = detectAudio(bytes);
+      return { bytes, contentType: fmt ? AUDIO_CONTENT_TYPES[fmt][0]! : "application/octet-stream" };
+    }
+    case "sound_recipe":
+      return { bytes, contentType: "application/json" };
+  }
+}
+
+async function uploadCheckedAsset(ctx: Ctx, videoRef: string | number, kind: CheckedKind, input: UploadInput): Promise<UploadResult> {
+  const video = await getVideoOrThrow(ctx, videoRef);
+  const content = contentOf(kind, input);
+  if (typeof content === "string") return fail("asset.content", content);
+  const checked = checkAssetFile(kind, content.bytes, content.contentType);
+  if (!checked.ok || !checked.bytes) return { ok: false, asset: null, issues: checked.issues, summary: checked.summary ?? undefined };
+  assertAllowedFile(kind, checked.contentType, checked.bytes.byteLength);
+  const name = input.name.trim().slice(0, 80) || kind;
+  const meta: DescriptionAssetMeta = {
+    name,
+    style: { id: video.styleId, version: video.styleVersion },
+    contentHash: await hashBytes(checked.bytes),
+    warnings: checked.issues.filter((i) => i.severity === "warning"),
+    summary: checked.summary,
+  };
+  const asset = await ctx.repo.assets.create({
+    videoId: video.id,
+    kind,
+    filename: `${slug(name)}${checked.extension}`,
+    contentType: checked.contentType,
+    sizeBytes: checked.bytes.byteLength,
+    durationMs: checked.durationMs,
+    width: checked.width,
+    height: checked.height,
+    label: name,
+    license: input.provenance?.license?.trim() || null,
+    author: input.provenance?.author?.trim() || null,
+    sourceUrl: input.provenance?.sourceUrl?.trim() || null,
+    status: "ready",
+    meta,
+    createdBy: ctx.userId,
+  });
+  await ctx.env.MEDIA.put(asset.r2Key, checked.bytes, { httpMetadata: { contentType: checked.contentType } });
+  await ctx.repo.events.add(ctx.actor, "asset.uploaded", { assetId: asset.id, kind, name, warnings: meta.warnings.length }, video.id);
+  await syncStepStatus(ctx, video.id);
+  return { ok: true, asset, issues: checked.issues, summary: checked.summary ?? undefined };
+}
+
+/** What upload_asset takes for a video: its style's kinds (parts) and the checked kinds, with their rules. */
+export function uploadKindsFor(video: { styleId: string; styleVersion: number }) {
+  return [
+    ...assetKindsOf(video).map((k) => ({ kind: k.kind as string, contentTypes: [k.contentType], maxBytes: k.maxBytes, description: k.description })),
+    ...UPLOAD_KINDS.map((k) => ({ kind: k as string, contentTypes: KIND_RULES[k].contentTypes, maxBytes: KIND_RULES[k].maxBytes, description: KIND_RULES[k].description })),
+  ];
+}
+
+/** A parts-kit object (or another kind its style defines), checked by the style. */
+async function uploadStyleAsset(ctx: Ctx, videoRef: string | number, input: UploadInput): Promise<UploadResult> {
   const video = await getVideoOrThrow(ctx, videoRef);
   const style = styleOf(video);
   const kind = style.assets?.find((k) => k.kind === input.kind);
   if (!kind) {
-    const known = (style.assets ?? []).map((k) => k.kind);
-    throw new InputError(
-      known.length
-        ? `${style.name} takes ${known.join(", ")} assets, not "${input.kind}".`
-        : `${style.name} takes no uploaded description assets (its videos use images: add_image or request_upload).`,
-    );
+    const known = [...(style.assets ?? []).map((k) => k.kind as string), ...UPLOAD_KINDS];
+    throw new InputError(`upload_asset takes ${known.join(", ")} for a ${style.name} video, not "${input.kind}"${input.kind === "image" ? " (images: add_image or request_upload, with licence and author)" : ""}.`);
   }
   let value = input.value;
   if (typeof value === "string") {
@@ -96,6 +191,14 @@ export async function uploadAsset(
   await ctx.repo.events.add(ctx.actor, "asset.uploaded", { assetId: asset.id, kind: "parts", name, warnings: meta.warnings.length }, video.id);
   await syncStepStatus(ctx, video.id);
   return { ok: true, asset, issues: checked.issues, summary: checked.summary };
+}
+
+/** The stored bytes of an asset. */
+export async function readAssetBytes(ctx: Pick<Ctx, "env">, asset: Pick<AssetRow, "id" | "r2Key">): Promise<Uint8Array> {
+  const obj = await ctx.env.MEDIA.get(asset.r2Key);
+  if (!obj) throw new InputError(`asset:${asset.id} has no stored file.`);
+  const raw = obj as unknown as { arrayBuffer?: () => Promise<ArrayBuffer> };
+  return raw.arrayBuffer ? new Uint8Array(await raw.arrayBuffer()) : (obj as unknown as Uint8Array);
 }
 
 /** The stored description of an asset (parsed JSON). */

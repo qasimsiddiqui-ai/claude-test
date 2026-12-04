@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { KanbanSquareIcon, LayoutDashboardIcon, PaletteIcon, PlugZapIcon, Settings2Icon } from "lucide-react";
+import { KanbanSquareIcon, LayoutDashboardIcon, LibraryBigIcon, PaletteIcon, PlugZapIcon, Settings2Icon } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -23,6 +23,7 @@ const NAV = [
   { title: "Overview", href: "/", icon: LayoutDashboardIcon, match: (p: string) => p === "/" },
   { title: "Board", href: "/board", icon: KanbanSquareIcon, match: (p: string) => p.startsWith("/board") || p.startsWith("/videos") },
   { title: "Styles", href: "/styles", icon: PaletteIcon, match: (p: string) => p.startsWith("/styles") },
+  { title: "Library", href: "/library", icon: LibraryBigIcon, match: (p: string) => p.startsWith("/library") },
   { title: "Settings", href: "/settings", icon: Settings2Icon, match: (p: string) => p.startsWith("/settings") },
 ];
 

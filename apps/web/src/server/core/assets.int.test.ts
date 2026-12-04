@@ -59,9 +59,9 @@ describe("upload_asset (parts-kit objects)", () => {
     expect((await ctx.repo.assets.list(v.id, "parts")).length).toBe(1);
   });
 
-  it("is refused for a style that takes no description assets", async () => {
+  it("parts objects are refused for a style without a parts kit, which still takes the checked kinds", async () => {
     const v = await createVideo(ctx, { title: "News", styleId: "news" });
-    await expect(uploadAsset(ctx, v.id, { kind: "parts", name: "x", value: pm.PADLOCK })).rejects.toThrow(/takes no uploaded description assets/);
+    await expect(uploadAsset(ctx, v.id, { kind: "parts", name: "x", value: pm.PADLOCK })).rejects.toThrow(/upload_asset takes svg, model, data, sound, sound_recipe for a News/);
   });
 
   it("the object counts as the script's asset: missing until uploaded, then Assets can finish; Voice is skipped", async () => {

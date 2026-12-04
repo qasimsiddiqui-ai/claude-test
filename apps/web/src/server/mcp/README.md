@@ -86,7 +86,10 @@ failures list every issue with its path (`scenes[2].lines[0].text`).
 | `save_step_note`, `list_step_notes` | Append a step note (summary, sources used, decisions, left out, next step, client, model); read every note in full |
 | `add_image` | Import an image from a URL with licence, author, label, source page → `asset:<id>` |
 | `request_upload` | Signed PUT link and a ready curl command for a local file → `asset:<id>` |
-| `upload_asset` | Store a description asset the video's style restyles (today: a parts-kit object, kind `parts`) after the style's checks; errors refuse it, warnings come back → `asset:<id>` |
+| `upload_asset` | Store an asset after its checks (kinds `parts`, `svg`, `model`, `data`, `sound`, `sound_recipe`; text as `content`, binaries as `contentBase64`); errors refuse it, warnings come back → `asset:<id>` |
+| `list_library` | The workspace Library: sounds (any style) and promoted assets (by style), each as `library:<id>` |
+| `promote_asset` | Copy a video's parts/svg/model/image asset into the Library, tagged with its style |
+| `use_library_item` | Give a video a Library entry as its own `asset:<id>`, without re-uploading |
 | `preview_asset` | Up-to-date stills of one asset alone in the video's style and size (assembled, exploded) as images, or queue an `asset_still` job and say to call again |
 | `move_video` | Move a video; runs the step checks, skips Assets/Voice when not needed, waits at stops (asking for approval); queues worker jobs on entering Voice, Preview and Render |
 | `queue_job` | `stills`, `tts` or `render` (draft; final only after the Preview stop is approved) |

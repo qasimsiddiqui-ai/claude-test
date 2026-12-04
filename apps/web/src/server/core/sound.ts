@@ -1,7 +1,8 @@
 // A video's sound: its voice (the style's default unless the video picks
-// another) and the music and effects recommended at Script. Music and effects
-// are recommendations only for now: the Library and mixing come in later
-// milestones (PLAN.md section 9).
+// another) and the music and effects recommended at Script. A music or effect
+// pick may name a Library sound (`library:<id>`, which becomes an asset of the
+// video) or the video's own audio file or sound recipe (`asset:<id>`); mixing
+// them in at Render is PLAN.md section 9.
 
 import { z } from "zod";
 import type { WorkerCapabilities } from "@studio/contracts";
@@ -18,11 +19,24 @@ export const SILENT_VOICE: Voice = { provider: SILENT_PROVIDER, voiceId: SILENT_
 const reason = z.string().trim().min(3).max(300).describe("One line: why this fits the video.");
 
 export const SoundPickSchema = z.strictObject({
+  ref: z
+    .string()
+    .trim()
+    .regex(/^(library|asset):[\w-]+$/, '"library:<id>" or "asset:<id>"')
+    .optional()
+    .describe('A specific sound: "library:<id>" for a Library sound (list_library), or "asset:<id>" for this video\'s own audio file or sound recipe (upload_asset). Leave out to describe it by tags.'),
   tags: z.array(z.string().trim().min(1).max(40)).max(10).optional().describe('Mood and genre tags, e.g. ["chiptune", "upbeat"]. Start from the style\'s default tags.'),
-  description: z.string().trim().max(300).optional().describe("What it should sound like, or which Library item (later milestones)."),
+  description: z.string().trim().max(300).optional().describe("What it should sound like."),
   reason,
 });
-export type SoundPick = z.infer<typeof SoundPickSchema>;
+export type SoundPick = z.infer<typeof SoundPickSchema> & {
+  /** Set when `ref` named a Library sound: the entry (`library:<id>`); `ref` then names the video's own asset of it. */
+  library?: string;
+  /** The sound's name (Library entry or asset), for people reading the pick. */
+  name?: string;
+  /** Kind of the asset `ref` names: sound (an audio file) or sound_recipe. */
+  assetKind?: string;
+};
 
 /** What Claude recommends at Script (and an owner or admin confirms or changes at the stop). */
 export const SoundRecommendationSchema = z.strictObject({

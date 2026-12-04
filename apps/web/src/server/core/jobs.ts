@@ -25,7 +25,7 @@ import { ConflictError, InputError, assertAllowedFile, jobReadUrl } from "./medi
 import { isOnline } from "./online";
 import { reachFinalIfRendered } from "./pipeline";
 import { resolveVoice } from "./sound";
-import { MIN_TRANSCRIPT_SCORE, RENDERER_ID, loadVideoState } from "./state";
+import { MIN_TRANSCRIPT_SCORE, RENDERER_ID, isUploadedKind, loadVideoState } from "./state";
 import { getStyle } from "@studio/formats";
 
 export { isOnline, ONLINE_WINDOW_MS } from "./online";
@@ -378,7 +378,7 @@ export async function pruneOldFiles(ctx: Ctx, videoId: string) {
   }
   for (const a of all) {
     // Uploaded files and description assets are never deleted automatically.
-    if (keep.has(a.id) || a.kind === "image" || a.kind === "file" || a.kind === "parts") continue;
+    if (keep.has(a.id) || isUploadedKind(a.kind)) continue;
     if (a.status !== "ready") continue;
     await ctx.env.MEDIA.delete(a.r2Key);
     await ctx.repo.assets.softDelete(a.id);

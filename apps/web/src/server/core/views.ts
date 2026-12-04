@@ -145,6 +145,10 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
     workspaceVoices(ctx),
   ]);
   const names = new Map(members.map((m) => [m.userId, m.name]));
+  // Which of the video's assets are in the Library (promoted from here, or taken from there).
+  const promoted = new Map((await ctx.repo.library.assets.fromAssets([...state.images, ...state.descriptionAssets].map((a) => a.id))).map((e) => [e.fromAssetId, e.id]));
+  const libraryEntryOf = (a: { id: string; meta: unknown }) => promoted.get(a.id) ?? (a.meta as { library?: { id: string } } | null)?.library?.id ?? null;
+  const soundRefs = new Set([state.sound?.music, ...(state.sound?.effects ?? [])].map((p) => p?.ref?.replace(/^asset:/, "")).filter(Boolean));
   const lineDurationsMs = Object.fromEntries(Object.entries(state.audio).map(([k, v]) => [k, v.durationMs]));
   const timeline = state.spec ? buildTimeline(state.spec, { lineDurationsMs }) : null;
   const url = (id: string, dl?: string) => readUrl(ctx, { id }, 6 * 60 * 60, dl);
@@ -204,11 +208,27 @@ export async function videoDetailView(ctx: Ctx, video: VideoRow) {
     ),
     audioComplete: state.audioComplete,
     images: await Promise.all(
-      state.images.map(async (a) => ({ ...assetSummary(a), url: await url(a.id), used: state.usedImageIds.includes(a.id) })),
+      state.images.map(async (a) => ({ ...assetSummary(a), url: await url(a.id), used: state.usedImageIds.includes(a.id), libraryId: libraryEntryOf(a) })),
     ),
     missingImages: state.missingImages,
-    /** Description assets (parts-kit objects) on the video, with whether the script uses them. */
-    objects: state.descriptionAssets.map((a) => ({ ...assetSummary(a), used: state.usedImageIds.includes(a.id) })),
+    /**
+     * Description assets of every kind (parts-kit objects, SVGs, models, data
+     * tables, sounds, sound recipes), with whether the script or the sound
+     * uses them, a link to the file, a thumbnail (the SVG itself, or a parts
+     * object's newest preview still) and the Library entry it is in, if any.
+     */
+    assets: await Promise.all(
+      state.descriptionAssets.map(async (a) => {
+        const still = a.kind === "parts" ? state.previews.find((p) => (p.meta as { of?: string; view?: string } | null)?.of === a.id && (p.meta as { view?: string }).view === "assembled") : null;
+        return {
+          ...assetSummary(a),
+          used: state.usedImageIds.includes(a.id) || soundRefs.has(a.id),
+          url: await url(a.id),
+          thumbUrl: a.kind === "svg" ? await url(a.id) : still ? await url(still.id) : null,
+          libraryId: libraryEntryOf(a),
+        };
+      }),
+    ),
     stills: await Promise.all(state.latestStills.map(async (s) => ({ id: s.id, frame: s.frame, url: await url(s.id) }))),
     stillsFresh: state.stillsFresh,
     draft: state.latestDraft ? { ...assetSummary(state.latestDraft), url: await url(state.latestDraft.id), fresh: state.draftFresh } : null,

@@ -18,6 +18,7 @@ import { CopyButton, formatBytes, Section } from "../bits";
 import { StageCheck } from "../stage-check";
 import type { DetailImage } from "../types";
 import { stableUrl, useVideo } from "../video-context";
+import { AssetsSection, PromoteButton } from "./assets-section";
 
 const ACCEPT = ["image/jpeg", "image/png", "image/webp", "image/svg+xml", "image/gif"];
 
@@ -161,6 +162,8 @@ export function ImagesTab() {
         </div>
       </Section>
 
+      <AssetsSection />
+
       <ProvenanceDialog state={dialog} onClose={() => setDialog(null)} />
     </div>
   );
@@ -209,11 +212,12 @@ function ImageCard({ image, missing, onUseFor, onEdit }: { image: DetailImage; m
             </>
           ) : null}
         </dl>
-        <div className="mt-auto flex items-center gap-1 pt-1.5">
+        <div className="mt-auto flex flex-wrap items-center gap-1 pt-1.5">
           <code className="min-w-0 flex-1 truncate rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]" title={image.ref}>
             {image.ref}
           </code>
           <CopyButton value={image.ref} label="Copy reference" />
+          {!missingCredit ? <PromoteButton assetId={image.id} libraryId={image.libraryId} kind="image" name={image.label || image.filename || "The image"} /> : null}
           {missing.length ? (
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline" size="xs" />}>

@@ -36,8 +36,10 @@ import { EnvelopeSchema, VoiceSchema } from "@studio/video-spec";
  * 3 (milestone 2): the `asset_still` job (preview_asset: one asset alone in its
  * style), renderers report the asset kinds they preview (`assets`), and the
  * asset kinds `parts` (a parts-kit object) and `preview` (an asset still).
+ * 4 (milestone 3): the asset kinds `svg`, `model`, `data`, `sound` (an uploaded
+ * music track or effect) and `sound_recipe`, which render payloads can carry.
  */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 export const JOB_URL_TTL_SECONDS = 6 * 60 * 60;
 /** A running job without progress or heartbeat for this long goes back to the queue. */
 export const JOB_LEASE_SECONDS = 120;
@@ -51,11 +53,15 @@ export const JobStatusSchema = z.enum(["queued", "running", "done", "failed", "c
 export type JobStatus = z.infer<typeof JobStatusSchema>;
 
 /**
- * Kinds of stored file. `parts` is a parts-kit object (JSON description an
- * object-drawing style restyles at render); `preview` is a still of one asset
- * alone in its style. Milestone 3 adds svg, model, data and sound_recipe here.
+ * Kinds of stored file. `audio` is a voice clip of one line; `parts` is a
+ * parts-kit object (JSON description an object-drawing style restyles at
+ * render); `preview` is a still of one asset alone in its style. Uploaded
+ * assets (ADR-0002, checked by @studio/assets): `svg` (sanitised SVG), `model`
+ * (GLB or glTF with embedded buffers), `data` (a table, stored as
+ * { columns, rows } JSON), `sound` (a WAV/MP3/Ogg music track or effect, for a
+ * video or the Library) and `sound_recipe` (JSON the worker generates sound from).
  */
-export const AssetKindSchema = z.enum(["image", "audio", "still", "render", "file", "parts", "preview"]);
+export const AssetKindSchema = z.enum(["image", "audio", "still", "render", "file", "parts", "preview", "svg", "model", "data", "sound", "sound_recipe"]);
 export type AssetKind = z.infer<typeof AssetKindSchema>;
 
 const SignedUrl = z.string().url();

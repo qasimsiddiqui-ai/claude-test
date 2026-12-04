@@ -13,7 +13,7 @@ export function soundtrackFor(spec: VideoSpec, opts: TimelineOptions = {}): Uint
   const key = `${spec.format.id}@${spec.format.version}`;
   if (key === "pixel-machine@1") {
     const style = getStyle(spec.format.id, spec.format.version);
-    const recipe = (style?.soundRecipe ?? pm.PIXEL_MACHINE_RECIPE) as unknown as pm.SoundRecipe;
+    const recipe = style?.soundRecipe ? pm.chiptuneFromRecipe(style.soundRecipe) : pm.PIXEL_MACHINE_RECIPE;
     const schedule = pm.buildSchedule(spec as pm.PixelMachineSpec, buildTimeline(spec, opts));
     return encodeWav(chiptune(recipe, schedule));
   }

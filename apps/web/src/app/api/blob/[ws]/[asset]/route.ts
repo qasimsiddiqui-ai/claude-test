@@ -4,7 +4,7 @@
 import { workspaceRepo } from "@studio/db";
 import { verifyBlobUrl } from "@/server/blob";
 import { getDb, getEnv } from "@/server/env";
-import { ALLOWED_TYPES, baseContentType, completeUpload } from "@/server/core/media";
+import { ALLOWED_TYPES, baseContentType, completeUpload, needsCheck, storeCheckedUpload } from "@/server/core/media";
 import type { AssetKind } from "@studio/contracts";
 
 // Files are served from the app origin. These headers make sure a file is only
@@ -81,6 +81,15 @@ export async function PUT(request: Request, { params }: Params) {
     return Response.json({ error: "File larger than allowed for this upload" }, { status: 413 });
   }
   if (!request.body) return Response.json({ error: "Empty body" }, { status: 400 });
+  // SVGs, models, tables, sounds and recipes are checked (an SVG sanitised)
+  // before anything is stored: buffer them (they are small) and go through the core.
+  if (needsCheck(row)) {
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.byteLength !== declared) return Response.json({ error: "Body length does not match Content-Length" }, { status: 400 });
+    const r = await storeCheckedUpload(env, ws, row, bytes);
+    if (!r.ok) return Response.json({ error: "The file failed its checks and was not stored.", issues: r.issues }, { status: 422 });
+    return Response.json({ ok: true, assetId: row.id, sizeBytes: r.row?.sizeBytes ?? bytes.byteLength, warnings: r.issues.filter((i) => i.severity === "warning") });
+  }
   // R2 needs a stream of known length. On Workers, FixedLengthStream gives it one
   // without buffering (and fails if the body is not exactly that long); elsewhere
   // (next dev on Node) buffer the body.

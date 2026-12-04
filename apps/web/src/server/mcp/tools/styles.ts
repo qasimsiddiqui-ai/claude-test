@@ -2,7 +2,11 @@
 
 import { z } from "zod";
 import { getStyle, styleJsonSchema, type Block, type StyleDefinition } from "@studio/formats";
+import { KIND_RULES, soundRecipeJsonSchema } from "@studio/assets";
+import { UPLOAD_KINDS } from "../../core/assets";
+import { styleLibrarySlice } from "../../core/library";
 import { styleDetail, styleSummary } from "../../core/styles";
+import { assetLine, soundLine as librarySoundLine } from "./library";
 import { workspaceVoices } from "../../core/sound";
 import { availableStyles } from "../../core/state";
 import { fail, ok } from "../results";
@@ -41,7 +45,7 @@ export const listStylesTool = defineTool({
   },
 });
 
-const PARTS = ["guide", "blocks", "schema", "example", "assets"] as const;
+const PARTS = ["guide", "blocks", "schema", "example", "assets", "library"] as const;
 
 function blockMarkdown(b: Block) {
   const fields = b.fields.map((f) => `  - \`${f.name}\`${f.required ? "" : " (optional)"}: ${f.type}${f.description ? `. ${f.description}` : ""}`);
@@ -57,10 +61,16 @@ export const getStyleTool = defineTool({
   input: z.object({
     style: z.string().describe('Style id, e.g. "news".'),
     version: z.number().int().positive().optional().describe("A specific version; default the latest. Use the video's styleVersion when working on an existing video."),
-    parts: z.array(z.enum(PARTS)).optional().describe("Which long parts to return; default all. `assets` is the parts kit (kinds, palette roles, limits, the asset JSON Schema and an example object) for styles that draw objects. Sizes, camera moves and sound always come back."),
+    parts: z
+      .array(z.enum(PARTS))
+      .optional()
+      .describe(
+        "Which long parts to return; default all. `assets` is what upload_asset takes (the kinds, the parts kit with palette roles, limits, the asset JSON Schema and an example object for styles that draw objects, and the sound recipe schema with the style's recipe). `library` is this workspace's Library slice for the style: its promoted assets and the sounds that match its music and effect tags. Sizes, camera moves and sound always come back.",
+      ),
+    workspace: workspaceArg,
   }),
   annotations: READ_ONLY,
-  async run(args) {
+  async run(args, session) {
     const s = getStyle(args.style, args.version);
     if (!s) return fail(`Unknown style "${args.style}"${args.version ? ` version ${args.version}` : ""}. Call list_styles for the ids.`);
     const parts = new Set(args.parts?.length ? args.parts : PARTS);
@@ -96,10 +106,11 @@ export const getStyleTool = defineTool({
       out.push(`\n## JSON Schema of the script\n\n\`\`\`json\n${JSON.stringify(schema)}\n\`\`\``);
       structured.schema = schema;
     }
-    if (parts.has("assets") && (s.assets?.length || s.partsKit)) {
+    if (parts.has("assets")) {
       const kit = s.partsKit;
-      const lines: string[] = ["\n## Assets and the parts kit"];
+      const lines: string[] = [kit ? "\n## Assets and the parts kit" : "\n## Assets"];
       for (const a of s.assets ?? []) lines.push(`upload_asset takes kind \`${a.kind}\` (${a.contentType}, at most ${Math.round(a.maxBytes / 1024)} KB): ${a.description}`);
+      for (const k of UPLOAD_KINDS) lines.push(`upload_asset takes kind \`${k}\` (${KIND_RULES[k].contentTypes.join(", ")}, at most ${Math.round(KIND_RULES[k].maxBytes / 1024)} KB): ${KIND_RULES[k].description}`);
       if (kit) {
         lines.push(`\nPart kinds: ${kit.kinds.map((k) => `\`${k.kind}\` (${k.description})`).join("; ")}.`);
         lines.push(`\nPalette roles (parts name one; the style picks the colours): ${kit.roles.map((r) => `\`${r.role}\` (${r.description})`).join("; ")}.`);
@@ -109,11 +120,29 @@ export const getStyleTool = defineTool({
         lines.push(`\n### JSON Schema of a \`${a.kind}\` asset\n\n\`\`\`json\n${JSON.stringify(a.schema())}\n\`\`\``);
         lines.push(`\n### Example \`${a.kind}\` asset: ${a.example.name} (the example script uses it as \`asset:${a.example.id}\`)\n\n\`\`\`json\n${JSON.stringify(a.example.value)}\n\`\`\``);
       }
+      lines.push(
+        `\n### Sound recipe\n\nA video's own music and effects can be a sound recipe (upload_asset kind \`sound_recipe\`), named in save_script's sound. ${s.soundRecipe ? `This style's recipe (its fallback when a video picks nothing; start from it):\n\n\`\`\`json\n${JSON.stringify(s.soundRecipe)}\n\`\`\`` : "This style has no recipe of its own."}\n\nJSON Schema of a recipe:\n\n\`\`\`json\n${JSON.stringify(soundRecipeJsonSchema())}\n\`\`\``,
+      );
       out.push(lines.join("\n"));
+      structured.uploadKinds = UPLOAD_KINDS.map((k) => ({ kind: k, contentTypes: KIND_RULES[k].contentTypes, maxBytes: KIND_RULES[k].maxBytes, description: KIND_RULES[k].description }));
+      structured.soundRecipeSchema = soundRecipeJsonSchema();
       structured.partsKit = kit ?? null;
       structured.assets = (s.assets ?? []).map((a) => ({ kind: a.kind, contentType: a.contentType, maxBytes: a.maxBytes, description: a.description, schema: a.schema(), example: a.example }));
       structured.palette = s.palette ?? null;
       structured.soundRecipe = s.soundRecipe ?? null;
+    }
+    if (parts.has("library")) {
+      // The Library is per workspace: only when the caller is signed in to one.
+      const slice = await session
+        .ctx(args.workspace)
+        .then((ctx) => styleLibrarySlice(ctx, s.id))
+        .catch(() => null);
+      if (slice) {
+        out.push(
+          `\n## Library slice (this workspace)\n\nAssets promoted from ${s.name} videos (use_library_item takes one into a video):\n${slice.assets.length ? slice.assets.map(assetLine).join("\n") : "None yet."}\n\nSounds matching the style's music and effect tags (name one in save_script's sound as ref "library:<id>"; list_library shows every sound):\n${slice.sounds.length ? slice.sounds.map(librarySoundLine).join("\n") : "None yet."}`,
+        );
+        structured.library = slice;
+      }
     }
     if (parts.has("example")) {
       out.push(`\n## Complete example (valid)\n\n\`\`\`json\n${JSON.stringify(s.example, null, 1)}\n\`\`\``);

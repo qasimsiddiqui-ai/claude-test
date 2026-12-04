@@ -12,7 +12,8 @@ import { changeVideo, getVideoOrThrow, NotFoundError, type Change, type VideoPat
 import { InputError } from "./media";
 import { addNote, type StepNoteInput } from "./notes";
 import { queueJob } from "./jobs";
-import { SILENT_VOICE, parseSound, voiceKey, workspaceVoices, type SoundRecommendation, type VideoSound } from "./sound";
+import { SILENT_VOICE, parseSound, voiceKey, workspaceVoices, type SoundPick, type SoundRecommendation, type VideoSound } from "./sound";
+import { takeLibraryItem } from "./library";
 import { enabledStyleIds, loadVideoState, stepIndex, type VideoState } from "./state";
 import { startRule } from "./styles";
 import { checkStepExit, isApproved, isSkipped, nextStep, renderFileChecks } from "./steps";
@@ -239,19 +240,42 @@ async function applySound(ctx: Ctx, s: VideoState, rec: SoundRecommendation) {
     }
   }
   if (rec.music !== undefined) {
-    next.music = rec.music;
-    decisions.push(rec.music ? `Music ${describePick(rec.music)}: ${rec.music.reason}` : "Music: none.");
+    next.music = rec.music ? await resolveSoundPick(ctx, s.video, rec.music) : null;
+    decisions.push(next.music ? `Music ${describePick(next.music)}: ${next.music.reason}` : "Music: none.");
   }
   if (rec.effects !== undefined) {
-    next.effects = rec.effects;
-    for (const e of rec.effects) decisions.push(`Effect ${describePick(e)}: ${e.reason}`);
+    next.effects = [];
+    for (const e of rec.effects) next.effects.push(await resolveSoundPick(ctx, s.video, e));
+    for (const e of next.effects) decisions.push(`Effect ${describePick(e)}: ${e.reason}`);
   }
   patch.sound = next;
   events.push({ type: "sound.recommended", data: { voice: patch.voice ?? null, music: next.music, effects: next.effects.length } });
   return { patch, events, warnings, decisions };
 }
 
-const describePick = (p: { tags?: string[]; description?: string }) => [p.tags?.length ? `[${p.tags.join(", ")}]` : "", p.description ?? ""].filter(Boolean).join(" ") || "(untagged)";
+const describePick = (p: SoundPick) =>
+  [p.name ? `"${p.name}"` : "", p.library ?? p.ref ?? "", p.tags?.length ? `[${p.tags.join(", ")}]` : "", p.description ?? ""].filter(Boolean).join(" ") || "(untagged)";
+
+/**
+ * A pick that names a sound: a Library sound becomes the video's own asset
+ * (takeLibraryItem), so removing it from the Library later changes nothing; an
+ * asset must be this video's audio file or sound recipe.
+ */
+async function resolveSoundPick(ctx: Ctx, video: VideoRow, pick: SoundPick): Promise<SoundPick> {
+  if (!pick.ref) return pick;
+  if (pick.ref.startsWith("library:")) {
+    if (!pick.ref.startsWith("library:snd_")) throw new InputError(`${pick.ref} is not a Library sound. Sounds: list_library with section "sounds".`);
+    const { asset } = await takeLibraryItem(ctx, video, pick.ref);
+    return { ...pick, ref: `asset:${asset.id}`, library: pick.ref, name: asset.label ?? undefined, assetKind: asset.kind };
+  }
+  const id = pick.ref.slice("asset:".length);
+  const asset = await ctx.repo.assets.get(id);
+  if (!asset || asset.videoId !== video.id) throw new InputError(`${pick.ref} is not an asset of #${video.number}.`);
+  if (asset.kind !== "sound" && asset.kind !== "sound_recipe") throw new InputError(`${pick.ref} is a ${asset.kind}; music and effects name an audio file (kind "sound") or a sound recipe.`);
+  if (asset.status !== "ready") throw new InputError(`${pick.ref} has not finished uploading.`);
+  const fromLibrary = (asset.meta as { library?: { id: string } } | null)?.library?.id;
+  return { ...pick, ...(fromLibrary ? { library: `library:${fromLibrary}` } : {}), name: asset.label ?? undefined, assetKind: asset.kind };
+}
 
 /** Refuse a voice no worker of the workspace has reported; warn when no worker has reported any. */
 async function checkVoiceAvailable(ctx: Ctx, voice: Voice): Promise<string[]> {

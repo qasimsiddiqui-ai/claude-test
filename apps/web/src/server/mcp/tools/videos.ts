@@ -119,6 +119,15 @@ export const listVideos = defineTool({
   },
 });
 
+const ASSET_KIND_LABEL: Record<string, string> = {
+  parts: "parts-kit object (restyled at render)",
+  svg: "SVG (sanitised; restyled at render)",
+  model: "3D model (restyled at render)",
+  data: "data table",
+  sound: "audio file",
+  sound_recipe: "sound recipe",
+};
+
 function detailMarkdown(d: VideoDetailView, session: McpSession, includeScript: boolean): string {
   const v = d.video;
   const out: string[] = [];
@@ -159,16 +168,21 @@ function detailMarkdown(d: VideoDetailView, session: McpSession, includeScript: 
   const own = v.voice as { provider?: string; voiceId?: string } | null;
   const voiceSource = own?.provider ? "the video's own" : "the style's default";
   out.push(d.silent ? `Voice: none (no narration; the Voice step is skipped).` : `Voice: \`${d.voice!.provider}/${d.voice!.voiceId}\` (${voiceSource})${d.sound?.voiceReason ? `: ${d.sound.voiceReason}` : ""}`);
-  out.push(`Music: ${d.sound?.music ? `${[d.sound.music.tags?.join(", "), d.sound.music.description].filter(Boolean).join(" · ")}: ${d.sound.music.reason}` : `none recommended (style tags: ${d.style?.sound.musicTags.join(", ") || "none"})`}`);
-  if (d.sound?.effects.length) for (const e of d.sound.effects) out.push(`- effect ${[e.tags?.join(", "), e.description].filter(Boolean).join(" · ")}: ${e.reason}`);
+  const pick = (p: NonNullable<typeof d.sound>["effects"][number]) =>
+    [p.ref ? `\`${p.ref}\`${p.name ? ` "${p.name}"` : ""}${p.assetKind === "sound_recipe" ? " (recipe)" : ""}${p.library ? ` from ${p.library}` : ""}` : "", p.tags?.join(", "), p.description].filter(Boolean).join(" · ");
+  out.push(`Music: ${d.sound?.music ? `${pick(d.sound.music)}: ${d.sound.music.reason}` : `none recommended (style tags: ${d.style?.sound.musicTags.join(", ") || "none"})`}`);
+  if (d.sound?.effects.length) for (const e of d.sound.effects) out.push(`- effect ${pick(e)}: ${e.reason}`);
   if (d.sound?.confirmedBy) out.push(`Confirmed at the Script stop on ${d.sound.confirmedBy.at}.`);
 
   out.push("\n## Assets");
-  if (d.images.length === 0 && d.objects.length === 0 && d.missingImages.length === 0) out.push("None.");
-  for (const o of d.objects) out.push(`- \`${o.ref}\`${o.label ? ` "${o.label}"` : ""} · ${o.kind} object (restyled at render) · ${o.used ? "used" : "not used"}`);
+  if (d.images.length === 0 && d.assets.length === 0 && d.missingImages.length === 0) out.push("None.");
+  for (const o of d.assets)
+    out.push(
+      `- \`${o.ref}\`${o.name ? ` "${o.name}"` : ""} · ${ASSET_KIND_LABEL[o.kind] ?? o.kind} · ${o.used ? "used" : "not used"}${o.warnings.length ? ` · ${o.warnings.length} warning(s)` : ""}${o.library ? ` · from library:${o.library.id}` : o.libraryId ? ` · in the Library as library:${o.libraryId}` : ""}`,
+    );
   for (const a of d.images) {
     out.push(
-      `- \`${a.ref}\`${a.label ? ` "${a.label}"` : ""} · ${a.used ? "used" : "not used"} · licence: ${a.license ?? "MISSING"} · author: ${a.author ?? "MISSING"}${a.sourceUrl ? ` · source: ${a.sourceUrl}` : ""}${a.width ? ` · ${a.width}×${a.height}` : ""}`,
+      `- \`${a.ref}\`${a.label ? ` "${a.label}"` : ""} · image · ${a.used ? "used" : "not used"} · licence: ${a.license ?? "MISSING"} · author: ${a.author ?? "MISSING"}${a.sourceUrl ? ` · source: ${a.sourceUrl}` : ""}${a.width ? ` · ${a.width}×${a.height}` : ""}`,
     );
   }
   for (const id of d.missingImages) out.push(`- \`asset:${id}\` · used by the script but NOT uploaded`);
@@ -262,7 +276,7 @@ export const getVideo = defineTool({
       missingAssets: d.missingImages.map((id) => `asset:${id}`),
       voiceClips: { complete: d.audioComplete, lines: d.lines.map((l) => ({ lineId: l.lineId, fresh: l.fresh, transcriptScore: l.transcriptScore })) },
       stills: { count: d.stills.length, fresh: d.stillsFresh },
-      objects: d.objects.map((o) => ({ ref: o.ref, kind: o.kind, label: o.label, used: o.used })),
+      objects: d.assets.map((o) => ({ ref: o.ref, kind: o.kind, name: o.name, used: o.used, warnings: o.warnings.length, summary: o.summary, library: o.libraryId ? `library:${o.libraryId}` : null })),
       draft: d.draft ? { id: d.draft.id, fresh: d.draft.fresh, url: d.draft.url } : null,
       final: d.final ? { id: d.final.id, fresh: d.final.fresh, url: d.final.url, downloadUrl: d.final.downloadUrl } : null,
       steps: d.steps.map((s) => ({

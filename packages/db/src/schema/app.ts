@@ -143,7 +143,7 @@ export const assets = sqliteTable(
     id: text("id").primaryKey(),
     workspaceId: text("workspace_id").notNull(),
     videoId: text("video_id"),
-    /** image | audio | still | render | file */
+    /** image | audio | still | render | file | parts | preview | svg | model | data | sound | sound_recipe (AssetKindSchema) */
     kind: text("kind").notNull(),
     /** pending (upload link issued) | ready (bytes stored) */
     status: text("status").notNull().default("pending"),
@@ -175,6 +175,65 @@ export const assets = sqliteTable(
     index("assets_video_idx").on(t.workspaceId, t.videoId, t.kind),
     index("assets_line_idx").on(t.videoId, t.lineId),
   ],
+);
+
+/**
+ * Library sounds (docs/GLOSSARY.md: a music track or sound effect a person
+ * uploaded, usable by any style). The file is an asset row with no video
+ * (`asset_id`, kind "sound", under ws/<ws>/library/). Removing one sets
+ * `deleted_at`; the file stays, so videos already using it keep working.
+ */
+export const librarySounds = sqliteTable(
+  "library_sounds",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id").notNull(),
+    assetId: text("asset_id").notNull(),
+    name: text("name").notNull(),
+    /** music | effect */
+    kind: text("kind").notNull(),
+    /** Mood and genre tags: string[] */
+    tags: text("tags", { mode: "json" }).notNull().default(sql`'[]'`),
+    /** Beats per minute, for music; optional. */
+    tempoBpm: integer("tempo_bpm"),
+    /** Optional: uploading a sound means the person has the rights to use it. */
+    license: text("license"),
+    source: text("source"),
+    createdBy: text("created_by"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
+  },
+  (t) => [index("library_sounds_ws_idx").on(t.workspaceId, t.kind, t.createdAt), index("library_sounds_asset_idx").on(t.workspaceId, t.assetId)],
+);
+
+/**
+ * Library assets: objects, SVGs, models and images promoted from a video,
+ * tagged with the video's style. The file is copied into its own asset row
+ * (no video, under ws/<ws>/library/), so the video's own asset and the Library
+ * entry live and die apart. A later video in the style uses one by reference:
+ * it gets an asset row of its own pointing at the same stored file.
+ */
+export const libraryAssets = sqliteTable(
+  "library_assets",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id").notNull(),
+    assetId: text("asset_id").notNull(),
+    name: text("name").notNull(),
+    /** The asset kind: parts | svg | model | image */
+    kind: text("kind").notNull(),
+    styleId: text("style_id").notNull(),
+    styleVersion: integer("style_version").notNull(),
+    tags: text("tags", { mode: "json" }).notNull().default(sql`'[]'`),
+    /** Where it was promoted from. */
+    fromVideoId: text("from_video_id"),
+    fromAssetId: text("from_asset_id"),
+    createdBy: text("created_by"),
+    createdAt: createdAt(),
+    deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
+  },
+  (t) => [index("library_assets_ws_idx").on(t.workspaceId, t.styleId, t.createdAt), index("library_assets_from_idx").on(t.workspaceId, t.fromAssetId)],
 );
 
 export const jobs = sqliteTable(

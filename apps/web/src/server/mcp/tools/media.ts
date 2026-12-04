@@ -15,8 +15,8 @@ const provenance = {
   license: z
     .string()
     .min(1)
-    .describe('Licence exactly as the source states it, e.g. "CC BY-SA 4.0", "Public domain", "© NASA, free for editorial use", "Own work". Required.'),
-  author: z.string().min(1).describe('Author or rights holder as it must be credited, e.g. "NASA/JPL-Caltech". Required.'),
+    .describe('Licence exactly as the source states it, e.g. "CC BY-SA 4.0", "Public domain", "© NASA, free for editorial use", "Own work". Required for images.'),
+  author: z.string().min(1).describe('Author or rights holder as it must be credited, e.g. "NASA/JPL-Caltech". Required for images.'),
   label: z
     .string()
     .optional()
@@ -61,28 +61,35 @@ export const requestUploadTool = defineTool({
   name: "request_upload",
   title: "Request upload link",
   description:
-    "Get a signed upload link for a file on the local disk (an image you were given, a photo the user owns). Returns `asset:<id>` and a curl command that uploads the file; run it, and the asset becomes usable in the script once the upload finishes. Same licence rules as add_image.",
+    "Get a signed upload link for a file on the local disk: an image you were given or a photo the user owns (kind image, the default: same licence rules as add_image), or a large asset file (kind svg, model, data or sound; e.g. a GLB or a WAV too big for upload_asset). Returns `asset:<id>` and a curl command that uploads the file; run it. The kind's checks run when the bytes arrive (an SVG is sanitised); a file that fails them is refused with the issues and not stored. Then use the asset like one from upload_asset.",
   input: z.object({
     workspace: workspaceArg,
     video: videoArg,
+    kind: z.enum(["image", "svg", "model", "data", "sound"]).optional().describe("What the file is; default image."),
     filename: z.string().min(1).describe("File name, e.g. \"launch.jpg\"."),
-    contentType: z.string().describe("MIME type: image/jpeg, image/png, image/webp, image/svg+xml or image/gif."),
+    contentType: z
+      .string()
+      .describe("MIME type. image: image/jpeg, image/png, image/webp, image/svg+xml or image/gif; svg: image/svg+xml; model: model/gltf-binary or model/gltf+json; data: text/csv or application/json; sound: audio/wav, audio/mpeg or audio/ogg."),
     sizeBytes: z.number().int().positive().optional(),
     localPath: z.string().optional().describe("Path of the file on disk, used to write the curl command."),
     ...provenance,
+    license: provenance.license.optional(),
+    author: provenance.author.optional(),
   }),
   annotations: WRITE,
   async run(args, session) {
     const { ctx, video } = await session.video(args.workspace, args.video);
+    const kind = args.kind ?? "image";
+    if (kind === "image" && (!args.license || !args.author)) return fail("An image needs its licence and author (as the source states them).");
     const { asset, uploadUrl } = await createUpload(ctx, {
       videoId: video.id,
-      kind: "image",
+      kind,
       filename: args.filename,
       contentType: args.contentType,
       sizeBytes: args.sizeBytes,
       provenance: { license: args.license, author: args.author, label: args.label ?? null, sourceUrl: args.sourceUrl ?? null },
     });
-    await ctx.repo.events.add(ctx.actor, "image.upload_requested", { assetId: asset.id, filename: args.filename }, video.id);
+    await ctx.repo.events.add(ctx.actor, kind === "image" ? "image.upload_requested" : "asset.upload_requested", { assetId: asset.id, filename: args.filename, kind }, video.id);
     const path = args.localPath ?? args.filename;
     const curl = `curl -sS -f -X PUT -H ${shellQuote(`Content-Type: ${args.contentType}`)} --data-binary @${shellQuote(path)} ${shellQuote(uploadUrl)}`;
     return ok(

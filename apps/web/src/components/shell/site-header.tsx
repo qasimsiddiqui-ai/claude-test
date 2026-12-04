@@ -20,6 +20,7 @@ function crumbsFor(pathname: string): { label: string; href?: string }[] {
   if (pathname.startsWith("/board")) return [{ label: "Board" }];
   if (pathname.startsWith("/settings")) return [{ label: "Settings" }];
   if (pathname === "/styles") return [{ label: "Styles" }];
+  if (pathname.startsWith("/library")) return [{ label: "Library" }];
   if (pathname.startsWith("/styles/")) return [{ label: "Styles", href: "/styles" }, { label: "Style" }];
   if (pathname.startsWith("/videos/")) return [{ label: "Board", href: "/board" }, { label: "Video" }];
   return [{ label: "Shorts Studio" }];

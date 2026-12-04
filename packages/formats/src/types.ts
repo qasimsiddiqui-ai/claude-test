@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { SoundRecipeInput } from "@studio/assets";
 import type { Issue, Size, TimelineOptions, VideoSpec, Voice } from "@studio/video-spec";
 
 export type LengthRange = { min: number; max: number };
@@ -90,8 +91,8 @@ export interface StyleSource<S extends VideoSpec = VideoSpec> {
   partsKit?: { id: string; kinds: { kind: string; description: string }[]; roles: { role: string; description: string }[]; limits: Record<string, number> };
   /** Asset kinds upload_asset accepts for videos in this style. */
   assets?: StyleAssetKind[];
-  /** Data the worker generates music and effects from when the video picked none (ADR-0002: never code). */
-  soundRecipe?: Record<string, unknown>;
+  /** Data the worker generates music and effects from when the video picked none (ADR-0002: never code), in the general recipe schema of @studio/assets. */
+  soundRecipe?: SoundRecipeInput;
 }
 
 export type BlockField = {

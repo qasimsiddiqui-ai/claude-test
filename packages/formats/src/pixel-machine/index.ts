@@ -8,7 +8,7 @@ import { PALETTE, ROLE_IDS, ROLES } from "./palette";
 import { PADLOCK } from "./padlock";
 import { PARTS_LIMITS, partsJsonSchema, partsKitInfo, summarizeParts, validatePartsObject } from "./parts";
 import { PIXEL_MACHINE_ID, PIXEL_MACHINE_VERSION, PixelMachineSpecSchema, type PixelMachineSpec } from "./schema";
-import { PIXEL_MACHINE_RECIPE, PIXEL_MACHINE_SOUND } from "./sound";
+import { PIXEL_MACHINE_SOUND, PIXEL_MACHINE_SOUND_RECIPE } from "./sound";
 
 export * from "./schema";
 export * from "./parts";
@@ -21,7 +21,7 @@ export { PALETTE, ROLES, ROLE_IDS, type Role, type RoleLook, type Ramp } from ".
 export { checkPixelMachine, checkObjectRefs, PIXEL_MACHINE_LENGTHS, BAR_SECONDS } from "./checks";
 export { pixelMachineExample, rsaExample } from "./example";
 export { PADLOCK } from "./padlock";
-export { PIXEL_MACHINE_RECIPE, PIXEL_MACHINE_SOUND, type SoundRecipe } from "./sound";
+export { PIXEL_MACHINE_RECIPE, PIXEL_MACHINE_SOUND, PIXEL_MACHINE_SOUND_RECIPE, chiptuneFromRecipe, type SoundRecipe } from "./sound";
 
 /** Asset id of the example's object in the renderer's fixtures. */
 export const EXAMPLE_OBJECT_ID = "pixel-padlock";
@@ -39,7 +39,7 @@ export const pixelMachine: StyleSource<PixelMachineSpec> = {
   sizes: (["9:16", "16:9", "1:1"] as const).map((size) => ({ size, ...PIXEL_MACHINE_LENGTHS[size] })),
   cameraMoves: CAMERA_MOVES,
   sound: PIXEL_MACHINE_SOUND,
-  soundRecipe: PIXEL_MACHINE_RECIPE as unknown as Record<string, unknown>,
+  soundRecipe: PIXEL_MACHINE_SOUND_RECIPE,
   palette: { colors: PALETTE, roles: ROLE_IDS.map((r) => ({ role: r, description: ROLES[r].description, ramp: ROLES[r].ramp })) },
   partsKit: partsKitInfo() as NonNullable<StyleSource["partsKit"]>,
   assets: [

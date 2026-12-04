@@ -4,6 +4,7 @@
 // schedule's `sfx` cues, so every effect lands on its frame. A sound recipe is
 // description, never code (ADR-0002).
 
+import { CHIPTUNE_EXAMPLE, chordNotes, SoundRecipeSchema, type SoundRecipeInput } from "@studio/assets";
 import type { StyleSound } from "../types";
 
 export const PIXEL_MACHINE_SOUND: StyleSound = {
@@ -12,6 +13,11 @@ export const PIXEL_MACHINE_SOUND: StyleSound = {
   effectTags: ["blip", "power-up", "whoosh", "ratchet", "zap", "clunk", "tick", "slam"],
 };
 
+/**
+ * The chiptune generator's parameters (packages/renderer-remotion/src/sound/).
+ * A style or a video gives a general sound recipe (@studio/assets); the
+ * generator reads it through chiptuneFromRecipe.
+ */
 export type SoundRecipe = {
   kind: "chiptune";
   bpm: number;
@@ -71,3 +77,43 @@ export const PIXEL_MACHINE_RECIPE: SoundRecipe = {
     zap: "a crackle of noise and a falling square (x-ray, electricity)",
   },
 };
+
+/** Pixel Machine's sound recipe in the general schema: what get_style shows and a video's own recipe starts from. */
+export const PIXEL_MACHINE_SOUND_RECIPE: SoundRecipeInput = CHIPTUNE_EXAMPLE;
+
+const r4 = (n: number) => Math.round(n * 1e4) / 1e4;
+
+/**
+ * The chiptune generator's parameters from a general sound recipe: tempo,
+ * chords (as triads), instrument levels and duty by role, the lead motif,
+ * what each effect cue sounds like, and the loudness. What the generator has
+ * no knob for (key, sections, octave and rhythm hints) is ignored; a role the
+ * recipe leaves out is silent. The style's own recipe gives exactly
+ * PIXEL_MACHINE_RECIPE.
+ */
+export function chiptuneFromRecipe(input: unknown, base: SoundRecipe = PIXEL_MACHINE_RECIPE): SoundRecipe {
+  const r = SoundRecipeSchema.parse(input);
+  const triad = (c: string) => chordNotes(c)!.slice(0, 3);
+  const progression = r.progression.map(triad);
+  const role = (name: string) => r.instruments.find((i) => i.role === name);
+  const bass = role("bass");
+  const arp = role("arp") ?? role("chords");
+  const lead = role("lead");
+  const drums = role("drums");
+  const drone = role("drone");
+  const arpGain = arp?.gain ?? 0;
+  const kick = drums?.gain ?? 0;
+  return {
+    kind: "chiptune",
+    bpm: r.tempo.bpm,
+    progression,
+    turnaround: r.turnaround ? triad(r.turnaround) : progression[progression.length - 1]!,
+    bass: { wave: "square", duty: bass?.duty ?? base.bass.duty, gain: bass?.gain ?? 0 },
+    arp: { wave: "square", duty: arp?.duty ?? base.arp.duty, gain: arpGain, quietGain: r4(arpGain * (base.arp.quietGain / base.arp.gain)) },
+    lead: { wave: "square", duty: lead?.duty ?? base.lead.duty, gain: lead?.gain ?? 0, motif: lead?.motif ?? base.lead.motif },
+    drums: { kick, snare: r4(kick * (base.drums.snare / base.drums.kick)), hat: r4(kick * (base.drums.hat / base.drums.kick)) },
+    drone: { baseHz: base.drone.baseHz, semitonesPerGaugeStep: base.drone.semitonesPerGaugeStep, gain: drone?.gain ?? 0 },
+    loudness: { lufs: r.mix.loudnessLufs, truePeak: r.mix.truePeak },
+    effects: { ...base.effects, ...Object.fromEntries(r.effects.map((e) => [e.cue, e.sound])) },
+  };
+}

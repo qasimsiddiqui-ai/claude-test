@@ -1,0 +1,10 @@
+{
+  "name": "@studio/assets",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Checks for uploaded assets (ADR-0002: description, never code): SVG sanitiser, glTF/GLB validation, data tables, audio headers, the sound recipe schema. Web APIs only: runs in the Cloudflare Worker",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": { "zod": "4.6.7" }
+}

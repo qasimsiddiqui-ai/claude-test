@@ -4,45 +4,98 @@
 import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { AssetIssue } from "@studio/formats";
-import { assetKindsOf, assetPreviews, getDescriptionAsset, queueAssetPreview, uploadAsset } from "../../core/assets";
+import { assetPreviews, getDescriptionAsset, queueAssetPreview, uploadAsset, uploadKindsFor } from "../../core/assets";
 import { fail, ok } from "../results";
 import { WRITE, defineTool, videoArg, workspaceArg } from "./common";
 import { toBase64 } from "./media";
 
 const issueLines = (issues: AssetIssue[]) => issues.map((i) => `- ${i.severity === "error" ? "**error**" : "warning"} \`${i.code}\`${i.path?.length ? ` at ${i.path.join(".")}` : ""}: ${i.message}`).join("\n");
 
+const KIND_HELP = `Kinds:
+- "parts": a parts-kit object (JSON from the style's parts kit, each part with a palette role, never colours or code; read get_style's parts kit). Styles that draw objects only.
+- "svg": an SVG illustration as text. Sanitised: scripts, event handlers, <foreignObject>, external links and url()s, embedded pages and animation are removed (the result lists what). Give it a viewBox.
+- "model": a 3D model: glTF JSON with embedded base64 buffers as content, or a GLB as contentBase64. No external files, no Draco/meshopt; limits on triangles and textures. The style replaces its materials.
+- "data": a table for a chart: CSV text, or JSON (row objects, or { columns, rows }). Stored as { columns, rows } with column types.
+- "sound": an audio file (WAV, MP3, Ogg) as contentBase64: music or an effect made for this video. Its length is measured.
+- "sound_recipe": JSON the worker generates music and effects from (the schema is in get_style, under assets): generator, tempo, key, chords, sections, instruments by role, effect cues, mix.
+Larger binary files: request_upload with the kind gives a signed link; the same checks run when the bytes arrive.`;
+
 export const uploadAssetTool = defineTool({
   name: "upload_asset",
   title: "Upload asset",
-  description:
-    'Store an asset the video\'s style restyles at render, after the style\'s checks: today a parts-kit object (kind "parts": JSON assembled from the style\'s parts kit, each part with a palette role, never colours or code; read get_style\'s parts kit first). Returns `asset:<id>` to put in the script (Pixel Machine: meta.object) and the checks: errors refuse the upload, warnings say what restyling cannot fix (thin parts, missing glyphs, too many triangles). Then look at it with preview_asset. Uploading again stores a new asset; point the script at the new id.',
+  description: `Store an asset for a video after its checks (ADR: an asset is description, never code). Errors refuse it and nothing is stored; warnings say what restyling cannot fix. Returns \`asset:<id>\`: put it in the script where the style takes that kind (Pixel Machine: meta.object), or name a sound or recipe in save_script's sound.music / sound.effects (ref). Look at parts objects with preview_asset. Uploading again stores a new asset; point the script at the new id. To reuse something from the Library, use use_library_item instead of uploading again.\n\n${KIND_HELP}`,
   input: z.object({
     workspace: workspaceArg,
     video: videoArg,
-    kind: z.literal("parts").describe('The asset kind. "parts" for a parts-kit object (SVG and glTF come later).'),
-    name: z.string().min(1).max(80).describe('What it is, e.g. "RSA padlock".'),
-    content: z.union([z.string(), z.record(z.string(), z.unknown())]).describe("The asset: the parts-kit object as JSON (an object, or a JSON string)."),
+    kind: z.enum(["parts", "svg", "model", "data", "sound", "sound_recipe"]).describe("The asset kind (see the tool description)."),
+    name: z.string().min(1).max(80).describe('What it is, e.g. "RSA padlock", "Gold price 2000-2024".'),
+    content: z
+      .union([z.string(), z.record(z.string(), z.unknown()), z.array(z.unknown())])
+      .optional()
+      .describe("Text or JSON content: the parts object, the SVG text, glTF JSON, a CSV or JSON table, a sound recipe."),
+    contentBase64: z.string().optional().describe("Binary content as base64 (a GLB, an audio file). At most a few MB here; larger files go through request_upload."),
+    contentType: z.string().optional().describe('Only when the kind can arrive in two forms and the content does not say which: "text/csv" or "application/json" for data.'),
+    license: z.string().max(200).optional().describe("Licence, when you did not make it yourself (e.g. a CC0 model)."),
+    author: z.string().max(200).optional(),
+    sourceUrl: z.string().max(2000).optional(),
   }),
   annotations: WRITE,
   async run(args, session) {
     const { ctx, video } = await session.video(args.workspace, args.video);
-    const r = await uploadAsset(ctx, video.id, { kind: args.kind, name: args.name, value: args.content });
+    if (args.content === undefined && args.contentBase64 === undefined) return fail("Give the asset as content (text or JSON) or contentBase64.");
+    const r = await uploadAsset(ctx, video.id, {
+      kind: args.kind,
+      name: args.name,
+      value: args.content,
+      base64: args.contentBase64,
+      contentType: args.contentType,
+      provenance: { license: args.license, author: args.author, sourceUrl: args.sourceUrl },
+    });
     if (!r.ok || !r.asset)
-      return fail(`Not stored: the ${args.kind} asset fails its checks for ${video.styleId} v${video.styleVersion}. Fix these and upload again:\n\n${issueLines(r.issues)}`, {
+      return fail(`Not stored: the ${args.kind} asset fails its checks for #${video.number} (${video.styleId} v${video.styleVersion}). Fix these and upload again:\n\n${issueLines(r.issues)}`, {
         stored: false,
         issues: r.issues,
         summary: r.summary ?? null,
       });
     const warnings = r.issues.filter((i) => i.severity === "warning");
-    const s = r.summary as { parts?: number; triangles?: number; ids?: string[]; explodes?: string[] } | undefined;
+    const kinds = uploadKindsFor(video).map((k) => k.kind);
     return ok(
-      `Stored \`asset:${r.asset.id}\` ("${args.name}") on #${video.number}${s ? `: ${s.parts} parts, about ${s.triangles} triangles${s.explodes?.length ? `, ${s.explodes.length} explode` : ", no explode description"}` : ""}.${
+      `Stored \`asset:${r.asset.id}\` ("${args.name}", ${args.kind}) on #${video.number}: ${summaryLine(args.kind, r.summary)}.${
         warnings.length ? `\n\nWarnings (restyling cannot fix these):\n${issueLines(warnings)}` : " No warnings."
-      }\n\nPut "asset:${r.asset.id}" in the script (Pixel Machine: meta.object) and check it with preview_asset.${s?.ids ? `\nPart ids: ${s.ids.join(", ")}.` : ""}`,
-      { stored: true, assetId: r.asset.id, ref: `asset:${r.asset.id}`, issues: r.issues, summary: r.summary ?? null, kinds: assetKindsOf(video).map((k) => k.kind) },
+      }\n\n${nextLine(args.kind, r.asset.id)}`,
+      { stored: true, assetId: r.asset.id, ref: `asset:${r.asset.id}`, kind: args.kind, issues: r.issues, summary: r.summary ?? null, kinds },
     );
   },
 });
+
+/** One line about what the checks measured. */
+function summaryLine(kind: string, summary: unknown): string {
+  const s = (summary ?? {}) as Record<string, unknown>;
+  switch (kind) {
+    case "parts":
+      return `${s.parts} parts, about ${s.triangles} triangles${(s.explodes as unknown[] | undefined)?.length ? `, ${(s.explodes as unknown[]).length} explode` : ", no explode description"}${Array.isArray(s.ids) ? `. Part ids: ${(s.ids as string[]).join(", ")}` : ""}`;
+    case "svg":
+      return `${s.elements} elements kept (${s.paths} paths, ${s.texts} texts)${s.viewBox ? `, viewBox ${(s.viewBox as number[]).join(" ")}` : ""}`;
+    case "model": {
+      const b = s.bounds as { size: number[] } | null;
+      return `${String(s.format).toUpperCase()}, ${s.triangles} triangles, ${s.meshes} meshes, ${(s.materials as string[]).length} materials, ${s.textures} textures${b ? `, size ${b.size.map((n) => +n.toPrecision(3)).join(" × ")}` : ""}`;
+    }
+    case "data":
+      return `${s.rows} rows; columns ${(s.columns as { name: string; type: string }[]).map((c) => `${c.name} (${c.type})`).join(", ")}`;
+    case "sound":
+      return `${s.codec}, ${((s.durationMs as number) / 1000).toFixed(1)} s, ${s.sampleRate} Hz, ${s.channels === 1 ? "mono" : "stereo"}`;
+    case "sound_recipe":
+      return `${s.generator} at ${s.bpm} bpm in ${s.key}, ${s.bars} bars, ${(s.instruments as string[]).join(", ")}, ${s.effects} effects`;
+    default:
+      return "stored";
+  }
+}
+
+function nextLine(kind: string, id: string) {
+  if (kind === "parts") return `Put "asset:${id}" in the script (Pixel Machine: meta.object) and check it with preview_asset.`;
+  if (kind === "sound" || kind === "sound_recipe") return `Name it in save_script's sound: music or effects with ref "asset:${id}" and a one-line reason.`;
+  return `Put "asset:${id}" in the script where the style takes ${kind === "data" ? "a data table" : kind === "model" ? "a 3D model" : "an SVG"}. If it is good enough to reuse, promote_asset puts it in the Library for later videos in this style.`;
+}
 
 export const previewAssetTool = defineTool({
   name: "preview_asset",

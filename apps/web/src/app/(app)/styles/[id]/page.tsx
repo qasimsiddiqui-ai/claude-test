@@ -14,6 +14,9 @@ import { Markdown } from "@/components/video/markdown";
 import { stageStatusLabel } from "@/lib/stage-style";
 import { requirePageCtx } from "@/server/context";
 import { styleView, type StyleView } from "@/server/core/styles";
+import { styleLibraryView } from "@/server/core/library";
+import { AssetGrid } from "@/components/library/asset-grid";
+import { SoundList } from "@/components/library/sound-list";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -33,6 +36,7 @@ export default async function StylePage({ params }: Props) {
   const ctx = await requirePageCtx();
   const s = await styleView(ctx, decodeURIComponent(id));
   if (!s) notFound();
+  const library = await styleLibraryView(ctx, s.id);
 
   const switchNote =
     s.status === "draft"
@@ -150,6 +154,42 @@ export default async function StylePage({ params }: Props) {
             <BlockCard key={b.type} block={b} />
           ))}
         </ul>
+      </Panel>
+
+      <Panel
+        title={`In the Library (${library.assets.length + library.sounds.length})`}
+        description={`Assets promoted from ${s.name} videos, which later videos in it reuse; and sounds tagged with its music or effect tags.`}
+      >
+        <div className="flex flex-col gap-5">
+          <section className="flex flex-col gap-2">
+            <h3 className="text-xs font-medium text-muted-foreground">Assets</h3>
+            {library.assets.length ? (
+              <AssetGrid assets={library.assets} removable={false} showStyle={false} />
+            ) : (
+              <p className="text-sm text-muted-foreground">None yet. Promote a good asset from a video&apos;s Assets tab.</p>
+            )}
+          </section>
+          <section className="flex flex-col gap-2">
+            <h3 className="text-xs font-medium text-muted-foreground">Sounds that match</h3>
+            {library.sounds.length ? (
+              <SoundList sounds={library.sounds} editable={false} />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No Library sound carries the tags {[...s.sound.musicTags, ...s.sound.effectTags].slice(0, 6).join(", ") || "of this style"} yet.{" "}
+                <Link href="/library" className="underline underline-offset-2">
+                  Upload sounds
+                </Link>
+                .
+              </p>
+            )}
+          </section>
+          <p className="text-xs text-muted-foreground">
+            <Link href="/library" className="underline underline-offset-2">
+              Open the Library
+            </Link>{" "}
+            to upload sounds or remove entries.
+          </p>
+        </div>
       </Panel>
 
       <Panel title={`Videos in ${s.name} (${s.videos.length})`} description="Every video in this workspace made in this style, in any version.">

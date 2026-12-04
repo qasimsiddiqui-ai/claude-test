@@ -110,7 +110,7 @@ export function SoundPanel() {
         <Row icon={<MusicIcon />} title="Music">
           {sound?.music ? (
             <>
-              <Pick tags={sound.music.tags} description={sound.music.description} />
+              <Pick tags={sound.music.tags} description={sound.music.description} name={sound.music.name} library={sound.music.library} recipe={sound.music.assetKind === "sound_recipe"} />
               <Reason text={sound.music.reason} />
             </>
           ) : (
@@ -124,7 +124,7 @@ export function SoundPanel() {
             <ul className="flex flex-col gap-2">
               {sound.effects.map((e, i) => (
                 <li key={i}>
-                  <Pick tags={e.tags} description={e.description} />
+                  <Pick tags={e.tags} description={e.description} name={e.name} library={e.library} recipe={e.assetKind === "sound_recipe"} />
                   <Reason text={e.reason} />
                 </li>
               ))}
@@ -154,9 +154,15 @@ function Row({ icon, title, children }: { icon: React.ReactElement; title: strin
   );
 }
 
-function Pick({ tags, description }: { tags?: string[]; description?: string }) {
+function Pick({ tags, description, name, library, recipe }: { tags?: string[]; description?: string; name?: string; library?: string; recipe?: boolean }) {
   return (
     <p className="flex flex-wrap items-center gap-1.5 text-sm">
+      {name ? (
+        <span className="font-medium">
+          {name}
+          <span className="ml-1 text-xs font-normal text-muted-foreground">{library ? "from the Library" : recipe ? "sound recipe" : "this video's own"}</span>
+        </span>
+      ) : null}
       {tags?.map((t) => (
         <span key={t} className="rounded-md bg-secondary px-1.5 py-px text-xs">
           {t}

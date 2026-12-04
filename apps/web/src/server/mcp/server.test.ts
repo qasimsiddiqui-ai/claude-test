@@ -57,6 +57,7 @@ describe("MCP server wiring", () => {
         "get_style",
         "get_video",
         "list_comments",
+        "list_library",
         "list_step_notes",
         "list_styles",
         "list_videos",
@@ -64,6 +65,7 @@ describe("MCP server wiring", () => {
         "list_workspaces",
         "move_video",
         "preview_asset",
+        "promote_asset",
         "queue_job",
         "request_approval",
         "request_upload",
@@ -73,6 +75,7 @@ describe("MCP server wiring", () => {
         "update_final",
         "update_idea",
         "upload_asset",
+        "use_library_item",
         "validate_script",
       ].sort(),
     );

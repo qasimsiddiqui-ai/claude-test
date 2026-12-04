@@ -8,6 +8,8 @@ import {
   buildSchedule,
   cameraSegments,
   cardBox,
+  chiptuneFromRecipe,
+  PIXEL_MACHINE_RECIPE,
   checkObjectRefs,
   DEFAULT_POSE,
   digitsAt,
@@ -54,7 +56,9 @@ describe("the style", () => {
     expect(style.blocks.map((b) => b.type)).toEqual(["hook", "machine", "chapter", "stat", "follow"]);
     expect(style.partsKit?.kinds.map((k) => k.kind)).toEqual(expect.arrayContaining(["box", "cylinder", "shackle", "gear", "shaft", "spring", "disc", "cone", "ring", "screw", "rivet", "screen", "dial", "label", "group"]));
     expect(style.assets?.[0]?.kind).toBe("parts");
-    expect(style.soundRecipe?.bpm).toBe(120);
+    expect(style.soundRecipe?.tempo.bpm).toBe(120);
+    // The general recipe drives the chiptune generator exactly as the hand-tuned parameters did.
+    expect(chiptuneFromRecipe(style.soundRecipe)).toEqual(PIXEL_MACHINE_RECIPE);
   });
 
   it("documents every field it takes", () => {

@@ -11,9 +11,12 @@ import { hashJson, isSize, lineInputHash, scriptLines, type Issue, type Size, ty
 import type { Ctx } from "../context";
 import { parseSound, resolveVoice } from "./sound";
 
-/** Asset kinds a script can name as `asset:<id>`: images, and description assets such as parts-kit objects (ADR-0002). */
-export const SCRIPT_ASSET_KINDS = ["image", "parts"] as const;
+/** Asset kinds a script can name as `asset:<id>`: images, and description assets (ADR-0002): parts-kit objects, SVGs, models, data tables, sounds and sound recipes. */
+export const SCRIPT_ASSET_KINDS = ["image", "parts", "svg", "model", "data", "sound", "sound_recipe"] as const;
 export const isScriptAsset = (kind: string) => (SCRIPT_ASSET_KINDS as readonly string[]).includes(kind);
+/** Assets a person or Claude uploaded (never deleted automatically). */
+export const UPLOADED_KINDS = ["image", "file", ...SCRIPT_ASSET_KINDS.filter((k) => k !== "image")] as const;
+export const isUploadedKind = (kind: string) => (UPLOADED_KINDS as readonly string[]).includes(kind);
 
 export const MIN_TRANSCRIPT_SCORE = 0.85;
 export const RENDERER_ID = "remotion";
@@ -175,7 +178,10 @@ export async function loadVideoState(ctx: Ctx, video: VideoRow) {
     audio,
     audioComplete,
     images: ready.filter((a) => a.kind === "image"),
-    descriptionAssets: ready.filter((a) => a.kind === "parts"),
+    /** Uploaded description assets (everything a script or the sound can use but images), newest first. */
+    descriptionAssets: ready.filter((a) => isScriptAsset(a.kind) && a.kind !== "image"),
+    /** Every asset preview still (newest first), for the Assets tab's thumbnails. */
+    previews: ready.filter((a) => a.kind === "preview"),
     usedImageIds,
     missingImages,
     imagesWithoutCredit,

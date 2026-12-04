@@ -16,6 +16,8 @@ import {
   comments,
   events,
   jobs,
+  libraryAssets,
+  librarySounds,
   sources,
   stepNotes,
   videoSteps,
@@ -36,12 +38,16 @@ export type WorkerRow = typeof workers.$inferSelect;
 export type StepRow = typeof videoSteps.$inferSelect;
 export type StepNoteRow = typeof stepNotes.$inferSelect;
 export type SettingsRow = typeof workspaceSettings.$inferSelect;
+export type LibrarySoundRow = typeof librarySounds.$inferSelect;
+export type LibraryAssetRow = typeof libraryAssets.$inferSelect;
 
 export type ActorKind = "user" | "claude" | "worker" | "system";
 export type Actor = { kind: ActorKind; userId?: string | null };
 
 type VideoInsert = typeof videos.$inferInsert;
 type AssetInsert = typeof assets.$inferInsert;
+type LibrarySoundInsert = typeof librarySounds.$inferInsert;
+type LibraryAssetInsert = typeof libraryAssets.$inferInsert;
 
 const ACTIVE_JOB = ["queued", "running"] as const;
 
@@ -211,12 +217,21 @@ export function workspaceRepo(db: Database, workspaceId: string) {
 
     // ------------------------------------------------------------------ assets
     assets: {
-      async create(input: Omit<AssetInsert, "id" | "workspaceId" | "r2Key"> & { id?: string }) {
-        const id = input.id ?? newId("ast");
-        const r2Key = `ws/${ws}/${input.videoId ? `videos/${input.videoId}` : "shared"}/${input.kind}/${id}${extensionFor(input.filename, input.contentType)}`;
+      /**
+       * A new asset row. Its file lives at ws/<ws>/videos/<video>/<kind>/<id>, or
+       * ws/<ws>/library/<kind>/<id> for a Library file (`library: true`). `sharesFileOf`
+       * points the row at another asset's stored file instead (a video using a
+       * Library entry), so nothing is copied.
+       */
+      async create(input: Omit<AssetInsert, "id" | "workspaceId" | "r2Key"> & { id?: string; library?: boolean; sharesFileOf?: { r2Key: string } }) {
+        const { library, sharesFileOf, ...values } = input;
+        const id = values.id ?? newId("ast");
+        const folder = library ? "library" : values.videoId ? `videos/${values.videoId}` : "shared";
+        const r2Key = sharesFileOf?.r2Key ?? `ws/${ws}/${folder}/${values.kind}/${id}${extensionFor(values.filename, values.contentType)}`;
+        if (!r2Key.startsWith(`ws/${ws}/`)) throw new Error("An asset can only share a file of its own workspace.");
         const [row] = await db
           .insert(assets)
-          .values({ ...input, id, workspaceId: ws, r2Key })
+          .values({ ...values, id, workspaceId: ws, r2Key })
           .returning();
         return row!;
       },
@@ -261,6 +276,123 @@ export function workspaceRepo(db: Database, workspaceId: string) {
           .update(assets)
           .set({ deletedAt: new Date() })
           .where(and(eq(assets.workspaceId, ws), eq(assets.id, id)));
+      },
+    },
+
+    // ----------------------------------------------------------------- library
+    // Entries are soft-deleted; their files are never deleted here (videos may share them).
+    library: {
+      sounds: {
+        async create(input: Omit<LibrarySoundInsert, "id" | "workspaceId">) {
+          const [row] = await db
+            .insert(librarySounds)
+            .values({ ...input, id: newId("snd"), workspaceId: ws })
+            .returning();
+          return row!;
+        },
+        async get(id: string) {
+          const [row] = await db
+            .select({ sound: librarySounds, file: assets })
+            .from(librarySounds)
+            .innerJoin(assets, and(eq(assets.id, librarySounds.assetId), eq(assets.workspaceId, ws)))
+            .where(and(eq(librarySounds.workspaceId, ws), eq(librarySounds.id, id), isNull(librarySounds.deletedAt)));
+          return row ?? null;
+        },
+        /** Every entry with its file, newest first. Pending uploads included (file.status). */
+        async list(opts: { kind?: string } = {}) {
+          return db
+            .select({ sound: librarySounds, file: assets })
+            .from(librarySounds)
+            .innerJoin(assets, and(eq(assets.id, librarySounds.assetId), eq(assets.workspaceId, ws)))
+            .where(and(eq(librarySounds.workspaceId, ws), opts.kind ? eq(librarySounds.kind, opts.kind) : undefined, isNull(librarySounds.deletedAt), isNull(assets.deletedAt)))
+            .orderBy(desc(librarySounds.createdAt));
+        },
+        async byAsset(assetId: string) {
+          const [row] = await db
+            .select()
+            .from(librarySounds)
+            .where(and(eq(librarySounds.workspaceId, ws), eq(librarySounds.assetId, assetId), isNull(librarySounds.deletedAt)));
+          return row ?? null;
+        },
+        async update(id: string, patch: Partial<Pick<LibrarySoundInsert, "name" | "kind" | "tags" | "tempoBpm" | "license" | "source">>) {
+          const [row] = await db
+            .update(librarySounds)
+            .set({ ...patch, updatedAt: new Date() })
+            .where(and(eq(librarySounds.workspaceId, ws), eq(librarySounds.id, id), isNull(librarySounds.deletedAt)))
+            .returning();
+          return row ?? null;
+        },
+        async remove(id: string) {
+          const [row] = await db
+            .update(librarySounds)
+            .set({ deletedAt: new Date() })
+            .where(and(eq(librarySounds.workspaceId, ws), eq(librarySounds.id, id), isNull(librarySounds.deletedAt)))
+            .returning();
+          return row ?? null;
+        },
+      },
+      assets: {
+        async create(input: Omit<LibraryAssetInsert, "id" | "workspaceId">) {
+          const [row] = await db
+            .insert(libraryAssets)
+            .values({ ...input, id: newId("lib"), workspaceId: ws })
+            .returning();
+          return row!;
+        },
+        async get(id: string) {
+          const [row] = await db
+            .select({ entry: libraryAssets, file: assets })
+            .from(libraryAssets)
+            .innerJoin(assets, and(eq(assets.id, libraryAssets.assetId), eq(assets.workspaceId, ws)))
+            .where(and(eq(libraryAssets.workspaceId, ws), eq(libraryAssets.id, id), isNull(libraryAssets.deletedAt)));
+          return row ?? null;
+        },
+        async list(opts: { styleId?: string; kind?: string } = {}) {
+          return db
+            .select({ entry: libraryAssets, file: assets })
+            .from(libraryAssets)
+            .innerJoin(assets, and(eq(assets.id, libraryAssets.assetId), eq(assets.workspaceId, ws)))
+            .where(
+              and(
+                eq(libraryAssets.workspaceId, ws),
+                opts.styleId ? eq(libraryAssets.styleId, opts.styleId) : undefined,
+                opts.kind ? eq(libraryAssets.kind, opts.kind) : undefined,
+                isNull(libraryAssets.deletedAt),
+              ),
+            )
+            .orderBy(desc(libraryAssets.createdAt));
+        },
+        /** The live entry promoted from a video's asset, if any. */
+        async fromAsset(assetId: string) {
+          const [row] = await db
+            .select()
+            .from(libraryAssets)
+            .where(and(eq(libraryAssets.workspaceId, ws), eq(libraryAssets.fromAssetId, assetId), isNull(libraryAssets.deletedAt)));
+          return row ?? null;
+        },
+        async fromAssets(assetIds: string[]) {
+          if (assetIds.length === 0) return [];
+          return db
+            .select()
+            .from(libraryAssets)
+            .where(and(eq(libraryAssets.workspaceId, ws), inArray(libraryAssets.fromAssetId, assetIds), isNull(libraryAssets.deletedAt)));
+        },
+        async update(id: string, patch: Partial<Pick<LibraryAssetInsert, "name" | "tags">>) {
+          const [row] = await db
+            .update(libraryAssets)
+            .set(patch)
+            .where(and(eq(libraryAssets.workspaceId, ws), eq(libraryAssets.id, id), isNull(libraryAssets.deletedAt)))
+            .returning();
+          return row ?? null;
+        },
+        async remove(id: string) {
+          const [row] = await db
+            .update(libraryAssets)
+            .set({ deletedAt: new Date() })
+            .where(and(eq(libraryAssets.workspaceId, ws), eq(libraryAssets.id, id), isNull(libraryAssets.deletedAt)))
+            .returning();
+          return row ?? null;
+        },
       },
     },
 
@@ -676,8 +808,12 @@ function extensionFor(filename: string | null | undefined, contentType: string):
     "audio/mp4": ".m4a",
     "audio/wav": ".wav",
     "audio/mpeg": ".mp3",
+    "audio/ogg": ".ogg",
     "video/mp4": ".mp4",
     "application/json": ".json",
+    "text/csv": ".csv",
+    "model/gltf-binary": ".glb",
+    "model/gltf+json": ".gltf",
   };
   return map[contentType] ?? "";
 }
